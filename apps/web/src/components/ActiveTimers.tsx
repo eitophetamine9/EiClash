@@ -39,7 +39,7 @@ interface ActiveTimersProps {
 function queueBadge(queue: string) {
   if (queue === 'lab') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-md bg-[#D157E8]/15 px-2 py-0.5 text-[11px] font-medium text-[var(--accent-elixir-text)]">
+      <span className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-elixir-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-elixir-text)]">
         <FlaskConical className="h-3 w-3" aria-hidden="true" />
         Lab
       </span>
@@ -47,14 +47,14 @@ function queueBadge(queue: string) {
   }
   if (queue === 'pet') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-md bg-[#9385FF]/15 px-2 py-0.5 text-[11px] font-medium text-[var(--accent-dark-elixir-text)]">
+      <span className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-dark-elixir-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-dark-elixir-text)]">
         <PawPrint className="h-3 w-3" aria-hidden="true" />
         Pet House
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-md bg-[#E8AA2C]/15 px-2 py-0.5 text-[11px] font-medium text-[var(--accent-gold-text)]">
+    <span className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-gold-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-gold-text)]">
       <Hammer className="h-3 w-3" aria-hidden="true" />
       Builder
     </span>
@@ -96,6 +96,7 @@ export function ActiveTimers({
 
   return (
     <section
+      id="section-timers"
       data-tour="timers"
       aria-label="Active upgrade timers"
       className="animate-panel-enter space-y-3.5"
@@ -158,9 +159,9 @@ export function ActiveTimers({
             return (
               <article
                 key={u.id}
-                className={`hover-lift flex flex-col justify-between rounded-2xl border p-4 shadow-md shadow-black/20 ${
+                className={`hover-lift flex flex-col justify-between rounded-2xl border p-4 shadow-[var(--shadow-card)] ${
                   isProbablyDone
-                    ? 'border-[var(--status-warning)]/65 bg-[#2A1D13]'
+                    ? 'border-[var(--status-warning)]/65 bg-[var(--bg-warning-card)]'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]'
                 }`}
               >
@@ -183,7 +184,7 @@ export function ActiveTimers({
                         </h4>
                         {u.source === 'api' ? (
                           <span
-                            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300"
+                            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--accent-api-border)] bg-[var(--accent-api-bg)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-api-text)]"
                             title="Verified via official Clash of Clans API"
                           >
                             <Cloud className="h-3 w-3" aria-hidden="true" />
@@ -246,12 +247,11 @@ export function ActiveTimers({
                     >
                       <div
                         className={`h-full rounded-full transition-[width] duration-500 ease-out ${
-                          isProbablyDone
-                            ? 'bg-[var(--status-warning)]'
-                            : 'bg-gradient-to-r from-[#D89B22] to-[#F5C542]'
+                          isProbablyDone ? 'bg-[var(--status-warning)]' : ''
                         }`}
                         style={{
                           width: `${isProbablyDone ? 100 : Math.round((pct ?? 0.15) * 100)}%`,
+                          ...(isProbablyDone ? {} : { backgroundImage: 'var(--progress-gradient)' }),
                         }}
                       />
                     </div>
@@ -261,12 +261,12 @@ export function ActiveTimers({
                   {(u.extraBuilder || u.helperActive || u.ambiguous) && (
                     <div className="mt-2.5 flex flex-wrap gap-1.5 text-[11px]">
                       {u.extraBuilder && (
-                        <span className="rounded bg-[#34C782]/15 px-1.5 py-0.5 font-medium text-[var(--status-success-text)]">
+                        <span className="rounded bg-[var(--status-success)]/15 px-1.5 py-0.5 font-medium text-[var(--status-success-text)]">
                           Goblin builder
                         </span>
                       )}
                       {u.helperActive && (
-                        <span className="inline-flex items-center gap-1 rounded bg-[#56B4E9]/15 px-1.5 py-0.5 font-medium text-[#A2D9F7]">
+                        <span className="inline-flex items-center gap-1 rounded bg-[var(--accent-helper-bg)] px-1.5 py-0.5 font-medium text-[var(--accent-helper-text)]">
                           <Sparkles className="h-3 w-3" aria-hidden="true" />
                           Helper active
                         </span>
@@ -287,7 +287,7 @@ export function ActiveTimers({
                     onClick={() => onComplete(u.id)}
                     className={`inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors duration-150 sm:min-h-[38px] ${
                       isProbablyDone
-                        ? 'bg-[var(--status-success)] text-[#0E1A14] hover:bg-[#49D593]'
+                        ? 'bg-[var(--status-success)] text-[var(--text-on-success)] hover:bg-[var(--status-success-hover)]'
                         : 'border border-[var(--status-success)]/45 bg-[var(--status-success)]/12 text-[var(--status-success-text)] hover:bg-[var(--status-success)]/22'
                     }`}
                   >
@@ -350,7 +350,7 @@ export function ActiveTimers({
                       {kindLabel(u)}
                     </span>
                     {u.source === 'api' ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-api-border)] bg-[var(--accent-api-bg)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-api-text)]">
                         <Cloud className="h-3 w-3" aria-hidden="true" />
                         synced from API · {formatRelativeTime(u.statusAt ?? u.createdAt, now)}
                       </span>

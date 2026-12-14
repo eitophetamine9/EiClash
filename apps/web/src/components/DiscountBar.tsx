@@ -75,7 +75,7 @@ export function DiscountBar({ config, selection, onChange }: DiscountBarProps) {
                     }`}
                   >
                     <span
-                      className={`h-4 w-4 rounded-full bg-[#120f0d] transition-transform duration-150 ${
+                      className={`h-4 w-4 rounded-full bg-[var(--switch-knob)] transition-transform duration-150 ${
                         enabled ? 'translate-x-4' : 'translate-x-0'
                       }`}
                     />
@@ -113,7 +113,7 @@ export function DiscountBar({ config, selection, onChange }: DiscountBarProps) {
                           onClick={() => setTier(rule.id, tier.id)}
                           className={`min-h-[34px] min-w-[40px] cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors duration-150 ${
                             selected
-                              ? 'bg-[var(--accent-gold)] text-[#120f0d]'
+                              ? 'bg-[var(--accent-gold)] text-[var(--text-on-accent)]'
                               : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-raised)] hover:text-[var(--text-primary)]'
                           }`}
                         >

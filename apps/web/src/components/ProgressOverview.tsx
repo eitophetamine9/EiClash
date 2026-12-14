@@ -55,9 +55,10 @@ export function ProgressOverview({
 
   return (
     <section
+      id="section-progress"
       data-tour="progress"
       aria-label="Town Hall progress overview"
-      className="animate-panel-enter rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-lg shadow-black/25 sm:p-6"
+      className="animate-panel-enter rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)] sm:p-6"
     >
       {/* Top row: Town Hall hero artwork + overall progress + target TH selector */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -72,7 +73,7 @@ export function ProgressOverview({
               heroPedestal
               priority
             />
-            <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-md border border-[var(--border-gold)] bg-[#16120f] px-2 py-0.5 font-display text-[11px] font-bold leading-none text-[var(--accent-gold-text)] shadow-md tabular-nums">
+            <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-md border border-[var(--border-gold)] bg-[var(--bg-surface)] px-2 py-0.5 font-display text-[11px] font-bold leading-none text-[var(--accent-gold-text)] shadow-md tabular-nums">
               TH{progress.currentHall}
             </span>
           </div>
@@ -140,8 +141,11 @@ export function ProgressOverview({
         aria-valuemax={100}
       >
         <div
-          className="h-full rounded-full bg-gradient-to-r from-[#D89B22] via-[#E8AA2C] to-[#F7D074] transition-[width] duration-300 ease-out"
-          style={{ width: `${Math.min(100, Math.max(0, progress.percent))}%` }}
+          className="h-full rounded-full transition-[width] duration-300 ease-out"
+          style={{
+            width: `${Math.min(100, Math.max(0, progress.percent))}%`,
+            backgroundImage: 'var(--progress-gradient)',
+          }}
         />
       </div>
 

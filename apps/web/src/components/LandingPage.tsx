@@ -75,7 +75,7 @@ export function LandingPage({
           <button
             type="button"
             onClick={onReturnToDashboard}
-            className="press-scale inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--accent-gold)] px-3 py-1.5 font-semibold text-[#120f0d] transition-colors hover:bg-[var(--accent-gold-hover)]"
+            className="press-scale inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--accent-gold)] px-3 py-1.5 font-semibold text-[var(--text-on-accent)] transition-colors hover:bg-[var(--accent-gold-hover)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             Back to village
@@ -86,7 +86,8 @@ export function LandingPage({
       {/* Hero section */}
       <section
         aria-label="EiClashTracker overview"
-        className="animate-panel-enter relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-gradient-to-br from-[#231C16] via-[var(--bg-surface)] to-[#161210] p-6 shadow-2xl shadow-black/40 sm:p-10"
+        className="animate-panel-enter relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] p-6 shadow-[var(--shadow-card)] sm:p-10"
+        style={{ backgroundImage: 'var(--hero-section-bg)' }}
       >
         {/* Subtle decorative corner glow */}
         <div
@@ -129,7 +130,7 @@ export function LandingPage({
               <button
                 type="button"
                 onClick={scrollToImport}
-                className="shimmer press-scale inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent-gold)] px-5 py-2.5 text-sm font-bold text-[#120f0d] shadow-lg shadow-[#E8AA2C]/20 transition-colors hover:bg-[var(--accent-gold-hover)]"
+                className="shimmer press-scale inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent-gold)] px-5 py-2.5 text-sm font-bold text-[var(--text-on-accent)] shadow-[var(--shadow-accent)] transition-colors hover:bg-[var(--accent-gold-hover)]"
               >
                 <Upload className="h-4 w-4" aria-hidden="true" />
                 Import village
@@ -139,7 +140,7 @@ export function LandingPage({
               <button
                 type="button"
                 onClick={onLoadSample}
-                className="press-scale inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--border-gold)]/70 bg-[var(--bg-surface-raised)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-gold)] hover:bg-[#2F2721]"
+                className="press-scale inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--border-gold)]/70 bg-[var(--bg-surface-raised)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-gold)] hover:bg-[var(--bg-well)]"
               >
                 <Sparkles className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
                 Try sample TH12
@@ -180,7 +181,10 @@ export function LandingPage({
           <div className="relative lg:col-span-5">
             <div className="grid grid-cols-2 gap-3 sm:gap-4">
               {/* Primary Town Hall card */}
-              <div className="hover-lift col-span-2 flex items-center justify-between gap-4 rounded-2xl border border-[var(--border-gold)]/65 bg-gradient-to-br from-[#2A221B] to-[#1A1512] p-4 shadow-xl shadow-black/35">
+              <div
+                className="hover-lift col-span-2 flex items-center justify-between gap-4 rounded-2xl border border-[var(--border-gold)]/65 p-4 shadow-[var(--shadow-card)]"
+                style={{ backgroundImage: 'var(--hero-card-bg)' }}
+              >
                 <div className="flex items-center gap-3.5">
                   <div className="animate-float">
                     <GameAsset
@@ -201,7 +205,10 @@ export function LandingPage({
                       78% maxed · -20% Gold Pass
                     </div>
                     <div className="mt-2 h-1.5 w-32 overflow-hidden rounded-full bg-[var(--bg-surface-sunken)]">
-                      <div className="h-full w-[78%] rounded-full bg-gradient-to-r from-[#D89B22] to-[#F5C542]" />
+                      <div
+                        className="h-full w-[78%] rounded-full"
+                        style={{ backgroundImage: 'var(--progress-gradient)' }}
+                      />
                     </div>
                   </div>
                 </div>
@@ -227,8 +234,8 @@ export function LandingPage({
                   <div className="truncate font-display text-xs font-bold text-[var(--text-primary)]">
                     Archer Queen
                   </div>
-                  <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-                    <span className="live-dot h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-[var(--accent-api-border)] bg-[var(--accent-api-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-api-text)]">
+                    <span className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--accent-api)]" />
                     API synced
                   </span>
                 </div>

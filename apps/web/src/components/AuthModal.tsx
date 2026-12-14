@@ -131,7 +131,7 @@ export function AuthModal({ initialTab = 'login', onSuccess, onClose }: AuthModa
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--bg-scrim)] p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--bg-scrim)] p-0 backdrop-blur-xs sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
@@ -139,7 +139,8 @@ export function AuthModal({ initialTab = 'login', onSuccess, onClose }: AuthModa
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
-      <div className="animate-modal-in max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-2xl sm:p-6">
+      <div className="animate-modal-in pb-safe max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-b-0 border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-2xl sm:rounded-2xl sm:border-b sm:p-6">
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-strong)] sm:hidden" aria-hidden="true" />
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <GameAsset
@@ -187,7 +188,7 @@ export function AuthModal({ initialTab = 'login', onSuccess, onClose }: AuthModa
             onClick={() => switchTab('login')}
             className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors ${
               tab === 'login'
-                ? 'bg-[var(--accent-gold)] text-[#120f0d]'
+                ? 'bg-[var(--accent-gold)] text-[var(--text-on-accent)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
@@ -201,7 +202,7 @@ export function AuthModal({ initialTab = 'login', onSuccess, onClose }: AuthModa
             onClick={() => switchTab('register')}
             className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors ${
               tab === 'register'
-                ? 'bg-[var(--accent-gold)] text-[#120f0d]'
+                ? 'bg-[var(--accent-gold)] text-[var(--text-on-accent)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
@@ -372,7 +373,7 @@ export function AuthModal({ initialTab = 'login', onSuccess, onClose }: AuthModa
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent-gold)] px-5 py-2.5 text-sm font-semibold text-[#120f0d] transition-colors hover:bg-[var(--accent-gold-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent-gold)] px-5 py-2.5 text-sm font-semibold text-[var(--text-on-accent)] transition-colors hover:bg-[var(--accent-gold-hover)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? (
               <>
