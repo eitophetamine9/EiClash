@@ -37,6 +37,7 @@ export function unlockHall(ds: Dataset, item: DatasetItem): number {
  * Uses the dataset's per-level `hall` requirement.
  */
 export function maxLevelAt(ds: Dataset, item: DatasetItem, hall: number): number {
+  if (item.levels.length === 0) return 0;
   if (item.category === 'townhall') return hall;
   if (unlockHall(ds, item) > hall) return 0;
   let max = 0;
