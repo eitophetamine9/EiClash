@@ -8,6 +8,8 @@ import { MemoryRepository } from './db/memory-repository';
 import { runMigrations } from './db/migrate';
 import { PostgresRepository } from './db/postgres-repository';
 import type { StoreRepository } from './db/repository';
+import { NotificationChannels } from './notifications/channels';
+import { NotificationDispatcher } from './notifications/dispatcher';
 
 try {
   process.loadEnvFile?.();
@@ -42,11 +44,14 @@ async function start(): Promise<void> {
     maxRps: config.cocApiMaxRps,
   });
 
+  const notificationChannels = new NotificationChannels({ config });
+
   const app = await buildApp({
     config,
     repo,
     assets,
     cocClient,
+    notificationChannels,
     closeRepoOnShutdown: true,
   });
 
@@ -62,8 +67,21 @@ async function start(): Promise<void> {
     app.log.info('Started official CoC API background poller.');
   }
 
+  const notificationDispatcher = new NotificationDispatcher({
+    repo,
+    channels: notificationChannels,
+    dataset: assets.parsedDataset,
+    logger: app.log,
+  });
+
+  if (config.notificationsPollEnabled) {
+    notificationDispatcher.start();
+    app.log.info('Started background notification dispatcher.');
+  }
+
   app.addHook('onClose', async () => {
     poller.stop();
+    notificationDispatcher.stop();
   });
 
   const shutdown = async (signal: string): Promise<void> => {

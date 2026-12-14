@@ -1,20 +1,37 @@
-import type { ActiveUpgrade, Dataset, DiscountSelection, Village } from '@eiclashtracker/core';
+import {
+  notificationIdempotencyKey,
+  type ActiveUpgrade,
+  type Dataset,
+  type DiscountSelection,
+  type NotificationChannel,
+  type NotificationEventKind,
+  type Village,
+} from '@eiclashtracker/core';
 import type { Pool, PoolClient } from 'pg';
 import {
   DuplicateEmailError,
   computeVillageNextPollAt,
+  defaultNotificationPreferences,
   shouldOverwriteVillage,
+  type ClaimDeliveryInput,
   type CreateSessionInput,
   type CreateUserInput,
+  type DeliveryStatus,
   type DuePollTarget,
   type MigrateVillageEntry,
   type MigrateVillagesOptions,
   type MigrateVillagesResult,
+  type NotificationDeliveryRecord,
+  type NotificationPreferencesRecord,
+  type NotificationUserTarget,
   type PublicUser,
+  type PushSubscriptionRecord,
   type SessionRecord,
   type SessionWithUser,
   type StoredUser,
   type StoreRepository,
+  type UpdateNotificationPreferencesInput,
+  type UpsertPushSubscriptionInput,
   type VillageRecord,
 } from './repository';
 
@@ -70,6 +87,92 @@ interface ActiveUpgradeRow {
   helper_active: boolean;
   extra_builder: boolean;
   ambiguous: string | null;
+}
+
+interface NotificationPreferencesRow {
+  user_id: string;
+  web_push_enabled: boolean;
+  discord_enabled: boolean;
+  discord_webhook_url: string | null;
+  email_enabled: boolean;
+  email_address: string | null;
+  notify_finished: boolean;
+  notify_should_be_done: boolean;
+  notify_stale: boolean;
+  updated_at: Date | string;
+}
+
+interface NotificationUserJoinRow extends NotificationPreferencesRow {
+  email: string;
+}
+
+interface PushSubscriptionRow {
+  id: string;
+  user_id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  user_agent: string | null;
+  created_at: Date | string;
+}
+
+interface NotificationDeliveryRow {
+  id: string;
+  user_id: string;
+  village_id: string;
+  upgrade_id: string;
+  channel: NotificationChannel;
+  event_kind: NotificationEventKind;
+  title: string;
+  body: string;
+  status: DeliveryStatus;
+  error: string | null;
+  sent_at: Date | string;
+}
+
+function mapNotificationPreferencesRow(
+  row: NotificationPreferencesRow,
+): NotificationPreferencesRecord {
+  return {
+    userId: row.user_id,
+    webPushEnabled: row.web_push_enabled,
+    discordEnabled: row.discord_enabled,
+    discordWebhookUrl: row.discord_webhook_url,
+    emailEnabled: row.email_enabled,
+    emailAddress: row.email_address,
+    notifyFinished: row.notify_finished,
+    notifyShouldBeDone: row.notify_should_be_done,
+    notifyStale: row.notify_stale,
+    updatedAt: toIso(row.updated_at),
+  };
+}
+
+function mapPushSubscriptionRow(row: PushSubscriptionRow): PushSubscriptionRecord {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    endpoint: row.endpoint,
+    p256dh: row.p256dh,
+    auth: row.auth,
+    userAgent: row.user_agent,
+    createdAt: toIso(row.created_at),
+  };
+}
+
+function mapNotificationDeliveryRow(row: NotificationDeliveryRow): NotificationDeliveryRecord {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    villageId: row.village_id,
+    upgradeId: row.upgrade_id,
+    channel: row.channel,
+    eventKind: row.event_kind,
+    title: row.title,
+    body: row.body,
+    status: row.status,
+    error: row.error,
+    sentAt: toIso(row.sent_at),
+  };
 }
 
 function toIso(value: Date | string): string {
@@ -754,5 +857,261 @@ export class PostgresRepository implements StoreRepository {
     } finally {
       client.release();
     }
+  }
+
+  async getNotificationPreferences(userId: string): Promise<NotificationPreferencesRecord> {
+    const result = await this.pool.query<NotificationPreferencesRow>(
+      `
+        SELECT
+          user_id,
+          web_push_enabled,
+          discord_enabled,
+          discord_webhook_url,
+          email_enabled,
+          email_address,
+          notify_finished,
+          notify_should_be_done,
+          notify_stale,
+          updated_at
+        FROM notification_preferences
+        WHERE user_id = $1
+      `,
+      [userId],
+    );
+    const row = result.rows[0];
+    return row ? mapNotificationPreferencesRow(row) : defaultNotificationPreferences(userId);
+  }
+
+  async upsertNotificationPreferences(
+    userId: string,
+    input: UpdateNotificationPreferencesInput,
+  ): Promise<NotificationPreferencesRecord> {
+    const current = await this.getNotificationPreferences(userId);
+    const merged = {
+      webPushEnabled: input.webPushEnabled ?? current.webPushEnabled,
+      discordEnabled: input.discordEnabled ?? current.discordEnabled,
+      discordWebhookUrl:
+        input.discordWebhookUrl !== undefined ? input.discordWebhookUrl : current.discordWebhookUrl,
+      emailEnabled: input.emailEnabled ?? current.emailEnabled,
+      emailAddress: input.emailAddress !== undefined ? input.emailAddress : current.emailAddress,
+      notifyFinished: input.notifyFinished ?? current.notifyFinished,
+      notifyShouldBeDone: input.notifyShouldBeDone ?? current.notifyShouldBeDone,
+      notifyStale: input.notifyStale ?? current.notifyStale,
+    };
+
+    const result = await this.pool.query<NotificationPreferencesRow>(
+      `
+        INSERT INTO notification_preferences (
+          user_id,
+          web_push_enabled,
+          discord_enabled,
+          discord_webhook_url,
+          email_enabled,
+          email_address,
+          notify_finished,
+          notify_should_be_done,
+          notify_stale,
+          updated_at
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
+        ON CONFLICT (user_id)
+        DO UPDATE SET
+          web_push_enabled = EXCLUDED.web_push_enabled,
+          discord_enabled = EXCLUDED.discord_enabled,
+          discord_webhook_url = EXCLUDED.discord_webhook_url,
+          email_enabled = EXCLUDED.email_enabled,
+          email_address = EXCLUDED.email_address,
+          notify_finished = EXCLUDED.notify_finished,
+          notify_should_be_done = EXCLUDED.notify_should_be_done,
+          notify_stale = EXCLUDED.notify_stale,
+          updated_at = NOW()
+        RETURNING
+          user_id,
+          web_push_enabled,
+          discord_enabled,
+          discord_webhook_url,
+          email_enabled,
+          email_address,
+          notify_finished,
+          notify_should_be_done,
+          notify_stale,
+          updated_at
+      `,
+      [
+        userId,
+        merged.webPushEnabled,
+        merged.discordEnabled,
+        merged.discordWebhookUrl,
+        merged.emailEnabled,
+        merged.emailAddress,
+        merged.notifyFinished,
+        merged.notifyShouldBeDone,
+        merged.notifyStale,
+      ],
+    );
+    return mapNotificationPreferencesRow(result.rows[0]!);
+  }
+
+  async upsertPushSubscription(
+    input: UpsertPushSubscriptionInput,
+  ): Promise<PushSubscriptionRecord> {
+    const result = await this.pool.query<PushSubscriptionRow>(
+      `
+        INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, user_agent)
+        VALUES ($1, $2, $3, $4, $5, $6)
+        ON CONFLICT (user_id, endpoint)
+        DO UPDATE SET
+          p256dh = EXCLUDED.p256dh,
+          auth = EXCLUDED.auth,
+          user_agent = EXCLUDED.user_agent
+        RETURNING id, user_id, endpoint, p256dh, auth, user_agent, created_at
+      `,
+      [input.id, input.userId, input.endpoint, input.p256dh, input.auth, input.userAgent],
+    );
+    return mapPushSubscriptionRow(result.rows[0]!);
+  }
+
+  async deletePushSubscription(userId: string, endpoint: string): Promise<boolean> {
+    const result = await this.pool.query(
+      'DELETE FROM push_subscriptions WHERE user_id = $1 AND endpoint = $2',
+      [userId, endpoint],
+    );
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async listPushSubscriptions(userId: string): Promise<PushSubscriptionRecord[]> {
+    const result = await this.pool.query<PushSubscriptionRow>(
+      `
+        SELECT id, user_id, endpoint, p256dh, auth, user_agent, created_at
+        FROM push_subscriptions
+        WHERE user_id = $1
+        ORDER BY created_at DESC
+      `,
+      [userId],
+    );
+    return result.rows.map(mapPushSubscriptionRow);
+  }
+
+  async claimDelivery(input: ClaimDeliveryInput): Promise<boolean> {
+    const result = await this.pool.query(
+      `
+        INSERT INTO notification_deliveries (
+          id,
+          user_id,
+          village_id,
+          upgrade_id,
+          channel,
+          event_kind,
+          title,
+          body,
+          status,
+          error,
+          sent_at
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', NULL, $9)
+        ON CONFLICT (user_id, village_id, upgrade_id, channel, event_kind)
+        DO NOTHING
+      `,
+      [
+        input.id,
+        input.userId,
+        input.villageId,
+        input.upgradeId,
+        input.channel,
+        input.eventKind,
+        input.title,
+        input.body,
+        (input.sentAt ?? new Date()).toISOString(),
+      ],
+    );
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async updateDeliveryStatus(
+    id: string,
+    status: DeliveryStatus,
+    error: string | null = null,
+  ): Promise<void> {
+    await this.pool.query(
+      'UPDATE notification_deliveries SET status = $2, error = $3 WHERE id = $1',
+      [id, status, error],
+    );
+  }
+
+  async listDeliveryKeys(userId: string): Promise<Set<string>> {
+    const result = await this.pool.query<{
+      village_id: string;
+      upgrade_id: string;
+      channel: NotificationChannel;
+      event_kind: NotificationEventKind;
+    }>(
+      `
+        SELECT village_id, upgrade_id, channel, event_kind
+        FROM notification_deliveries
+        WHERE user_id = $1
+      `,
+      [userId],
+    );
+    const keys = new Set<string>();
+    for (const row of result.rows) {
+      keys.add(
+        notificationIdempotencyKey(row.village_id, row.upgrade_id, row.channel, row.event_kind),
+      );
+    }
+    return keys;
+  }
+
+  async listDeliveries(userId: string, limit = 30): Promise<NotificationDeliveryRecord[]> {
+    const result = await this.pool.query<NotificationDeliveryRow>(
+      `
+        SELECT
+          id,
+          user_id,
+          village_id,
+          upgrade_id,
+          channel,
+          event_kind,
+          title,
+          body,
+          status,
+          error,
+          sent_at
+        FROM notification_deliveries
+        WHERE user_id = $1
+        ORDER BY sent_at DESC, id DESC
+        LIMIT $2
+      `,
+      [userId, Math.max(0, Math.trunc(limit))],
+    );
+    return result.rows.map(mapNotificationDeliveryRow);
+  }
+
+  async listNotificationUsers(): Promise<NotificationUserTarget[]> {
+    const result = await this.pool.query<NotificationUserJoinRow>(
+      `
+        SELECT
+          p.user_id,
+          u.email,
+          p.web_push_enabled,
+          p.discord_enabled,
+          p.discord_webhook_url,
+          p.email_enabled,
+          p.email_address,
+          p.notify_finished,
+          p.notify_should_be_done,
+          p.notify_stale,
+          p.updated_at
+        FROM notification_preferences p
+        JOIN users u ON u.id = p.user_id
+        WHERE p.web_push_enabled = TRUE
+           OR p.discord_enabled = TRUE
+           OR p.email_enabled = TRUE
+      `,
+    );
+    return result.rows.map((row) => ({
+      userId: row.user_id,
+      email: row.email,
+      preferences: mapNotificationPreferencesRow(row),
+    }));
   }
 }

@@ -20,6 +20,15 @@ export interface ServerConfig {
   cocApiBaseUrl: string;
   cocApiMaxRps: number;
   cocPollEnabled: boolean;
+  vapidPublicKey: string | undefined;
+  vapidPrivateKey: string | undefined;
+  vapidSubject: string | undefined;
+  smtpHost: string | undefined;
+  smtpPort: number;
+  smtpUser: string | undefined;
+  smtpPass: string | undefined;
+  smtpFrom: string | undefined;
+  notificationsPollEnabled: boolean;
 }
 
 function parsePort(raw: string | undefined, fallback: number): number {
@@ -80,6 +89,25 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
         ? false
         : Boolean(cocApiKey);
 
+  const vapidPublicKey = env.VAPID_PUBLIC_KEY?.trim() || undefined;
+  const vapidPrivateKey = env.VAPID_PRIVATE_KEY?.trim() || undefined;
+  const vapidSubject = env.VAPID_SUBJECT?.trim() || undefined;
+
+  const smtpHost = env.SMTP_HOST?.trim() || undefined;
+  const rawSmtpPort = env.SMTP_PORT?.trim();
+  const parsedSmtpPort = rawSmtpPort ? Number.parseInt(rawSmtpPort, 10) : NaN;
+  const smtpPort =
+    Number.isFinite(parsedSmtpPort) && parsedSmtpPort >= 1 && parsedSmtpPort <= 65535
+      ? parsedSmtpPort
+      : 587;
+  const smtpUser = env.SMTP_USER?.trim() || undefined;
+  const smtpPass = env.SMTP_PASS?.trim() || undefined;
+  const smtpFrom = env.SMTP_FROM?.trim() || undefined;
+
+  const rawNotificationsPoll = env.NOTIFICATIONS_POLL_ENABLED?.trim().toLowerCase();
+  const notificationsPollEnabled =
+    rawNotificationsPoll === 'false' ? false : true;
+
   return {
     port: parsePort(env.PORT, 3001),
     host: env.HOST?.trim() || '0.0.0.0',
@@ -96,5 +124,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     cocApiBaseUrl,
     cocApiMaxRps,
     cocPollEnabled,
+    vapidPublicKey,
+    vapidPrivateKey,
+    vapidSubject,
+    smtpHost,
+    smtpPort,
+    smtpUser,
+    smtpPass,
+    smtpFrom,
+    notificationsPollEnabled,
   };
 }
