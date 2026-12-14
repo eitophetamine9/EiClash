@@ -1,0 +1,15 @@
+{
+  "name": "@eiclashtracker/data",
+  "version": "0.1.0",
+  "private": true,
+  "description": "EiClashTracker versioned upgrade dataset, data-ID map and discount rules.",
+  "type": "module",
+  "exports": {
+    "./upgrades.json": "./upgrades.json",
+    "./id-map.json": "./id-map.json",
+    "./discounts.json": "./discounts.json"
+  },
+  "scripts": {
+    "build": "node scripts/build-dataset.mjs"
+  }
+}

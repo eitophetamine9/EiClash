@@ -1,0 +1,24 @@
+{
+  "name": "@eiclashtracker/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "EiClashTracker shared domain logic: export parsing, dataset lookups, cost/time/discount calculation, upgrade state.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@eiclashtracker/data": "0.1.0"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

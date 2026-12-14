@@ -1,0 +1,1317 @@
+{
+ "schemaVersion": 1,
+ "datasetVersion": "2025-12-01+cocpy.12e8230",
+ "source": "https://github.com/mathsman5133/coc.py/blob/12e8230dbdc93afcf65dde937cdf75dcbe11e506/coc/static/static_data.json",
+ "ids": {
+  "1000000": {
+   "name": "Army Camp",
+   "category": "building",
+   "village": "home"
+  },
+  "1000001": {
+   "name": "Town Hall",
+   "category": "townhall",
+   "village": "home"
+  },
+  "1000002": {
+   "name": "Elixir Collector",
+   "category": "building",
+   "village": "home"
+  },
+  "1000003": {
+   "name": "Elixir Storage",
+   "category": "building",
+   "village": "home"
+  },
+  "1000004": {
+   "name": "Gold Mine",
+   "category": "building",
+   "village": "home"
+  },
+  "1000005": {
+   "name": "Gold Storage",
+   "category": "building",
+   "village": "home"
+  },
+  "1000006": {
+   "name": "Barracks",
+   "category": "building",
+   "village": "home"
+  },
+  "1000007": {
+   "name": "Laboratory",
+   "category": "building",
+   "village": "home"
+  },
+  "1000008": {
+   "name": "Cannon",
+   "category": "building",
+   "village": "home"
+  },
+  "1000009": {
+   "name": "Archer Tower",
+   "category": "building",
+   "village": "home"
+  },
+  "1000010": {
+   "name": "Wall",
+   "category": "wall",
+   "village": "home"
+  },
+  "1000011": {
+   "name": "Wizard Tower",
+   "category": "building",
+   "village": "home"
+  },
+  "1000012": {
+   "name": "Air Defense",
+   "category": "building",
+   "village": "home"
+  },
+  "1000013": {
+   "name": "Mortar",
+   "category": "building",
+   "village": "home"
+  },
+  "1000014": {
+   "name": "Clan Castle",
+   "category": "building",
+   "village": "home"
+  },
+  "1000015": {
+   "name": "Builder's Hut",
+   "category": "building",
+   "village": "home"
+  },
+  "1000019": {
+   "name": "Hidden Tesla",
+   "category": "building",
+   "village": "home"
+  },
+  "1000020": {
+   "name": "Spell Factory",
+   "category": "building",
+   "village": "home"
+  },
+  "1000021": {
+   "name": "X-Bow",
+   "category": "building",
+   "village": "home"
+  },
+  "1000023": {
+   "name": "Dark Elixir Drill",
+   "category": "building",
+   "village": "home"
+  },
+  "1000024": {
+   "name": "Dark Elixir Storage",
+   "category": "building",
+   "village": "home"
+  },
+  "1000026": {
+   "name": "Dark Barracks",
+   "category": "building",
+   "village": "home"
+  },
+  "1000027": {
+   "name": "Inferno Tower",
+   "category": "building",
+   "village": "home"
+  },
+  "1000028": {
+   "name": "Air Sweeper",
+   "category": "building",
+   "village": "home"
+  },
+  "1000029": {
+   "name": "Dark Spell Factory",
+   "category": "building",
+   "village": "home"
+  },
+  "1000031": {
+   "name": "Eagle Artillery",
+   "category": "building",
+   "village": "home"
+  },
+  "1000032": {
+   "name": "Bomb Tower",
+   "category": "building",
+   "village": "home"
+  },
+  "1000033": {
+   "name": "Wall",
+   "category": "wall",
+   "village": "builderBase"
+  },
+  "1000034": {
+   "name": "Builder Hall",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000035": {
+   "name": "Elixir Collector",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000036": {
+   "name": "Elixir Storage",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000037": {
+   "name": "Gold Mine",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000038": {
+   "name": "Gold Storage",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000039": {
+   "name": "Clock Tower",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000040": {
+   "name": "Builder Barracks",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000041": {
+   "name": "Double Cannon",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000042": {
+   "name": "Army Camp",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000043": {
+   "name": "Hidden Tesla",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000044": {
+   "name": "Cannon",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000045": {
+   "name": "Multi Mortar",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000046": {
+   "name": "Star Laboratory",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000047": {
+   "name": "Master Builder's Hut",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000048": {
+   "name": "Archer Tower",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000049": {
+   "name": "Reinforcement Camp",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000050": {
+   "name": "Firecrackers",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000051": {
+   "name": "Guard Post",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000052": {
+   "name": "Mega Tesla",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000053": {
+   "name": "Battle Machine",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000054": {
+   "name": "Air Bombs",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000055": {
+   "name": "Crusher",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000056": {
+   "name": "Roaster",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000057": {
+   "name": "Giant Cannon",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000058": {
+   "name": "Gem Mine",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000059": {
+   "name": "Workshop",
+   "category": "building",
+   "village": "home"
+  },
+  "1000063": {
+   "name": "Lava Launcher",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000064": {
+   "name": "B.O.B's Hut",
+   "category": "building",
+   "village": "home"
+  },
+  "1000065": {
+   "name": "B.O.B Control",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000067": {
+   "name": "Scattershot",
+   "category": "building",
+   "village": "home"
+  },
+  "1000068": {
+   "name": "Pet House",
+   "category": "building",
+   "village": "home"
+  },
+  "1000070": {
+   "name": "Blacksmith",
+   "category": "building",
+   "village": "home"
+  },
+  "1000071": {
+   "name": "Hero Hall",
+   "category": "building",
+   "village": "home"
+  },
+  "1000072": {
+   "name": "Spell Tower",
+   "category": "building",
+   "village": "home"
+  },
+  "1000077": {
+   "name": "Monolith",
+   "category": "building",
+   "village": "home"
+  },
+  "1000078": {
+   "name": "O.T.T.O's Outpost",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000079": {
+   "name": "Multi-Gear Tower",
+   "category": "building",
+   "village": "home"
+  },
+  "1000080": {
+   "name": "Battle Copter",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000081": {
+   "name": "X-Bow",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000082": {
+   "name": "Healing Hut",
+   "category": "building",
+   "village": "builderBase"
+  },
+  "1000083": {
+   "name": "Sour Elixir Cauldron",
+   "category": "building",
+   "village": "home"
+  },
+  "1000084": {
+   "name": "Multi-Archer Tower",
+   "category": "building",
+   "village": "home"
+  },
+  "1000085": {
+   "name": "Ricochet Cannon",
+   "category": "building",
+   "village": "home"
+  },
+  "1000086": {
+   "name": "Revenge Tower",
+   "category": "building",
+   "village": "home"
+  },
+  "1000089": {
+   "name": "Firespitter",
+   "category": "building",
+   "village": "home"
+  },
+  "1000093": {
+   "name": "Helper Hut",
+   "category": "building",
+   "village": "home"
+  },
+  "1000097": {
+   "name": "Crafting Station",
+   "category": "building",
+   "village": "home"
+  },
+  "1000102": {
+   "name": "Super Wizard Tower",
+   "category": "building",
+   "village": "home"
+  },
+  "4000000": {
+   "name": "Barbarian",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000001": {
+   "name": "Archer",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000002": {
+   "name": "Goblin",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000003": {
+   "name": "Giant",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000004": {
+   "name": "Wall Breaker",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000005": {
+   "name": "Balloon",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000006": {
+   "name": "Wizard",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000007": {
+   "name": "Healer",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000008": {
+   "name": "Dragon",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000009": {
+   "name": "P.E.K.K.A",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000010": {
+   "name": "Minion",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000011": {
+   "name": "Hog Rider",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000012": {
+   "name": "Valkyrie",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000013": {
+   "name": "Golem",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000015": {
+   "name": "Witch",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000017": {
+   "name": "Lava Hound",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000022": {
+   "name": "Bowler",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000023": {
+   "name": "Baby Dragon",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000024": {
+   "name": "Miner",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000026": {
+   "name": "Super Barbarian",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000027": {
+   "name": "Super Archer",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000028": {
+   "name": "Super Wall Breaker",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000029": {
+   "name": "Super Giant",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000030": {
+   "name": "Ice Wizard",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000031": {
+   "name": "Raged Barbarian",
+   "category": "troop",
+   "village": "builderBase"
+  },
+  "4000032": {
+   "name": "Sneaky Archer",
+   "category": "troop",
+   "village": "builderBase"
+  },
+  "4000033": {
+   "name": "Beta Minion",
+   "category": "troop",
+   "village": "builderBase"
+  },
+  "4000034": {
+   "name": "Boxer Giant",
+   "category": "troop",
+   "village": "builderBase"
+  },
+  "4000035": {
+   "name": "Bomber",
+   "category": "troop",
+   "village": "builderBase"
+  },
+  "4000036": {
+   "name": "Power P.E.K.K.A",
+   "category": "troop",
+   "village": "builderBase"
+  },
+  "4000037": {
+   "name": "Cannon Cart",
+   "category": "troop",
+   "village": "builderBase"
+  },
+  "4000038": {
+   "name": "Drop Ship",
+   "category": "troop",
+   "village": "builderBase"
+  },
+  "4000041": {
+   "name": "Baby Dragon",
+   "category": "troop",
+   "village": "builderBase"
+  },
+  "4000042": {
+   "name": "Night Witch",
+   "category": "troop",
+   "village": "builderBase"
+  },
+  "4000045": {
+   "name": "Battle Ram",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000047": {
+   "name": "Royal Ghost",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000048": {
+   "name": "Pumpkin Barbarian",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000050": {
+   "name": "Giant Skeleton",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000051": {
+   "name": "Wall Wrecker",
+   "category": "siege",
+   "village": "home"
+  },
+  "4000052": {
+   "name": "Battle Blimp",
+   "category": "siege",
+   "village": "home"
+  },
+  "4000053": {
+   "name": "Yeti",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000055": {
+   "name": "Sneaky Goblin",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000056": {
+   "name": "Super Miner",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000057": {
+   "name": "Rocket Balloon",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000058": {
+   "name": "Ice Golem",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000059": {
+   "name": "Electro Dragon",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000061": {
+   "name": "Skeleton Barrel",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000062": {
+   "name": "Stone Slammer",
+   "category": "siege",
+   "village": "home"
+  },
+  "4000063": {
+   "name": "Inferno Dragon",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000064": {
+   "name": "Super Valkyrie",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000065": {
+   "name": "Dragon Rider",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000066": {
+   "name": "Super Witch",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000067": {
+   "name": "M.E.C.H.A",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000070": {
+   "name": "Hog Glider",
+   "category": "troop",
+   "village": "builderBase"
+  },
+  "4000072": {
+   "name": "Party Wizard",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000075": {
+   "name": "Siege Barracks",
+   "category": "siege",
+   "village": "home"
+  },
+  "4000076": {
+   "name": "Ice Hound",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000080": {
+   "name": "Super Bowler",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000081": {
+   "name": "Super Dragon",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000082": {
+   "name": "Headhunter",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000083": {
+   "name": "Super Wizard",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000084": {
+   "name": "Super Minion",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000087": {
+   "name": "Log Launcher",
+   "category": "siege",
+   "village": "home"
+  },
+  "4000091": {
+   "name": "Flame Flinger",
+   "category": "siege",
+   "village": "home"
+  },
+  "4000092": {
+   "name": "Battle Drill",
+   "category": "siege",
+   "village": "home"
+  },
+  "4000094": {
+   "name": "Ram Rider",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000095": {
+   "name": "Electro Titan",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000097": {
+   "name": "Apprentice Warden",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000098": {
+   "name": "Super Hog Rider",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000101": {
+   "name": "Barcher",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000102": {
+   "name": "Witch Golem",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000103": {
+   "name": "Hog Wizard",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000104": {
+   "name": "Lavaloon",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000106": {
+   "name": "Electrofire Wizard",
+   "category": "troop",
+   "village": "builderBase"
+  },
+  "4000110": {
+   "name": "Root Rider",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000118": {
+   "name": "C.O.O.K.I.E",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000119": {
+   "name": "Firecracker",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000120": {
+   "name": "Azure Dragon",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000121": {
+   "name": "Barbarian Kicker",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000122": {
+   "name": "Giant Thrower",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000123": {
+   "name": "Druid",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000125": {
+   "name": "Broom Witch",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000130": {
+   "name": "Ice Minion",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000132": {
+   "name": "Thrower",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000135": {
+   "name": "Troop Launcher",
+   "category": "siege",
+   "village": "home"
+  },
+  "4000136": {
+   "name": "Debt Collector",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000142": {
+   "name": "Snake Barrel",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000147": {
+   "name": "Super Yeti",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000150": {
+   "name": "Furnace",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000156": {
+   "name": "Giant Giant",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000157": {
+   "name": "K.A.N.E",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000158": {
+   "name": "The Disarmer",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000159": {
+   "name": "YEETer",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000164": {
+   "name": "YEETer",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000165": {
+   "name": "The Disarmer",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000167": {
+   "name": "Meteor Golem",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000177": {
+   "name": "Meteor Golem",
+   "category": "troop",
+   "village": "home"
+  },
+  "12000000": {
+   "name": "Bomb",
+   "category": "trap",
+   "village": "home"
+  },
+  "12000001": {
+   "name": "Spring Trap",
+   "category": "trap",
+   "village": "home"
+  },
+  "12000002": {
+   "name": "Giant Bomb",
+   "category": "trap",
+   "village": "home"
+  },
+  "12000005": {
+   "name": "Air Bomb",
+   "category": "trap",
+   "village": "home"
+  },
+  "12000006": {
+   "name": "Seeking Air Mine",
+   "category": "trap",
+   "village": "home"
+  },
+  "12000008": {
+   "name": "Skeleton Trap",
+   "category": "trap",
+   "village": "home"
+  },
+  "12000010": {
+   "name": "Spring Trap",
+   "category": "trap",
+   "village": "builderBase"
+  },
+  "12000011": {
+   "name": "Push Trap",
+   "category": "trap",
+   "village": "builderBase"
+  },
+  "12000013": {
+   "name": "Mine",
+   "category": "trap",
+   "village": "builderBase"
+  },
+  "12000014": {
+   "name": "Mega Mine",
+   "category": "trap",
+   "village": "builderBase"
+  },
+  "12000016": {
+   "name": "Tornado Trap",
+   "category": "trap",
+   "village": "home"
+  },
+  "12000020": {
+   "name": "Giga Bomb",
+   "category": "trap",
+   "village": "home"
+  },
+  "26000000": {
+   "name": "Lightning Spell",
+   "category": "spell",
+   "village": "home"
+  },
+  "26000001": {
+   "name": "Healing Spell",
+   "category": "spell",
+   "village": "home"
+  },
+  "26000002": {
+   "name": "Rage Spell",
+   "category": "spell",
+   "village": "home"
+  },
+  "26000003": {
+   "name": "Jump Spell",
+   "category": "spell",
+   "village": "home"
+  },
+  "26000005": {
+   "name": "Freeze Spell",
+   "category": "spell",
+   "village": "home"
+  },
+  "26000006": {
+   "name": "Santa's Surprise",
+   "category": "spell",
+   "village": "home"
+  },
+  "26000009": {
+   "name": "Poison Spell",
+   "category": "spell",
+   "village": "home"
+  },
+  "26000010": {
+   "name": "Earthquake Spell",
+   "category": "spell",
+   "village": "home"
+  },
+  "26000011": {
+   "name": "Haste Spell",
+   "category": "spell",
+   "village": "home"
+  },
+  "26000016": {
+   "name": "Clone Spell",
+   "category": "spell",
+   "village": "home"
+  },
+  "26000017": {
+   "name": "Skeleton Spell",
+   "category": "spell",
+   "village": "home"
+  },
+  "26000028": {
+   "name": "Bat Spell",
+   "category": "spell",
+   "village": "home"
+  },
+  "26000035": {
+   "name": "Invisibility Spell",
+   "category": "spell",
+   "village": "home"
+  },
+  "26000053": {
+   "name": "Recall Spell",
+   "category": "spell",
+   "village": "home"
+  },
+  "26000070": {
+   "name": "Overgrowth Spell",
+   "category": "spell",
+   "village": "home"
+  },
+  "26000073": {
+   "name": "Bag of Frostmites",
+   "category": "spell",
+   "village": "home"
+  },
+  "26000098": {
+   "name": "Revive Spell",
+   "category": "spell",
+   "village": "home"
+  },
+  "26000109": {
+   "name": "Ice Block Spell",
+   "category": "spell",
+   "village": "home"
+  },
+  "26000120": {
+   "name": "Totem Spell",
+   "category": "spell",
+   "village": "home"
+  },
+  "28000000": {
+   "name": "Barbarian King",
+   "category": "hero",
+   "village": "home"
+  },
+  "28000001": {
+   "name": "Archer Queen",
+   "category": "hero",
+   "village": "home"
+  },
+  "28000002": {
+   "name": "Grand Warden",
+   "category": "hero",
+   "village": "home"
+  },
+  "28000003": {
+   "name": "Battle Machine",
+   "category": "hero",
+   "village": "builderBase"
+  },
+  "28000004": {
+   "name": "Royal Champion",
+   "category": "hero",
+   "village": "home"
+  },
+  "28000005": {
+   "name": "Battle Copter",
+   "category": "hero",
+   "village": "builderBase"
+  },
+  "28000006": {
+   "name": "Minion Prince",
+   "category": "hero",
+   "village": "home"
+  },
+  "73000000": {
+   "name": "L.A.S.S.I",
+   "category": "pet",
+   "village": "home"
+  },
+  "73000001": {
+   "name": "Mighty Yak",
+   "category": "pet",
+   "village": "home"
+  },
+  "73000002": {
+   "name": "Electro Owl",
+   "category": "pet",
+   "village": "home"
+  },
+  "73000003": {
+   "name": "Unicorn",
+   "category": "pet",
+   "village": "home"
+  },
+  "73000004": {
+   "name": "Phoenix",
+   "category": "pet",
+   "village": "home"
+  },
+  "73000007": {
+   "name": "Poison Lizard",
+   "category": "pet",
+   "village": "home"
+  },
+  "73000008": {
+   "name": "Diggy",
+   "category": "pet",
+   "village": "home"
+  },
+  "73000009": {
+   "name": "Frosty",
+   "category": "pet",
+   "village": "home"
+  },
+  "73000010": {
+   "name": "Spirit Fox",
+   "category": "pet",
+   "village": "home"
+  },
+  "73000011": {
+   "name": "Angry Jelly",
+   "category": "pet",
+   "village": "home"
+  },
+  "73000016": {
+   "name": "Sneezy",
+   "category": "pet",
+   "village": "home"
+  },
+  "90000000": {
+   "name": "Barbarian Puppet",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000001": {
+   "name": "Rage Vial",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000002": {
+   "name": "Archer Puppet",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000003": {
+   "name": "Invisibility Vial",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000004": {
+   "name": "Eternal Tome",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000005": {
+   "name": "Life Gem",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000006": {
+   "name": "Seeking Shield",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000007": {
+   "name": "Royal Gem",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000008": {
+   "name": "Earthquake Boots",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000009": {
+   "name": "Hog Rider Puppet",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000010": {
+   "name": "Giant Gauntlet",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000011": {
+   "name": "Vampstache",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000012": {
+   "name": "Haste Vial",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000013": {
+   "name": "Rocket Spear",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000014": {
+   "name": "Spiky Ball",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000015": {
+   "name": "Frozen Arrow",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000017": {
+   "name": "Giant Arrow",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000019": {
+   "name": "Heroic Torch",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000020": {
+   "name": "Healer Puppet",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000022": {
+   "name": "Fireball",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000024": {
+   "name": "Rage Gem",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000032": {
+   "name": "Snake Bracelet",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000034": {
+   "name": "Healing Tome",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000035": {
+   "name": "Dark Crown",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000039": {
+   "name": "Magic Mirror",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000040": {
+   "name": "Electro Boots",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000041": {
+   "name": "Lavaloon Puppet",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000042": {
+   "name": "Henchmen Puppet",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000043": {
+   "name": "Dark Orb",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000044": {
+   "name": "Metal Pants",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000047": {
+   "name": "Noble Iron",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000048": {
+   "name": "Action Figure",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000049": {
+   "name": "Meteor Staff",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000050": {
+   "name": "Frost Flake",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000051": {
+   "name": "Stick Horse",
+   "category": "equipment",
+   "village": "home"
+  },
+  "93000000": {
+   "name": "Builder's Apprentice",
+   "category": "helper",
+   "village": "home"
+  },
+  "93000001": {
+   "name": "Lab Assistant",
+   "category": "helper",
+   "village": "home"
+  },
+  "93000002": {
+   "name": "Alchemist",
+   "category": "helper",
+   "village": "home"
+  },
+  "107000000": {
+   "name": "Longshot",
+   "category": "guardian",
+   "village": "home"
+  },
+  "107000001": {
+   "name": "Smasher",
+   "category": "guardian",
+   "village": "home"
+  }
+ }
+}

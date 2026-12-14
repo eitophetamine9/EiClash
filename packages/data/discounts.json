@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "version": "2026-12-14.1",
+  "notes": "Discount rules applied as multipliers to cost and time. Edit this file each season; no code change needed. A multiplier of 0.8 means 20% off. Values flagged verified=false or placeholder=true are NOT confirmed against an official Supercell source.",
+  "stacking": "multiply",
+  "rounding": { "cost": "round", "time": "round" },
+  "rules": [
+    {
+      "id": "goldPass",
+      "label": "Gold Pass",
+      "description": "Builder Boost and Research Boost perks (reduce upgrade cost and time).",
+      "verified": false,
+      "placeholder": false,
+      "source": "Secondary sources (community wiki / Reddit summaries) state 10%/15%/20% cost+time reductions depending on season progress. Not confirmed from an official Supercell page.",
+      "villages": ["home", "builderBase"],
+      "excludeCategories": ["wall", "equipment", "helper", "guardian"],
+      "defaultTier": "20",
+      "tiers": [
+        { "id": "10", "label": "10%", "effects": [{ "queues": ["builder", "lab"], "cost": 0.9, "time": 0.9 }] },
+        { "id": "15", "label": "15%", "effects": [{ "queues": ["builder", "lab"], "cost": 0.85, "time": 0.85 }] },
+        { "id": "20", "label": "20%", "effects": [{ "queues": ["builder", "lab"], "cost": 0.8, "time": 0.8 }] }
+      ]
+    },
+    {
+      "id": "seasonBoost",
+      "label": "Season Boost",
+      "description": "Seasonal/event upgrade reduction. Amount varies by season — set the real value here each season.",
+      "verified": false,
+      "placeholder": true,
+      "source": "PLACEHOLDER — no verified source. Replace with the current season's announced values.",
+      "villages": ["home"],
+      "excludeCategories": ["wall", "equipment", "helper", "guardian"],
+      "defaultTier": "builder-10",
+      "tiers": [
+        { "id": "builder-10", "label": "Builder 10% (placeholder)", "placeholder": true, "effects": [{ "queues": ["builder"], "cost": 0.9, "time": 0.9 }] },
+        { "id": "lab-10", "label": "Lab 10% (placeholder)", "placeholder": true, "effects": [{ "queues": ["lab"], "cost": 0.9, "time": 0.9 }] },
+        { "id": "all-10", "label": "Builder + Lab + Pets 10% (placeholder)", "placeholder": true, "effects": [{ "queues": ["builder", "lab", "pet"], "cost": 0.9, "time": 0.9 }] }
+      ]
+    }
+  ]
+}
