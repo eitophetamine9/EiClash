@@ -9,3 +9,5 @@ export * from './format';
 export * from './api/types';
 export * from './api/scheduler';
 export * from './api/merge';
+export * from './notifications/messages';
+export * from './notifications/scheduler';
