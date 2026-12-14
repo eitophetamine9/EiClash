@@ -467,3 +467,178 @@ export function buildStoreFromServerRecords(
     discounts,
   };
 }
+
+// ------------------------------------------------ Phase 4: notifications ---
+
+export type NotificationChannel = 'web_push' | 'discord' | 'email';
+
+export type NotificationEventKind = 'confirmed_finished' | 'should_be_done' | 'stale';
+
+export interface NotificationStatus {
+  webPushConfigured: boolean;
+  vapidPublicKey: string | null;
+  emailConfigured: boolean;
+  discordEnabled: boolean;
+}
+
+export interface NotificationPreferences {
+  webPushEnabled: boolean;
+  discordEnabled: boolean;
+  discordWebhookUrl: string | null;
+  emailEnabled: boolean;
+  emailAddress: string | null;
+  notifyFinished: boolean;
+  notifyShouldBeDone: boolean;
+  notifyStale: boolean;
+  updatedAt?: string;
+}
+
+export interface NotificationPreferencesResponse {
+  preferences: NotificationPreferences;
+  pushSubscriptionCount: number;
+}
+
+export interface WebPushSubscriptionPayload {
+  endpoint: string;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+  userAgent?: string;
+}
+
+export interface NotificationDeliveryItem {
+  id: string;
+  villageId: string;
+  upgradeId: string;
+  channel: NotificationChannel;
+  eventKind: NotificationEventKind | 'test';
+  title: string;
+  body: string;
+  status: 'sent' | 'failed' | 'pending';
+  error?: string | null;
+  sentAt: string | number;
+}
+
+export interface TestNotificationResponse {
+  ok: boolean;
+  message: string;
+}
+
+export const DISCORD_WEBHOOK_RE =
+  /^https:\/\/(?:discord\.com|discordapp\.com)\/api\/webhooks\/\d+\/[A-Za-z0-9._-]+(?:\?.*)?$/;
+
+export function isValidDiscordWebhookUrl(url: string): boolean {
+  return DISCORD_WEBHOOK_RE.test(url.trim());
+}
+
+/**
+ * Convert a base64url-encoded VAPID public key into a Uint8Array for PushManager.subscribe().
+ */
+export function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
+  const cleaned = base64String.trim();
+  const padding = '='.repeat((4 - (cleaned.length % 4)) % 4);
+  const base64 = (cleaned + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = globalThis.atob(base64);
+  const buffer = new ArrayBuffer(rawData.length);
+  const output = new Uint8Array(buffer);
+  for (let i = 0; i < rawData.length; i += 1) {
+    output[i] = rawData.charCodeAt(i);
+  }
+  return output;
+}
+
+export async function fetchNotificationStatus(
+  fetchImpl?: FetchLike,
+): Promise<NotificationStatus> {
+  const data = await apiRequest<Partial<NotificationStatus> | null>(
+    '/api/notifications/status',
+    { fetchImpl },
+  );
+  return {
+    webPushConfigured: Boolean(data?.webPushConfigured),
+    vapidPublicKey: typeof data?.vapidPublicKey === 'string' ? data.vapidPublicKey : null,
+    emailConfigured: Boolean(data?.emailConfigured),
+    discordEnabled: data?.discordEnabled !== undefined ? Boolean(data.discordEnabled) : true,
+  };
+}
+
+export async function fetchNotificationPreferences(
+  fetchImpl?: FetchLike,
+): Promise<NotificationPreferencesResponse> {
+  const data = await apiRequest<NotificationPreferencesResponse>(
+    '/api/notifications/preferences',
+    { fetchImpl },
+  );
+  return {
+    preferences: data.preferences,
+    pushSubscriptionCount: Number(data.pushSubscriptionCount ?? 0),
+  };
+}
+
+export async function updateNotificationPreferences(
+  prefs: Partial<NotificationPreferences>,
+  fetchImpl?: FetchLike,
+): Promise<NotificationPreferencesResponse> {
+  const data = await apiRequest<NotificationPreferencesResponse>(
+    '/api/notifications/preferences',
+    {
+      method: 'PUT',
+      body: prefs,
+      fetchImpl,
+    },
+  );
+  return {
+    preferences: data.preferences,
+    pushSubscriptionCount: Number(data.pushSubscriptionCount ?? 0),
+  };
+}
+
+export async function subscribeWebPush(
+  subscription: WebPushSubscriptionPayload,
+  fetchImpl?: FetchLike,
+): Promise<{ id: string; pushSubscriptionCount: number }> {
+  return apiRequest<{ id: string; pushSubscriptionCount: number }>(
+    '/api/notifications/push/subscribe',
+    {
+      method: 'POST',
+      body: subscription,
+      fetchImpl,
+    },
+  );
+}
+
+export async function unsubscribeWebPush(
+  endpoint: string,
+  fetchImpl?: FetchLike,
+): Promise<{ pushSubscriptionCount: number }> {
+  return apiRequest<{ pushSubscriptionCount: number }>(
+    '/api/notifications/push/subscribe',
+    {
+      method: 'DELETE',
+      body: { endpoint },
+      fetchImpl,
+    },
+  );
+}
+
+export async function sendTestNotification(
+  channel: NotificationChannel,
+  fetchImpl?: FetchLike,
+): Promise<TestNotificationResponse> {
+  return apiRequest<TestNotificationResponse>('/api/notifications/test', {
+    method: 'POST',
+    body: { channel },
+    fetchImpl,
+  });
+}
+
+export async function fetchNotificationHistory(
+  fetchImpl?: FetchLike,
+): Promise<NotificationDeliveryItem[]> {
+  const data = await apiRequest<{ deliveries?: NotificationDeliveryItem[] }>(
+    '/api/notifications/history',
+    { fetchImpl },
+  );
+  return Array.isArray(data?.deliveries) ? data.deliveries : [];
+}
