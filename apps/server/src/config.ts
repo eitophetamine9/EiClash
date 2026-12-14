@@ -16,6 +16,10 @@ export interface ServerConfig {
   autoMigrate: boolean;
   logLevel: string;
   trustProxy: boolean;
+  cocApiKey: string | undefined;
+  cocApiBaseUrl: string;
+  cocApiMaxRps: number;
+  cocPollEnabled: boolean;
 }
 
 function parsePort(raw: string | undefined, fallback: number): number {
@@ -63,6 +67,19 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
       ? Math.round(ttlDays * 24 * 60 * 60 * 1000)
       : DEFAULT_SESSION_TTL_MS;
 
+  const cocApiKey = env.COC_API_KEY?.trim() || undefined;
+  const cocApiBaseUrl = (env.COC_API_BASE_URL?.trim() || 'https://api.clashofclans.com/v1').replace(/\/+$/, '');
+  const rawMaxRps = env.COC_API_MAX_RPS?.trim();
+  const parsedMaxRps = rawMaxRps ? Number(rawMaxRps) : NaN;
+  const cocApiMaxRps = Number.isFinite(parsedMaxRps) && parsedMaxRps > 0 ? parsedMaxRps : 10;
+  const rawPollEnabled = env.COC_POLL_ENABLED?.trim().toLowerCase();
+  const cocPollEnabled =
+    rawPollEnabled === 'true'
+      ? true
+      : rawPollEnabled === 'false'
+        ? false
+        : Boolean(cocApiKey);
+
   return {
     port: parsePort(env.PORT, 3001),
     host: env.HOST?.trim() || '0.0.0.0',
@@ -75,5 +92,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     autoMigrate: env.AUTO_MIGRATE?.trim().toLowerCase() !== 'false',
     logLevel: env.LOG_LEVEL?.trim() || (nodeEnv === 'test' ? 'silent' : 'info'),
     trustProxy: env.TRUST_PROXY?.trim().toLowerCase() === 'true',
+    cocApiKey,
+    cocApiBaseUrl,
+    cocApiMaxRps,
+    cocPollEnabled,
   };
 }

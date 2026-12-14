@@ -1,5 +1,7 @@
 import { Pool } from 'pg';
 import { buildApp } from './app';
+import { CocApiClient } from './coc/client';
+import { CocPoller } from './coc/poller';
 import { loadConfig } from './config';
 import { loadDatasetAssets } from './dataset';
 import { MemoryRepository } from './db/memory-repository';
@@ -26,19 +28,42 @@ async function start(): Promise<void> {
         console.log(`Applied database migrations: ${applied.join(', ')}`);
       }
     }
-    repo = new PostgresRepository(pool);
+    repo = new PostgresRepository(pool, assets.parsedDataset);
   } else {
     console.warn(
       'DATABASE_URL is not set — running with in-memory repository (data will not persist across restarts).',
     );
-    repo = new MemoryRepository();
+    repo = new MemoryRepository(assets.parsedDataset);
   }
+
+  const cocClient = new CocApiClient({
+    apiKey: config.cocApiKey,
+    baseUrl: config.cocApiBaseUrl,
+    maxRps: config.cocApiMaxRps,
+  });
 
   const app = await buildApp({
     config,
     repo,
     assets,
+    cocClient,
     closeRepoOnShutdown: true,
+  });
+
+  const poller = new CocPoller({
+    repo,
+    cocClient,
+    dataset: assets.parsedDataset,
+    logger: app.log,
+  });
+
+  if (config.cocApiKey && config.cocPollEnabled) {
+    poller.start();
+    app.log.info('Started official CoC API background poller.');
+  }
+
+  app.addHook('onClose', async () => {
+    poller.stop();
   });
 
   const shutdown = async (signal: string): Promise<void> => {

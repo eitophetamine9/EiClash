@@ -1,10 +1,12 @@
-import type { ActiveUpgrade, DiscountSelection, Village } from '@eiclashtracker/core';
+import type { ActiveUpgrade, Dataset, DiscountSelection, Village } from '@eiclashtracker/core';
 import type { Pool, PoolClient } from 'pg';
 import {
   DuplicateEmailError,
+  computeVillageNextPollAt,
   shouldOverwriteVillage,
   type CreateSessionInput,
   type CreateUserInput,
+  type DuePollTarget,
   type MigrateVillageEntry,
   type MigrateVillagesOptions,
   type MigrateVillagesResult,
@@ -40,6 +42,14 @@ interface VillageRow {
   village_json: Village;
   discounts_json: DiscountSelection;
   updated_at: Date | string;
+  last_api_sync_at?: string | number | null;
+  last_api_error?: string | null;
+}
+
+interface DuePollTargetRow extends VillageRow {
+  user_id: string;
+  player_tag: string;
+  next_poll_at: string | number | null;
 }
 
 interface ActiveUpgradeRow {
@@ -67,11 +77,21 @@ function toIso(value: Date | string): string {
 }
 
 function mapVillageRow(row: VillageRow): VillageRecord {
+  const lastApiSyncAt =
+    row.last_api_sync_at !== undefined && row.last_api_sync_at !== null
+      ? Number(row.last_api_sync_at)
+      : (row.village_json.lastApiSyncAt ?? null);
+  const lastApiError =
+    row.last_api_error !== undefined
+      ? row.last_api_error
+      : (row.village_json.lastApiError ?? null);
   return {
     id: row.village_id,
     village: row.village_json,
     discounts: row.discounts_json ?? {},
     updatedAt: toIso(row.updated_at),
+    lastApiSyncAt,
+    lastApiError,
   };
 }
 
@@ -104,7 +124,15 @@ async function upsertVillageWithClient(
   villageId: string,
   village: Village,
   discounts: DiscountSelection,
+  dataset?: Dataset,
 ): Promise<VillageRecord> {
+  const nextPollAt = computeVillageNextPollAt(village, dataset);
+  const lastApiSyncAt =
+    typeof village.lastApiSyncAt === 'number' && Number.isFinite(village.lastApiSyncAt)
+      ? Math.trunc(village.lastApiSyncAt)
+      : null;
+  const lastApiError = village.lastApiError ?? null;
+
   const result = await client.query<VillageRow>(
     `
       INSERT INTO villages (
@@ -120,9 +148,12 @@ async function upsertVillageWithClient(
         dataset_version,
         village_json,
         discounts_json,
+        last_api_sync_at,
+        last_api_error,
+        next_poll_at,
         updated_at
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12::jsonb, NOW())
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12::jsonb, $13, $14, $15, NOW())
       ON CONFLICT (user_id, village_id)
       DO UPDATE SET
         player_tag = EXCLUDED.player_tag,
@@ -135,8 +166,11 @@ async function upsertVillageWithClient(
         dataset_version = EXCLUDED.dataset_version,
         village_json = EXCLUDED.village_json,
         discounts_json = EXCLUDED.discounts_json,
+        last_api_sync_at = EXCLUDED.last_api_sync_at,
+        last_api_error = EXCLUDED.last_api_error,
+        next_poll_at = EXCLUDED.next_poll_at,
         updated_at = NOW()
-      RETURNING village_id, village_json, discounts_json, updated_at
+      RETURNING village_id, village_json, discounts_json, last_api_sync_at, last_api_error, updated_at
     `,
     [
       userId,
@@ -151,6 +185,9 @@ async function upsertVillageWithClient(
       village.datasetVersion,
       JSON.stringify(village),
       JSON.stringify(discounts),
+      lastApiSyncAt,
+      lastApiError,
+      nextPollAt !== null ? Math.trunc(nextPollAt) : null,
     ],
   );
 
@@ -216,7 +253,10 @@ async function upsertVillageWithClient(
 export class PostgresRepository implements StoreRepository {
   readonly kind = 'postgres' as const;
 
-  constructor(private readonly pool: Pool) {}
+  constructor(
+    private readonly pool: Pool,
+    private readonly dataset?: Dataset,
+  ) {}
 
   async healthCheck(): Promise<boolean> {
     try {
@@ -385,7 +425,7 @@ export class PostgresRepository implements StoreRepository {
   async listVillages(userId: string): Promise<VillageRecord[]> {
     const result = await this.pool.query<VillageRow>(
       `
-        SELECT village_id, village_json, discounts_json, updated_at
+        SELECT village_id, village_json, discounts_json, last_api_sync_at, last_api_error, updated_at
         FROM villages
         WHERE user_id = $1
         ORDER BY updated_at DESC, village_id ASC
@@ -398,7 +438,7 @@ export class PostgresRepository implements StoreRepository {
   async getVillage(userId: string, villageId: string): Promise<VillageRecord | null> {
     const result = await this.pool.query<VillageRow>(
       `
-        SELECT village_id, village_json, discounts_json, updated_at
+        SELECT village_id, village_json, discounts_json, last_api_sync_at, last_api_error, updated_at
         FROM villages
         WHERE user_id = $1 AND village_id = $2
       `,
@@ -435,6 +475,7 @@ export class PostgresRepository implements StoreRepository {
         villageId,
         village,
         effectiveDiscounts,
+        this.dataset,
       );
       await client.query('COMMIT');
       return record;
@@ -506,6 +547,7 @@ export class PostgresRepository implements StoreRepository {
           villageId,
           entry.village,
           effectiveDiscounts,
+          this.dataset,
         );
         existingMap.set(villageId, saved);
         imported += 1;
@@ -513,7 +555,7 @@ export class PostgresRepository implements StoreRepository {
 
       const finalRows = await client.query<VillageRow>(
         `
-          SELECT village_id, village_json, discounts_json, updated_at
+          SELECT village_id, village_json, discounts_json, last_api_sync_at, last_api_error, updated_at
           FROM villages
           WHERE user_id = $1
           ORDER BY updated_at DESC, village_id ASC
@@ -563,5 +605,154 @@ export class PostgresRepository implements StoreRepository {
       [userId, villageId],
     );
     return result.rows.map(mapActiveUpgradeRow);
+  }
+
+  async updateVillageTag(
+    userId: string,
+    villageId: string,
+    tag: string | null,
+  ): Promise<VillageRecord | null> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const existing = await client.query<VillageRow>(
+        `
+          SELECT village_id, village_json, discounts_json, last_api_sync_at, last_api_error, updated_at
+          FROM villages
+          WHERE user_id = $1 AND village_id = $2
+          FOR UPDATE
+        `,
+        [userId, villageId],
+      );
+      const row = existing.rows[0];
+      if (!row) {
+        await client.query('ROLLBACK');
+        return null;
+      }
+
+      const nextVillage: Village = { ...row.village_json };
+      if (tag) {
+        nextVillage.tag = tag;
+      } else {
+        delete nextVillage.tag;
+      }
+      const nextPollAt = computeVillageNextPollAt(nextVillage, this.dataset);
+
+      const updated = await client.query<VillageRow>(
+        `
+          UPDATE villages
+          SET
+            player_tag = $3,
+            village_json = $4::jsonb,
+            next_poll_at = $5,
+            updated_at = NOW()
+          WHERE user_id = $1 AND village_id = $2
+          RETURNING village_id, village_json, discounts_json, last_api_sync_at, last_api_error, updated_at
+        `,
+        [
+          userId,
+          villageId,
+          tag,
+          JSON.stringify(nextVillage),
+          nextPollAt !== null ? Math.trunc(nextPollAt) : null,
+        ],
+      );
+      await client.query('COMMIT');
+      return mapVillageRow(updated.rows[0]!);
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async listDuePollTargets(now: number, limit: number): Promise<DuePollTarget[]> {
+    const result = await this.pool.query<DuePollTargetRow>(
+      `
+        SELECT
+          user_id,
+          village_id,
+          player_tag,
+          next_poll_at,
+          village_json,
+          discounts_json,
+          last_api_sync_at,
+          last_api_error,
+          updated_at
+        FROM villages
+        WHERE player_tag IS NOT NULL
+          AND (next_poll_at IS NULL OR next_poll_at <= $1)
+        ORDER BY next_poll_at ASC NULLS FIRST, village_id ASC
+        LIMIT $2
+      `,
+      [Math.trunc(now), Math.max(0, Math.trunc(limit))],
+    );
+    return result.rows.map((row) => ({
+      userId: row.user_id,
+      villageId: row.village_id,
+      playerTag: row.player_tag,
+      nextPollAt: row.next_poll_at !== null ? Number(row.next_poll_at) : null,
+      record: mapVillageRow(row),
+    }));
+  }
+
+  async updatePollSchedule(
+    userId: string,
+    villageId: string,
+    nextPollAt: number | null,
+    lastApiSyncAt?: number | null,
+    lastApiError?: string | null,
+  ): Promise<void> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const existing = await client.query<{ village_json: Village }>(
+        'SELECT village_json FROM villages WHERE user_id = $1 AND village_id = $2 FOR UPDATE',
+        [userId, villageId],
+      );
+      const row = existing.rows[0];
+      if (!row) {
+        await client.query('ROLLBACK');
+        return;
+      }
+
+      const nextVillage: Village = { ...row.village_json };
+      if (lastApiSyncAt !== undefined) {
+        if (lastApiSyncAt !== null) nextVillage.lastApiSyncAt = lastApiSyncAt;
+        else delete nextVillage.lastApiSyncAt;
+      }
+      if (lastApiError !== undefined) {
+        if (lastApiError !== null) nextVillage.lastApiError = lastApiError;
+        else delete nextVillage.lastApiError;
+      }
+
+      await client.query(
+        `
+          UPDATE villages
+          SET
+            next_poll_at = $3,
+            last_api_sync_at = COALESCE($4, last_api_sync_at),
+            last_api_error = CASE WHEN $5::boolean THEN $6 ELSE last_api_error END,
+            village_json = $7::jsonb
+          WHERE user_id = $1 AND village_id = $2
+        `,
+        [
+          userId,
+          villageId,
+          nextPollAt !== null ? Math.trunc(nextPollAt) : null,
+          lastApiSyncAt !== undefined && lastApiSyncAt !== null ? Math.trunc(lastApiSyncAt) : null,
+          lastApiError !== undefined,
+          lastApiError ?? null,
+          JSON.stringify(nextVillage),
+        ],
+      );
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 }
