@@ -1,0 +1,21 @@
+{
+  "name": "eiclashtracker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "EiClashTracker – a fan-made Clash of Clans upgrade tracker. Not affiliated with or endorsed by Supercell.",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @eiclashtracker/web",
+    "build": "npm run build -w @eiclashtracker/web",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dataset:build": "node packages/data/scripts/build-dataset.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
