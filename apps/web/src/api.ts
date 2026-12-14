@@ -282,6 +282,140 @@ export async function migrateLocalVillages(
   });
 }
 
+// ------------------------------------------------- Phase 3: official API ---
+
+/** Village with the optional Phase 3 API-sync fields (added to core `Village` in Phase 3). */
+export type ApiSyncedVillage = Village & {
+  lastApiSyncAt?: number | null;
+  lastApiError?: string | null;
+};
+
+export interface SyncStatus {
+  configured: boolean;
+  healthy: boolean;
+  circuitOpenUntil: number | string | null;
+  lastError: string | null;
+}
+
+export interface ApiSyncSummary {
+  updatedItems: number;
+  confirmedUpgrades: number;
+  staleUpgrades: number;
+  unmatchedApiNames: string[];
+}
+
+export interface ApiSyncResponse {
+  record: ServerVillageRecord;
+  summary: ApiSyncSummary;
+  cached: boolean;
+  cacheExpiresAt: number | string | null;
+  syncedAt: number | string;
+}
+
+/** Coerce an epoch-ms number or ISO date string into epoch ms (or null). */
+export function toEpochMs(value: number | string | null | undefined): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  const asNum = Number(value);
+  if (Number.isFinite(asNum)) return asNum;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+export async function fetchSyncStatus(fetchImpl?: FetchLike): Promise<SyncStatus> {
+  const data = await apiRequest<Partial<SyncStatus> | null>('/api/sync/status', { fetchImpl });
+  return {
+    configured: Boolean(data?.configured),
+    healthy: Boolean(data?.healthy),
+    circuitOpenUntil: data?.circuitOpenUntil ?? null,
+    lastError: typeof data?.lastError === 'string' ? data.lastError : null,
+  };
+}
+
+export async function updateVillageTag(
+  villageId: string,
+  tag: string | null,
+  fetchImpl?: FetchLike,
+): Promise<ServerVillageRecord> {
+  const encodedId = encodeURIComponent(villageId);
+  const data = await apiRequest<{ record: ServerVillageRecord }>(
+    `/api/villages/${encodedId}/tag`,
+    { method: 'PUT', body: { tag }, fetchImpl },
+  );
+  return data.record;
+}
+
+export async function syncVillageFromApi(
+  villageId: string,
+  fetchImpl?: FetchLike,
+): Promise<ApiSyncResponse> {
+  const encodedId = encodeURIComponent(villageId);
+  const data = await apiRequest<ApiSyncResponse>(`/api/villages/${encodedId}/sync`, {
+    method: 'POST',
+    fetchImpl,
+  });
+  return {
+    ...data,
+    summary: {
+      updatedItems: data.summary?.updatedItems ?? 0,
+      confirmedUpgrades: data.summary?.confirmedUpgrades ?? 0,
+      staleUpgrades: data.summary?.staleUpgrades ?? 0,
+      unmatchedApiNames: Array.isArray(data.summary?.unmatchedApiNames)
+        ? data.summary.unmatchedApiNames
+        : [],
+    },
+    cached: Boolean(data.cached),
+    cacheExpiresAt: data.cacheExpiresAt ?? null,
+  };
+}
+
+export type SyncErrorKind =
+  | 'offline'
+  | 'unauthenticated'
+  | 'no_tag'
+  | 'not_configured'
+  | 'maintenance'
+  | 'key_rejected'
+  | 'rate_limited'
+  | 'not_found'
+  | 'unknown';
+
+/** Map any API sync failure into a stable kind + concise, user-facing message. */
+export function describeSyncError(err: unknown): { kind: SyncErrorKind; message: string } {
+  if (!(err instanceof ApiError)) {
+    return { kind: 'unknown', message: 'API sync failed. Re-import still works.' };
+  }
+  if (err.isNetworkError) {
+    return { kind: 'offline', message: 'Server offline — API sync unavailable. Re-import still works.' };
+  }
+  const code = err.code ?? '';
+  if (err.status === 401) {
+    return { kind: 'unauthenticated', message: 'Sign in to sync from the official API.' };
+  }
+  if (code === 'API_NOT_CONFIGURED') {
+    return { kind: 'not_configured', message: 'Official API sync is not configured on this server.' };
+  }
+  if (code === 'API_MAINTENANCE') {
+    return { kind: 'maintenance', message: 'Clash of Clans is in maintenance. Try again later.' };
+  }
+  if (code === 'API_KEY_REJECTED' || err.status === 403) {
+    return { kind: 'key_rejected', message: 'Supercell rejected the server API key. Try again later.' };
+  }
+  if (code === 'API_RATE_LIMITED' || err.status === 429) {
+    return { kind: 'rate_limited', message: 'Too many sync requests. Wait a moment and retry.' };
+  }
+  if (code === 'PLAYER_NOT_FOUND' || err.status === 404) {
+    return { kind: 'not_found', message: 'No player found for this tag. Check the Player Tag.' };
+  }
+  if (err.status === 400) {
+    return { kind: 'no_tag', message: err.message || 'Add a valid Player Tag first.' };
+  }
+  if (err.status === 503) {
+    return { kind: 'maintenance', message: 'Official API temporarily unavailable. Try again later.' };
+  }
+  return { kind: 'unknown', message: err.message || 'API sync failed. Re-import still works.' };
+}
+
 // ------------------------------------------------------ migration helpers ---
 
 /**

@@ -165,8 +165,187 @@ textarea {
   animation: modal-in var(--motion-base) var(--ease-out) both;
 }
 
+/* ------------------------------------------------ Phase 3 motion system --- */
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* Leave room for the sticky header when jumping to anchors like #import-section */
+[id] {
+  scroll-margin-top: 5.5rem;
+}
+
+/* Top scroll-progress bar: transform-only (GPU composited) */
+.scroll-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 40;
+  height: 3px;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, #d89b22, var(--accent-gold-text), var(--accent-elixir));
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* Scroll reveal (toggled by useScrollReveal via data-revealed) */
+.reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 520ms var(--ease-out),
+    transform 520ms var(--ease-out);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+.reveal[data-revealed='true'] {
+  opacity: 1;
+  transform: none;
+}
+
+/* Panel entrance for dashboard sections */
+@keyframes panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-panel-enter {
+  animation: panel-enter 420ms var(--ease-out) both;
+  animation-delay: var(--enter-delay, 0ms);
+}
+
+/* Gentle float for hero sprites */
+@keyframes float-y {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.animate-float {
+  animation: float-y 5.5s ease-in-out infinite;
+  animation-delay: var(--float-delay, 0s);
+}
+
+/* Hover depth for cards: elevation + border glow, no layout shift */
+.hover-lift {
+  transition:
+    transform var(--motion-base) var(--ease-out),
+    box-shadow var(--motion-base) var(--ease-out),
+    border-color var(--motion-base) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .hover-lift:hover {
+    transform: translateY(-3px);
+    box-shadow:
+      0 14px 28px -12px rgba(0, 0, 0, 0.65),
+      0 0 0 1px rgba(232, 170, 44, 0.18);
+  }
+}
+
+.press-scale:active {
+  transform: scale(0.97);
+}
+
+/* Shimmer sweep for primary CTAs */
+.shimmer {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    110deg,
+    transparent 30%,
+    rgba(255, 244, 214, 0.38) 50%,
+    transparent 70%
+  );
+  transform: translateX(-120%);
+  animation: shimmer-sweep 3.8s var(--ease-out) infinite;
+}
+
+@keyframes shimmer-sweep {
+  0%,
+  55% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(120%);
+  }
+}
+
+/* Gold pulse ring around the element highlighted by the interactive tour */
+@keyframes tour-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 3px rgba(245, 197, 66, 0.95),
+      0 0 0 8px rgba(245, 197, 66, 0.22),
+      0 0 36px 6px rgba(232, 170, 44, 0.28);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px rgba(245, 197, 66, 0.95),
+      0 0 0 14px rgba(245, 197, 66, 0.06),
+      0 0 46px 10px rgba(232, 170, 44, 0.36);
+  }
+}
+
+[data-tour-active='true'] {
+  border-radius: 1rem;
+  animation: tour-pulse 2.2s ease-in-out infinite;
+}
+
+/* Spotlight cut-out: dims everything except the highlighted rect, never blocks clicks */
+.tour-spotlight {
+  position: fixed;
+  z-index: 55;
+  border-radius: 1.1rem;
+  box-shadow: 0 0 0 200vmax rgba(8, 6, 5, 0.62);
+  pointer-events: none;
+  transition:
+    top 320ms var(--ease-out),
+    left 320ms var(--ease-out),
+    width 320ms var(--ease-out),
+    height 320ms var(--ease-out);
+}
+
+/* Soft pulse dot for live indicators */
+@keyframes live-dot {
+  0% {
+    box-shadow: 0 0 0 0 rgba(52, 199, 130, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 8px rgba(52, 199, 130, 0);
+  }
+}
+
+.live-dot {
+  animation: live-dot 1.6s ease-out infinite;
+}
+
 /* Respect user reduced motion preferences */
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   *,
   *::before,
   *::after {
@@ -174,5 +353,28 @@ textarea {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+
+  .animate-float,
+  .shimmer::after,
+  .live-dot {
+    animation: none !important;
+  }
+
+  .hover-lift:hover,
+  .press-scale:active {
+    transform: none;
+  }
+
+  [data-tour-active='true'] {
+    animation: none !important;
+    box-shadow:
+      0 0 0 3px rgba(245, 197, 66, 0.95),
+      0 0 0 8px rgba(245, 197, 66, 0.22);
   }
 }
