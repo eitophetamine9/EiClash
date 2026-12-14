@@ -407,10 +407,10 @@ export default function App() {
     setApiSyncError(null);
     try {
       const res = await syncVillageFromApi(activeVillage.id);
-      const updatedVillage: ApiSyncedVillage = {
+      const updatedVillage: Village = {
         ...res.record.village,
         lastApiSyncAt: toEpochMs(res.syncedAt) ?? Date.now(),
-        lastApiError: null,
+        lastApiError: undefined,
       };
       setStore((prev) => upsertVillage(prev, updatedVillage));
       const expiresMs = toEpochMs(res.cacheExpiresAt);
