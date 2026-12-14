@@ -1,4 +1,6 @@
 import { formatResource } from '@eiclashtracker/core';
+import { getResourceAssetUrl } from '../assets';
+import { GameAsset } from './GameAsset';
 
 export const RESOURCE_ORDER = [
   'Gold',
@@ -12,17 +14,53 @@ export const RESOURCE_ORDER = [
 ] as const;
 
 const RESOURCE_STYLES: Record<string, { dot: string; text: string; bg: string }> = {
-  Gold: { dot: 'bg-[#E8AA2C]', text: 'text-[#F5CC6E]', bg: 'bg-[#E8AA2C]/12 border-[#E8AA2C]/25' },
-  Elixir: { dot: 'bg-[#D157E8]', text: 'text-[#EB9FF8]', bg: 'bg-[#D157E8]/12 border-[#D157E8]/25' },
-  'Dark Elixir': { dot: 'bg-[#8A7CFF]', text: 'text-[#BDB4FF]', bg: 'bg-[#8A7CFF]/12 border-[#8A7CFF]/25' },
-  'Shiny Ore': { dot: 'bg-[#56B4E9]', text: 'text-[#9AD4F5]', bg: 'bg-[#56B4E9]/12 border-[#56B4E9]/25' },
-  'Glowy Ore': { dot: 'bg-[#B36BFF]', text: 'text-[#D6B0FF]', bg: 'bg-[#B36BFF]/12 border-[#B36BFF]/25' },
-  'Starry Ore': { dot: 'bg-[#F5C542]', text: 'text-[#FCE08B]', bg: 'bg-[#F5C542]/12 border-[#F5C542]/25' },
-  'Builder Gold': { dot: 'bg-[#D89B2B]', text: 'text-[#F1C773]', bg: 'bg-[#D89B2B]/12 border-[#D89B2B]/25' },
-  'Builder Elixir': { dot: 'bg-[#46C9B0]', text: 'text-[#92E5D5]', bg: 'bg-[#46C9B0]/12 border-[#46C9B0]/25' },
+  Gold: {
+    dot: 'bg-[#E8AA2C]',
+    text: 'text-[#F8D37B]',
+    bg: 'bg-[#E8AA2C]/12 border-[#E8AA2C]/30',
+  },
+  Elixir: {
+    dot: 'bg-[#D157E8]',
+    text: 'text-[#F0AEFB]',
+    bg: 'bg-[#D157E8]/12 border-[#D157E8]/30',
+  },
+  'Dark Elixir': {
+    dot: 'bg-[#9385FF]',
+    text: 'text-[#C8C0FF]',
+    bg: 'bg-[#9385FF]/14 border-[#9385FF]/32',
+  },
+  'Shiny Ore': {
+    dot: 'bg-[#56B4E9]',
+    text: 'text-[#A2D9F7]',
+    bg: 'bg-[#56B4E9]/12 border-[#56B4E9]/30',
+  },
+  'Glowy Ore': {
+    dot: 'bg-[#B36BFF]',
+    text: 'text-[#DCBAFF]',
+    bg: 'bg-[#B36BFF]/14 border-[#B36BFF]/32',
+  },
+  'Starry Ore': {
+    dot: 'bg-[#F5C542]',
+    text: 'text-[#FDE497]',
+    bg: 'bg-[#F5C542]/12 border-[#F5C542]/30',
+  },
+  'Builder Gold': {
+    dot: 'bg-[#D89B2B]',
+    text: 'text-[#F3CC7E]',
+    bg: 'bg-[#D89B2B]/12 border-[#D89B2B]/30',
+  },
+  'Builder Elixir': {
+    dot: 'bg-[#46C9B0]',
+    text: 'text-[#9BE8D9]',
+    bg: 'bg-[#46C9B0]/12 border-[#46C9B0]/30',
+  },
 };
 
-const FALLBACK_STYLE = { dot: 'bg-[#B5AA9C]', text: 'text-[#E5DDD2]', bg: 'bg-[#2A2520] border-[#38312B]' };
+const FALLBACK_STYLE = {
+  dot: 'bg-[#C7BCB0]',
+  text: 'text-[#ECE5DC]',
+  bg: 'bg-[var(--bg-surface-raised)] border-[var(--border-subtle)]',
+};
 
 export function sortResourceEntries(cost: Record<string, number>): [string, number][] {
   return Object.entries(cost)
@@ -44,16 +82,31 @@ export function ResourceBadge({
   compact?: boolean;
 }) {
   const style = RESOURCE_STYLES[resource] ?? FALLBACK_STYLE;
+  const iconUrl = getResourceAssetUrl(resource);
+  const iconSize = compact ? 16 : 20;
+
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-md border tabular-nums ${style.bg} ${
+      className={`inline-flex items-center gap-1.5 rounded-lg border tabular-nums ${style.bg} ${
         compact ? 'px-2 py-0.5 text-xs' : 'px-2.5 py-1 text-sm'
       }`}
       title={`${Math.round(amount).toLocaleString('en-US')} ${resource}`}
+      aria-label={`${formatResource(amount)} ${resource}`}
     >
-      <span className={`h-2 w-2 shrink-0 rounded-full ${style.dot}`} aria-hidden="true" />
+      {iconUrl ? (
+        <GameAsset
+          src={iconUrl}
+          alt={resource}
+          width={iconSize}
+          height={iconSize}
+          decorative
+          imgClassName="drop-shadow-none"
+        />
+      ) : (
+        <span className={`h-2 w-2 shrink-0 rounded-full ${style.dot}`} aria-hidden="true" />
+      )}
       <span className={`font-semibold ${style.text}`}>{formatResource(amount)}</span>
-      {!compact && <span className="text-xs text-[#B5AA9C]">{resource}</span>}
+      {!compact && <span className="text-xs text-[var(--text-secondary)]">{resource}</span>}
     </span>
   );
 }

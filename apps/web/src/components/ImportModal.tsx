@@ -1,22 +1,52 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, FileUp, Sparkles, Upload, X } from 'lucide-react';
-import { parseExport, type ParseError, type Village } from '@eiclashtracker/core';
-import { dataset, idMap } from '../data';
+import {
+  parseExport,
+  type Dataset,
+  type IdMap,
+  type ParseError,
+  type Village,
+} from '@eiclashtracker/core';
+import { getTownHallAssetUrl } from '../assets';
+import { dataset as bundledDataset, idMap as bundledIdMap } from '../data';
 import { buildSampleExportJson } from '../sampleExport';
+import { GameAsset } from './GameAsset';
 
 interface ImportPanelProps {
   mode: 'onboarding' | 'reimport' | 'add';
+  dataset?: Dataset;
+  idMap?: IdMap;
+  isSignedIn?: boolean;
   targetVillage?: Village;
   onImport: (village: Village, rawMode: 'onboarding' | 'reimport' | 'add') => void;
   onClose?: () => void;
 }
 
-export function ImportPanel({ mode, targetVillage, onImport, onClose }: ImportPanelProps) {
+export function ImportPanel({
+  mode,
+  dataset = bundledDataset,
+  idMap = bundledIdMap,
+  isSignedIn = false,
+  targetVillage,
+  onImport,
+  onClose,
+}: ImportPanelProps) {
   const [text, setText] = useState('');
-  const [villageName, setVillageName] = useState(mode === 'reimport' ? (targetVillage?.name ?? '') : '');
+  const [villageName, setVillageName] = useState(
+    mode === 'reimport' ? (targetVillage?.name ?? '') : '',
+  );
   const [errors, setErrors] = useState<ParseError[]>([]);
   const [fileName, setFileName] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (mode === 'onboarding' || !onClose) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mode, onClose]);
 
   const handleSubmit = (rawText: string, customName?: string) => {
     const result = parseExport(rawText, {
@@ -33,7 +63,12 @@ export function ImportPanel({ mode, targetVillage, onImport, onClose }: ImportPa
     const trimmedName = (customName ?? villageName).trim();
     const village: Village = {
       ...result.village,
-      name: trimmedName || result.village.name || (result.village.tag ? `Village ${result.village.tag}` : `Town Hall ${result.village.townHall.value}`),
+      name:
+        trimmedName ||
+        result.village.name ||
+        (result.village.tag
+          ? `Village ${result.village.tag}`
+          : `Town Hall ${result.village.townHall.value}`),
     };
     onImport(village, mode);
   };
@@ -61,49 +96,80 @@ export function ImportPanel({ mode, targetVillage, onImport, onClose }: ImportPa
         ? 'Add another village'
         : 'Import your Clash of Clans village';
 
+  const emblemLevel = mode === 'reimport' ? (targetVillage?.townHall.value ?? 16) : 16;
+
   const body = (
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 className="font-display text-xl font-semibold text-[#F4EFE7] sm:text-2xl">{heading}</h2>
-          <p className="mt-1 text-sm text-[#B5AA9C]">
-            {mode === 'reimport'
-              ? 'Paste a fresh in-game export to update building levels and reconcile finished or cancelled timers.'
-              : 'Buildings, walls, traps, and live builder timers come directly from the official in-game JSON export. Everything stays in your browser.'}
-          </p>
+        <div className="flex items-center gap-3.5">
+          <GameAsset
+            src={getTownHallAssetUrl(emblemLevel)}
+            alt={`Town Hall ${emblemLevel}`}
+            width={56}
+            height={56}
+            category="townhall"
+            heroPedestal
+            priority={mode === 'onboarding'}
+            decorative
+          />
+          <div>
+            <h2 className="font-display text-xl font-bold text-[var(--text-primary)] sm:text-2xl">
+              {heading}
+            </h2>
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">
+              {mode === 'reimport'
+                ? 'Paste a fresh in-game export to update building levels and reconcile finished or cancelled timers.'
+                : isSignedIn
+                  ? 'Buildings, walls, traps, and live builder timers come from the official in-game JSON export and sync to your account.'
+                  : 'Buildings, walls, traps, and live builder timers come directly from the official in-game JSON export. Saved locally in your browser — sign in anytime to sync.'}
+            </p>
+          </div>
         </div>
         {onClose && (
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-2 text-[#B5AA9C] hover:bg-[#2A2520] hover:text-[#F4EFE7]"
+            className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-surface-raised)] hover:text-[var(--text-primary)]"
             aria-label="Close import dialog"
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         )}
       </div>
 
       {/* In-game export instructions */}
-      <div className="rounded-lg border border-[#38312B] bg-[#161311] px-4 py-3 text-sm text-[#D6CEC2]">
-        <div className="font-medium text-[#F4EFE7]">How to copy your village data in Clash of Clans</div>
-        <ol className="mt-1.5 list-decimal space-y-1 pl-5 text-xs text-[#B5AA9C] sm:text-sm">
-          <li>Open Clash of Clans and tap <span className="text-[#F4EFE7]">Settings</span> (gear icon).</li>
-          <li>Tap <span className="text-[#F4EFE7]">More Settings</span> and scroll to <span className="text-[#F4EFE7]">Data Export</span>.</li>
-          <li>Tap <span className="text-[#F4EFE7]">Copy</span> to put the village JSON on your clipboard, then paste it below.</li>
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-sunken)] px-4 py-3.5 text-sm text-[var(--text-secondary)]">
+        <div className="font-semibold text-[var(--text-primary)]">
+          How to copy your village data in Clash of Clans
+        </div>
+        <ol className="mt-1.5 list-decimal space-y-1 pl-5 text-xs text-[var(--text-secondary)] sm:text-sm">
+          <li>
+            Open Clash of Clans and tap{' '}
+            <span className="font-medium text-[var(--text-primary)]">Settings</span> (gear icon).
+          </li>
+          <li>
+            Tap <span className="font-medium text-[var(--text-primary)]">More Settings</span> and
+            scroll to <span className="font-medium text-[var(--text-primary)]">Data Export</span>.
+          </li>
+          <li>
+            Tap <span className="font-medium text-[var(--text-primary)]">Copy</span> to put the
+            village JSON on your clipboard, then paste it below.
+          </li>
         </ol>
       </div>
 
-      {/* Optional village label */}
+      {/* Optional village label + file upload */}
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
-          <span className="mb-1 block text-xs font-medium text-[#B5AA9C]">Village label (optional)</span>
+          <span className="mb-1.5 block text-xs font-semibold text-[var(--text-secondary)]">
+            Village label (optional)
+          </span>
           <input
             type="text"
             value={villageName}
             onChange={(e) => setVillageName(e.target.value)}
             placeholder="e.g. Main Account, Alt TH12"
-            className="w-full rounded-lg border border-[#38312B] bg-[#161311] px-3 py-2 text-sm text-[#F4EFE7] placeholder-[#7B7268] focus:border-[#E8AA2C] focus:outline-none"
+            className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-sunken)] px-3.5 py-2 text-base text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-colors focus:border-[var(--accent-gold)] focus:outline-none sm:text-sm"
           />
         </label>
         <div className="flex flex-col justify-end">
@@ -117,18 +183,23 @@ export function ImportPanel({ mode, targetVillage, onImport, onClose }: ImportPa
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#38312B] bg-[#2A2520] px-3.5 py-2 text-sm font-medium text-[#F4EFE7] hover:border-[#564B41] hover:bg-[#332D27]"
+            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-raised)] px-3.5 py-2 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)]"
           >
-            <FileUp className="h-4 w-4 text-[#E8AA2C]" />
-            {fileName ? `Loaded: ${fileName}` : 'Upload .json export file'}
+            <FileUp className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
+            <span className="truncate">
+              {fileName ? `Loaded: ${fileName}` : 'Upload .json export file'}
+            </span>
           </button>
         </div>
       </div>
 
       {/* JSON textarea */}
       <div>
-        <div className="mb-1 flex items-center justify-between">
-          <label htmlFor="export-json-input" className="text-xs font-medium text-[#B5AA9C]">
+        <div className="mb-1.5 flex items-center justify-between">
+          <label
+            htmlFor="export-json-input"
+            className="text-xs font-semibold text-[var(--text-secondary)]"
+          >
             Village export JSON
           </label>
           {text && (
@@ -139,7 +210,7 @@ export function ImportPanel({ mode, targetVillage, onImport, onClose }: ImportPa
                 setFileName(null);
                 setErrors([]);
               }}
-              className="text-xs text-[#B5AA9C] hover:text-[#F4EFE7]"
+              className="cursor-pointer rounded px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             >
               Clear
             </button>
@@ -155,7 +226,7 @@ export function ImportPanel({ mode, targetVillage, onImport, onClose }: ImportPa
           }}
           placeholder='{"tag":"#2PP...","timestamp":1765700000,"buildings":[{"data":1000001,"lvl":14},...]}'
           spellCheck={false}
-          className="w-full rounded-lg border border-[#38312B] bg-[#161311] p-3 font-mono text-xs text-[#F4EFE7] placeholder-[#6B6259] focus:border-[#E8AA2C] focus:outline-none"
+          className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-sunken)] p-3 font-mono text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-colors focus:border-[var(--accent-gold)] focus:outline-none"
         />
       </div>
 
@@ -163,21 +234,26 @@ export function ImportPanel({ mode, targetVillage, onImport, onClose }: ImportPa
       {errors.length > 0 && (
         <div
           role="alert"
-          className="rounded-lg border border-[#E55353]/40 bg-[#E55353]/10 px-4 py-3 text-sm text-[#F9B4B4]"
+          className="rounded-xl border border-[var(--status-danger)]/45 bg-[var(--status-danger)]/12 px-4 py-3 text-sm text-[var(--status-danger-text)]"
         >
-          <div className="flex items-center gap-2 font-semibold text-[#FF8A8A]">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            Export validation failed ({errors.length} {errors.length === 1 ? 'issue' : 'issues'})
+          <div className="flex items-center gap-2 font-semibold">
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            Export validation failed ({errors.length}{' '}
+            {errors.length === 1 ? 'issue' : 'issues'})
           </div>
           <ul className="mt-2 space-y-1 text-xs">
             {errors.slice(0, 8).map((err, i) => (
               <li key={`${err.path}-${i}`} className="flex flex-wrap gap-1.5">
-                <code className="rounded bg-[#161311]/70 px-1.5 py-0.5 text-[#F4EFE7]">{err.path}</code>
+                <code className="rounded bg-[var(--bg-surface-sunken)]/80 px-1.5 py-0.5 text-[var(--text-primary)]">
+                  {err.path}
+                </code>
                 <span>{err.message}</span>
               </li>
             ))}
             {errors.length > 8 && (
-              <li className="text-[#D6CEC2]">…and {errors.length - 8} more validation issues.</li>
+              <li className="text-[var(--text-secondary)]">
+                …and {errors.length - 8} more validation issues.
+              </li>
             )}
           </ul>
         </div>
@@ -188,25 +264,25 @@ export function ImportPanel({ mode, targetVillage, onImport, onClose }: ImportPa
         <button
           type="button"
           onClick={handleLoadSample}
-          className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#38312B] bg-transparent px-4 py-2.5 text-sm font-medium text-[#D6CEC2] hover:border-[#E8AA2C]/50 hover:bg-[#2A2520] hover:text-[#F4EFE7]"
+          className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-transparent px-4 py-2.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-gold)] hover:bg-[var(--bg-surface-raised)] hover:text-[var(--text-primary)]"
         >
-          <Sparkles className="h-4 w-4 text-[#E8AA2C]" />
+          <Sparkles className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
           Load sample TH12 village
         </button>
 
         <button
           type="button"
           onClick={() => handleSubmit(text)}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#E8AA2C] px-5 py-2.5 text-sm font-semibold text-[#161311] hover:bg-[#F2BA43] active:bg-[#D89B22]"
+          className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent-gold)] px-5 py-2.5 text-sm font-semibold text-[#120f0d] transition-colors hover:bg-[var(--accent-gold-hover)]"
         >
           {mode === 'reimport' ? (
             <>
-              <CheckCircle2 className="h-4 w-4" />
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               Update village
             </>
           ) : (
             <>
-              <Upload className="h-4 w-4" />
+              <Upload className="h-4 w-4" aria-hidden="true" />
               Import village
             </>
           )}
@@ -217,7 +293,7 @@ export function ImportPanel({ mode, targetVillage, onImport, onClose }: ImportPa
 
   if (mode === 'onboarding') {
     return (
-      <div className="mx-auto max-w-2xl rounded-xl border border-[#38312B] bg-[#211D19] p-5 shadow-xl shadow-black/30 sm:p-7">
+      <div className="mx-auto max-w-2xl rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-xl shadow-black/30 sm:p-7">
         {body}
       </div>
     );
@@ -225,12 +301,15 @@ export function ImportPanel({ mode, targetVillage, onImport, onClose }: ImportPa
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--bg-scrim)] p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-label={heading}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && onClose) onClose();
+      }}
     >
-      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-[#38312B] bg-[#211D19] p-5 shadow-2xl sm:p-6">
+      <div className="animate-modal-in max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-2xl sm:p-6">
         {body}
       </div>
     </div>
