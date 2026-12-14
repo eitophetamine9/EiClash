@@ -1,20 +1,35 @@
-import type { ActiveUpgrade, Dataset, DiscountSelection, Village } from '@eiclashtracker/core';
+import {
+  notificationIdempotencyKey,
+  type ActiveUpgrade,
+  type Dataset,
+  type DiscountSelection,
+  type Village,
+} from '@eiclashtracker/core';
 import {
   DuplicateEmailError,
   computeVillageNextPollAt,
+  defaultNotificationPreferences,
   shouldOverwriteVillage,
   toPublicUser,
+  type ClaimDeliveryInput,
   type CreateSessionInput,
   type CreateUserInput,
+  type DeliveryStatus,
   type DuePollTarget,
   type MigrateVillageEntry,
   type MigrateVillagesOptions,
   type MigrateVillagesResult,
+  type NotificationDeliveryRecord,
+  type NotificationPreferencesRecord,
+  type NotificationUserTarget,
   type PublicUser,
+  type PushSubscriptionRecord,
   type SessionRecord,
   type SessionWithUser,
   type StoredUser,
   type StoreRepository,
+  type UpdateNotificationPreferencesInput,
+  type UpsertPushSubscriptionInput,
   type VillageRecord,
 } from './repository';
 
@@ -36,6 +51,10 @@ export class MemoryRepository implements StoreRepository {
   private readonly userIdsByEmail = new Map<string, string>();
   private readonly sessions = new Map<string, SessionRecord>();
   private readonly villages = new Map<string, InternalVillageEntry>();
+  private readonly notificationPrefs = new Map<string, NotificationPreferencesRecord>();
+  private readonly pushSubscriptions = new Map<string, PushSubscriptionRecord>();
+  private readonly deliveriesById = new Map<string, NotificationDeliveryRecord>();
+  private readonly deliveryUniqueKeys = new Set<string>();
 
   constructor(private readonly dataset?: Dataset) {}
 
@@ -339,5 +358,147 @@ export class MemoryRepository implements StoreRepository {
         delete entry.record.village.lastApiError;
       }
     }
+  }
+
+  async getNotificationPreferences(userId: string): Promise<NotificationPreferencesRecord> {
+    const existing = this.notificationPrefs.get(userId);
+    return existing ? { ...existing } : defaultNotificationPreferences(userId);
+  }
+
+  async upsertNotificationPreferences(
+    userId: string,
+    input: UpdateNotificationPreferencesInput,
+  ): Promise<NotificationPreferencesRecord> {
+    const prev = this.notificationPrefs.get(userId) ?? defaultNotificationPreferences(userId);
+    const next: NotificationPreferencesRecord = {
+      userId,
+      webPushEnabled: input.webPushEnabled ?? prev.webPushEnabled,
+      discordEnabled: input.discordEnabled ?? prev.discordEnabled,
+      discordWebhookUrl:
+        input.discordWebhookUrl !== undefined ? input.discordWebhookUrl : prev.discordWebhookUrl,
+      emailEnabled: input.emailEnabled ?? prev.emailEnabled,
+      emailAddress: input.emailAddress !== undefined ? input.emailAddress : prev.emailAddress,
+      notifyFinished: input.notifyFinished ?? prev.notifyFinished,
+      notifyShouldBeDone: input.notifyShouldBeDone ?? prev.notifyShouldBeDone,
+      notifyStale: input.notifyStale ?? prev.notifyStale,
+      updatedAt: new Date().toISOString(),
+    };
+    this.notificationPrefs.set(userId, next);
+    return { ...next };
+  }
+
+  async upsertPushSubscription(
+    input: UpsertPushSubscriptionInput,
+  ): Promise<PushSubscriptionRecord> {
+    const key = `${input.userId}\0${input.endpoint}`;
+    const existing = this.pushSubscriptions.get(key);
+    const record: PushSubscriptionRecord = {
+      id: existing?.id ?? input.id,
+      userId: input.userId,
+      endpoint: input.endpoint,
+      p256dh: input.p256dh,
+      auth: input.auth,
+      userAgent: input.userAgent,
+      createdAt: existing?.createdAt ?? new Date().toISOString(),
+    };
+    this.pushSubscriptions.set(key, record);
+    return { ...record };
+  }
+
+  async deletePushSubscription(userId: string, endpoint: string): Promise<boolean> {
+    return this.pushSubscriptions.delete(`${userId}\0${endpoint}`);
+  }
+
+  async listPushSubscriptions(userId: string): Promise<PushSubscriptionRecord[]> {
+    const list: PushSubscriptionRecord[] = [];
+    for (const sub of this.pushSubscriptions.values()) {
+      if (sub.userId === userId) list.push({ ...sub });
+    }
+    list.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    return list;
+  }
+
+  async claimDelivery(input: ClaimDeliveryInput): Promise<boolean> {
+    const uniqueKey = `${input.userId}\0${notificationIdempotencyKey(
+      input.villageId,
+      input.upgradeId,
+      input.channel,
+      input.eventKind,
+    )}`;
+    if (this.deliveryUniqueKeys.has(uniqueKey)) {
+      return false;
+    }
+    this.deliveryUniqueKeys.add(uniqueKey);
+    const record: NotificationDeliveryRecord = {
+      id: input.id,
+      userId: input.userId,
+      villageId: input.villageId,
+      upgradeId: input.upgradeId,
+      channel: input.channel,
+      eventKind: input.eventKind,
+      title: input.title,
+      body: input.body,
+      status: 'pending',
+      error: null,
+      sentAt: (input.sentAt ?? new Date()).toISOString(),
+    };
+    this.deliveriesById.set(record.id, record);
+    return true;
+  }
+
+  async updateDeliveryStatus(
+    id: string,
+    status: DeliveryStatus,
+    error: string | null = null,
+  ): Promise<void> {
+    const record = this.deliveriesById.get(id);
+    if (!record) return;
+    record.status = status;
+    record.error = error;
+  }
+
+  async listDeliveryKeys(userId: string): Promise<Set<string>> {
+    const keys = new Set<string>();
+    for (const record of this.deliveriesById.values()) {
+      if (record.userId === userId) {
+        keys.add(
+          notificationIdempotencyKey(
+            record.villageId,
+            record.upgradeId,
+            record.channel,
+            record.eventKind,
+          ),
+        );
+      }
+    }
+    return keys;
+  }
+
+  async listDeliveries(userId: string, limit = 30): Promise<NotificationDeliveryRecord[]> {
+    const list: NotificationDeliveryRecord[] = [];
+    for (const record of this.deliveriesById.values()) {
+      if (record.userId === userId) list.push({ ...record });
+    }
+    list.sort((a, b) => {
+      const diff = Date.parse(b.sentAt) - Date.parse(a.sentAt);
+      if (diff !== 0) return diff;
+      return b.id.localeCompare(a.id);
+    });
+    return list.slice(0, Math.max(0, limit));
+  }
+
+  async listNotificationUsers(): Promise<NotificationUserTarget[]> {
+    const targets: NotificationUserTarget[] = [];
+    for (const [userId, prefs] of this.notificationPrefs.entries()) {
+      if (!prefs.webPushEnabled && !prefs.discordEnabled && !prefs.emailEnabled) continue;
+      const user = this.usersById.get(userId);
+      if (!user) continue;
+      targets.push({
+        userId,
+        email: user.email,
+        preferences: { ...prefs },
+      });
+    }
+    return targets;
   }
 }

@@ -5,8 +5,10 @@ import { CocApiClient } from './coc/client';
 import { loadConfig, type ServerConfig } from './config';
 import { loadDatasetAssets, type DatasetAssets } from './dataset';
 import type { StoreRepository } from './db/repository';
+import { NotificationChannels } from './notifications/channels';
 import { registerAuthRoutes } from './routes/auth';
 import { registerHealthAndDatasetRoutes } from './routes/health-dataset';
+import { registerNotificationRoutes } from './routes/notifications';
 import { registerSyncRoutes } from './routes/sync';
 import { registerVillageRoutes } from './routes/villages';
 
@@ -15,6 +17,7 @@ export interface BuildAppOptions {
   repo: StoreRepository;
   assets?: DatasetAssets;
   cocClient?: CocApiClient;
+  notificationChannels?: NotificationChannels;
   nowFn?: () => number;
   closeRepoOnShutdown?: boolean;
 }
@@ -51,6 +54,9 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       nowFn: options.nowFn,
     });
 
+  const notificationChannels =
+    options.notificationChannels ?? new NotificationChannels({ config });
+
   registerHealthAndDatasetRoutes(app, { repo: options.repo, assets });
   registerAuthRoutes(app, { repo: options.repo, config });
   registerVillageRoutes(app, { repo: options.repo, config });
@@ -60,6 +66,11 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     cocClient,
     dataset: assets.parsedDataset,
     nowFn: options.nowFn,
+  });
+  registerNotificationRoutes(app, {
+    repo: options.repo,
+    config,
+    channels: notificationChannels,
   });
 
   app.setErrorHandler((err, _request, reply) => {

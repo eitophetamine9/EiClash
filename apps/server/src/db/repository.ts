@@ -5,6 +5,8 @@ import {
   type ActiveUpgrade,
   type Dataset,
   type DiscountSelection,
+  type NotificationChannel,
+  type NotificationEventKind,
   type Village,
 } from '@eiclashtracker/core';
 
@@ -62,6 +64,98 @@ export interface DuePollTarget {
   playerTag: string;
   nextPollAt: number | null;
   record: VillageRecord;
+}
+
+export interface NotificationPreferencesRecord {
+  userId: string;
+  webPushEnabled: boolean;
+  discordEnabled: boolean;
+  discordWebhookUrl: string | null;
+  emailEnabled: boolean;
+  emailAddress: string | null;
+  notifyFinished: boolean;
+  notifyShouldBeDone: boolean;
+  notifyStale: boolean;
+  updatedAt: string;
+}
+
+export interface UpdateNotificationPreferencesInput {
+  webPushEnabled?: boolean;
+  discordEnabled?: boolean;
+  discordWebhookUrl?: string | null;
+  emailEnabled?: boolean;
+  emailAddress?: string | null;
+  notifyFinished?: boolean;
+  notifyShouldBeDone?: boolean;
+  notifyStale?: boolean;
+}
+
+export interface PushSubscriptionRecord {
+  id: string;
+  userId: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  userAgent: string | null;
+  createdAt: string;
+}
+
+export interface UpsertPushSubscriptionInput {
+  id: string;
+  userId: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  userAgent: string | null;
+}
+
+export type DeliveryStatus = 'pending' | 'sent' | 'failed';
+
+export interface NotificationDeliveryRecord {
+  id: string;
+  userId: string;
+  villageId: string;
+  upgradeId: string;
+  channel: NotificationChannel;
+  eventKind: NotificationEventKind;
+  title: string;
+  body: string;
+  status: DeliveryStatus;
+  error: string | null;
+  sentAt: string;
+}
+
+export interface ClaimDeliveryInput {
+  id: string;
+  userId: string;
+  villageId: string;
+  upgradeId: string;
+  channel: NotificationChannel;
+  eventKind: NotificationEventKind;
+  title: string;
+  body: string;
+  sentAt?: Date;
+}
+
+export interface NotificationUserTarget {
+  userId: string;
+  email: string;
+  preferences: NotificationPreferencesRecord;
+}
+
+export function defaultNotificationPreferences(userId: string): NotificationPreferencesRecord {
+  return {
+    userId,
+    webPushEnabled: false,
+    discordEnabled: false,
+    discordWebhookUrl: null,
+    emailEnabled: false,
+    emailAddress: null,
+    notifyFinished: true,
+    notifyShouldBeDone: true,
+    notifyStale: true,
+    updatedAt: new Date(0).toISOString(),
+  };
 }
 
 export function computeVillageNextPollAt(
@@ -201,4 +295,23 @@ export interface StoreRepository {
     lastApiSyncAt?: number | null,
     lastApiError?: string | null,
   ): Promise<void>;
+
+  getNotificationPreferences(userId: string): Promise<NotificationPreferencesRecord>;
+  upsertNotificationPreferences(
+    userId: string,
+    input: UpdateNotificationPreferencesInput,
+  ): Promise<NotificationPreferencesRecord>;
+
+  upsertPushSubscription(input: UpsertPushSubscriptionInput): Promise<PushSubscriptionRecord>;
+  deletePushSubscription(userId: string, endpoint: string): Promise<boolean>;
+  listPushSubscriptions(userId: string): Promise<PushSubscriptionRecord[]>;
+
+  /** Atomically claims a notification delivery slot; returns false if already claimed/sent. */
+  claimDelivery(input: ClaimDeliveryInput): Promise<boolean>;
+  updateDeliveryStatus(id: string, status: DeliveryStatus, error?: string | null): Promise<void>;
+  listDeliveryKeys(userId: string): Promise<Set<string>>;
+  listDeliveries(userId: string, limit?: number): Promise<NotificationDeliveryRecord[]>;
+
+  /** Lists users with at least one notification channel enabled. */
+  listNotificationUsers(): Promise<NotificationUserTarget[]>;
 }

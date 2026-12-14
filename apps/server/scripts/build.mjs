@@ -24,6 +24,8 @@ const sharedOptions = {
     '@fastify/cors',
     'pg',
     'pg-native',
+    'web-push',
+    'nodemailer',
   ],
 };
 
