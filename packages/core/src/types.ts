@@ -224,6 +224,10 @@ export interface Village {
   datasetVersion: string;
   warnings: string[];
   boosts?: Record<string, number>;
+  /** Epoch ms of the last successful official-API sync (server-owned). */
+  lastApiSyncAt?: number;
+  /** Error code/message from the last failed official-API sync, cleared on success (server-owned). */
+  lastApiError?: string;
 }
 
 // ------------------------------------------------------------ raw export ---
