@@ -23,6 +23,8 @@ import {
   type ActiveUpgrade,
   type Dataset,
 } from '@eiclashtracker/core';
+import { getItemAssetUrl } from '../assets';
+import { GameAsset } from './GameAsset';
 
 interface ActiveTimersProps {
   upgrades: ActiveUpgrade[];
@@ -36,23 +38,23 @@ interface ActiveTimersProps {
 function queueBadge(queue: string) {
   if (queue === 'lab') {
     return (
-      <span className="inline-flex items-center gap-1 rounded bg-[#D157E8]/15 px-1.5 py-0.5 text-[11px] font-medium text-[#EB9FF8]">
-        <FlaskConical className="h-3 w-3" />
+      <span className="inline-flex items-center gap-1 rounded-md bg-[#D157E8]/15 px-2 py-0.5 text-[11px] font-medium text-[var(--accent-elixir-text)]">
+        <FlaskConical className="h-3 w-3" aria-hidden="true" />
         Lab
       </span>
     );
   }
   if (queue === 'pet') {
     return (
-      <span className="inline-flex items-center gap-1 rounded bg-[#8A7CFF]/15 px-1.5 py-0.5 text-[11px] font-medium text-[#BDB4FF]">
-        <PawPrint className="h-3 w-3" />
+      <span className="inline-flex items-center gap-1 rounded-md bg-[#9385FF]/15 px-2 py-0.5 text-[11px] font-medium text-[var(--accent-dark-elixir-text)]">
+        <PawPrint className="h-3 w-3" aria-hidden="true" />
         Pet House
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded bg-[#E8AA2C]/15 px-1.5 py-0.5 text-[11px] font-medium text-[#F5CC6E]">
-      <Hammer className="h-3 w-3" />
+    <span className="inline-flex items-center gap-1 rounded-md bg-[#E8AA2C]/15 px-2 py-0.5 text-[11px] font-medium text-[var(--accent-gold-text)]">
+      <Hammer className="h-3 w-3" aria-hidden="true" />
       Builder
     </span>
   );
@@ -87,20 +89,24 @@ export function ActiveTimers({
     .filter((u) => u.status !== 'in_progress')
     .sort((a, b) => (b.statusAt ?? b.createdAt) - (a.statusAt ?? a.createdAt));
 
-  const probablyCount = running.filter((u) => upgradeStatus(u, now) === 'probably_finished').length;
+  const probablyCount = running.filter(
+    (u) => upgradeStatus(u, now) === 'probably_finished',
+  ).length;
 
   return (
-    <section aria-label="Active upgrade timers" className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <Clock className="h-4.5 w-4.5 text-[#E8AA2C]" />
-          <h3 className="font-display text-lg font-semibold text-[#F4EFE7]">
+    <section aria-label="Active upgrade timers" className="space-y-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Clock className="h-5 w-5 text-[var(--accent-gold)]" aria-hidden="true" />
+          <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
             Active upgrades
-            <span className="ml-2 text-sm font-normal text-[#B5AA9C] tabular-nums">({running.length})</span>
+            <span className="ml-2 text-sm font-normal text-[var(--text-secondary)] tabular-nums">
+              ({running.length})
+            </span>
           </h3>
           {probablyCount > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#F28C28]/40 bg-[#F28C28]/15 px-2.5 py-0.5 text-xs font-medium text-[#F9BA7A]">
-              <AlertTriangle className="h-3 w-3" />
+            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--status-warning)]/45 bg-[var(--status-warning)]/15 px-2.5 py-0.5 text-xs font-semibold text-[var(--status-warning-text)]">
+              <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
               {probablyCount} probably finished
             </span>
           )}
@@ -110,20 +116,26 @@ export function ActiveTimers({
           <button
             type="button"
             onClick={() => setShowHistory((s) => !s)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#38312B] bg-[#211D19] px-2.5 py-1 text-xs font-medium text-[#B5AA9C] hover:text-[#F4EFE7]"
+            aria-expanded={showHistory}
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] sm:min-h-[36px]"
           >
-            {showHistory ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            {showHistory ? (
+              <ChevronUp className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="h-4 w-4" aria-hidden="true" />
+            )}
             Recent completed / stale ({finishedOrStale.length})
           </button>
         )}
       </div>
 
       {running.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-[#38312B] bg-[#211D19]/60 px-4 py-6 text-center text-sm text-[#B5AA9C]">
-          No active upgrade timers right now. Start one below or paste a fresh export from the game.
+        <div className="rounded-2xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 px-4 py-7 text-center text-sm text-[var(--text-secondary)]">
+          No active upgrade timers right now. Start one in the checklist below or paste a fresh
+          export from Clash of Clans.
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
           {running.map((u) => {
             const item = getItem(dataset, u.itemId);
             const name = item?.name ?? `Item #${u.itemId}`;
@@ -131,49 +143,74 @@ export function ActiveTimers({
             const isProbablyDone = status === 'probably_finished';
             const remMs = remainingMs(u, now);
             const pct = upgradeProgress(u, now);
+            const spriteUrl = item
+              ? getItemAssetUrl(item, {
+                  level: Math.max(1, u.toLevel),
+                  variant: item.category === 'hero' ? 'portrait' : 'icon',
+                })
+              : null;
 
             return (
               <article
                 key={u.id}
-                className={`flex flex-col justify-between rounded-xl border p-4 transition-colors ${
+                className={`flex flex-col justify-between rounded-2xl border p-4 shadow-md shadow-black/20 transition-colors duration-200 ${
                   isProbablyDone
-                    ? 'border-[#F28C28]/60 bg-[#F28C28]/8'
-                    : 'border-[#38312B] bg-[#211D19]'
+                    ? 'border-[var(--status-warning)]/65 bg-[#2A1D13]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]'
                 }`}
               >
                 <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h4 className="font-display text-base font-semibold text-[#F4EFE7]">{name}</h4>
-                      <div className="mt-0.5 text-xs text-[#B5AA9C] tabular-nums">{kindLabel(u)}</div>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-end gap-1">
-                      {queueBadge(item?.queue ?? 'builder')}
-                      <span
-                        className="rounded border border-[#38312B] bg-[#161311] px-1.5 py-0.5 text-[10px] text-[#B5AA9C]"
-                        title={`Source: ${u.source}`}
-                      >
-                        {u.source}
-                      </span>
+                  <div className="flex items-start gap-3">
+                    <GameAsset
+                      src={spriteUrl}
+                      alt={`${name} level ${u.toLevel}`}
+                      width={54}
+                      height={54}
+                      category={item?.category}
+                      pedestal={item?.category !== 'hero'}
+                      heroPedestal={item?.category === 'hero'}
+                    />
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <h4 className="truncate font-display text-base font-bold text-[var(--text-primary)]">
+                          {name}
+                        </h4>
+                        <span
+                          className="shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface-sunken)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-muted)]"
+                          title={`Source: ${u.source}`}
+                        >
+                          {u.source}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs font-medium text-[var(--text-secondary)] tabular-nums">
+                          {kindLabel(u)}
+                        </span>
+                        {queueBadge(item?.queue ?? 'builder')}
+                      </div>
                     </div>
                   </div>
 
                   {/* Countdown / probably finished state */}
-                  <div className="mt-3">
+                  <div className="mt-3.5">
                     {isProbablyDone ? (
-                      <div className="flex items-center gap-1.5 text-sm font-semibold text-[#F9BA7A]">
-                        <CheckCircle2 className="h-4 w-4 shrink-0 text-[#F28C28]" />
+                      <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-[var(--status-warning-text)]">
+                        <CheckCircle2
+                          className="h-4 w-4 shrink-0 text-[var(--status-warning)]"
+                          aria-hidden="true"
+                        />
                         <span>Probably finished</span>
-                        <span className="text-xs font-normal text-[#D6AE86]">
+                        <span className="text-xs font-normal text-[var(--text-secondary)]">
                           (ended {formatRelativeTime(u.endsAt, now)})
                         </span>
                       </div>
                     ) : (
                       <div className="flex items-baseline justify-between gap-2">
-                        <span className="font-display text-xl font-bold text-[#F4EFE7] tabular-nums">
+                        <span className="font-display text-xl font-bold text-[var(--text-primary)] tabular-nums">
                           {formatCountdown(remMs)}
                         </span>
-                        <span className="text-[11px] text-[#8E8478] tabular-nums">
+                        <span className="text-xs text-[var(--text-muted)] tabular-nums">
                           Ends{' '}
                           {new Date(u.endsAt).toLocaleTimeString([], {
                             hour: '2-digit',
@@ -184,12 +221,23 @@ export function ActiveTimers({
                     )}
 
                     {/* Progress bar */}
-                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#161311]">
+                    <div
+                      className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[var(--bg-surface-sunken)]"
+                      role="progressbar"
+                      aria-label={`${name} upgrade progress`}
+                      aria-valuenow={isProbablyDone ? 100 : Math.round((pct ?? 0.15) * 100)}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                    >
                       <div
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          isProbablyDone ? 'bg-[#F28C28]' : 'bg-[#E8AA2C]'
+                        className={`h-full rounded-full transition-[width] duration-500 ease-out ${
+                          isProbablyDone
+                            ? 'bg-[var(--status-warning)]'
+                            : 'bg-gradient-to-r from-[#D89B22] to-[#F5C542]'
                         }`}
-                        style={{ width: `${isProbablyDone ? 100 : Math.round((pct ?? 0.15) * 100)}%` }}
+                        style={{
+                          width: `${isProbablyDone ? 100 : Math.round((pct ?? 0.15) * 100)}%`,
+                        }}
                       />
                     </div>
                   </div>
@@ -198,18 +246,18 @@ export function ActiveTimers({
                   {(u.extraBuilder || u.helperActive || u.ambiguous) && (
                     <div className="mt-2.5 flex flex-wrap gap-1.5 text-[11px]">
                       {u.extraBuilder && (
-                        <span className="rounded bg-[#34C782]/15 px-1.5 py-0.5 text-[#7AE2AE]">
+                        <span className="rounded bg-[#34C782]/15 px-1.5 py-0.5 font-medium text-[var(--status-success-text)]">
                           Goblin builder
                         </span>
                       )}
                       {u.helperActive && (
-                        <span className="inline-flex items-center gap-1 rounded bg-[#56B4E9]/15 px-1.5 py-0.5 text-[#9AD4F5]">
-                          <Sparkles className="h-3 w-3" />
+                        <span className="inline-flex items-center gap-1 rounded bg-[#56B4E9]/15 px-1.5 py-0.5 font-medium text-[#A2D9F7]">
+                          <Sparkles className="h-3 w-3" aria-hidden="true" />
                           Helper active
                         </span>
                       )}
                       {u.ambiguous && (
-                        <span className="text-[#F7B166]" title={u.ambiguous}>
+                        <span className="text-[var(--status-warning-text)]" title={u.ambiguous}>
                           {u.ambiguous}
                         </span>
                       )}
@@ -217,26 +265,26 @@ export function ActiveTimers({
                   )}
                 </div>
 
-                {/* Action buttons */}
-                <div className="mt-4 flex items-center gap-2 border-t border-[#38312B]/80 pt-3">
+                {/* Action buttons — >=44px mobile touch targets */}
+                <div className="mt-4 flex items-center gap-2 border-t border-[var(--border-subtle)]/80 pt-3">
                   <button
                     type="button"
                     onClick={() => onComplete(u.id)}
-                    className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors duration-150 sm:min-h-[38px] ${
                       isProbablyDone
-                        ? 'bg-[#34C782] text-[#111915] hover:bg-[#49D593]'
-                        : 'border border-[#34C782]/40 bg-[#34C782]/10 text-[#7AE2AE] hover:bg-[#34C782]/20'
+                        ? 'bg-[var(--status-success)] text-[#0E1A14] hover:bg-[#49D593]'
+                        : 'border border-[var(--status-success)]/45 bg-[var(--status-success)]/12 text-[var(--status-success-text)] hover:bg-[var(--status-success)]/22'
                     }`}
                   >
-                    <Check className="h-3.5 w-3.5" />
+                    <Check className="h-4 w-4" aria-hidden="true" />
                     {isProbablyDone ? 'Confirm finished' : 'Complete'}
                   </button>
                   <button
                     type="button"
                     onClick={() => onCancel(u.id)}
-                    className="inline-flex items-center justify-center gap-1 rounded-lg border border-[#38312B] bg-[#161311] px-3 py-1.5 text-xs font-medium text-[#B5AA9C] hover:border-[#E55353]/50 hover:text-[#FF8A8A]"
+                    className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-sunken)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:border-[var(--status-danger)]/55 hover:text-[var(--status-danger-text)] sm:min-h-[38px]"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-4 w-4" aria-hidden="true" />
                     Cancel
                   </button>
                 </div>
@@ -248,41 +296,56 @@ export function ActiveTimers({
 
       {/* Collapsible recent finished / stale upgrades */}
       {showHistory && finishedOrStale.length > 0 && (
-        <div className="rounded-xl border border-[#38312B] bg-[#211D19] p-3.5">
-          <div className="mb-2 text-xs font-medium text-[#B5AA9C]">
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+          <div className="mb-2.5 text-xs font-semibold text-[var(--text-secondary)]">
             Recently completed or cancelled upgrades (retained 7 days)
           </div>
-          <ul className="divide-y divide-[#38312B]/60">
+          <ul className="divide-y divide-[var(--border-subtle)]/70">
             {finishedOrStale.map((u) => {
               const item = getItem(dataset, u.itemId);
               const name = item?.name ?? `Item #${u.itemId}`;
               const isConfirmed = u.status === 'confirmed_finished';
+              const spriteUrl = item
+                ? getItemAssetUrl(item, { level: Math.max(1, u.toLevel) })
+                : null;
               return (
-                <li key={u.id} className="flex items-center justify-between gap-3 py-2 text-xs">
-                  <div className="flex flex-wrap items-center gap-2">
+                <li key={u.id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <GameAsset
+                      src={spriteUrl}
+                      alt={name}
+                      width={26}
+                      height={26}
+                      category={item?.category}
+                      decorative
+                    />
                     <span
-                      className={`rounded px-1.5 py-0.5 font-medium ${
+                      className={`rounded-md px-2 py-0.5 font-semibold ${
                         isConfirmed
-                          ? 'bg-[#34C782]/15 text-[#7AE2AE]'
-                          : 'bg-[#E55353]/15 text-[#FF9999]'
+                          ? 'bg-[var(--status-success)]/15 text-[var(--status-success-text)]'
+                          : 'bg-[var(--status-danger)]/15 text-[var(--status-danger-text)]'
                       }`}
                     >
-                      {isConfirmed ? 'Confirmed finished' : `Stale (${u.staleReason ?? 'cancelled'})`}
+                      {isConfirmed
+                        ? 'Confirmed finished'
+                        : `Stale (${u.staleReason ?? 'cancelled'})`}
                     </span>
-                    <span className="font-medium text-[#F4EFE7]">{name}</span>
-                    <span className="text-[#B5AA9C]">{kindLabel(u)}</span>
-                    <span className="text-[#7B7268]">
+                    <span className="font-semibold text-[var(--text-primary)]">{name}</span>
+                    <span className="text-[var(--text-secondary)] tabular-nums">
+                      {kindLabel(u)}
+                    </span>
+                    <span className="text-[var(--text-muted)]">
                       via {u.source} · {formatRelativeTime(u.statusAt ?? u.createdAt, now)}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => onDismiss(u.id)}
-                    className="rounded p-1 text-[#8E8478] hover:bg-[#2A2520] hover:text-[#F4EFE7]"
+                    className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-raised)] hover:text-[var(--text-primary)]"
                     aria-label={`Dismiss ${name}`}
                     title="Dismiss"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </li>
               );

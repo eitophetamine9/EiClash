@@ -14,41 +14,41 @@ export function UnknownIdsPanel({ unknownIds, warnings }: UnknownIdsPanelProps) 
   return (
     <section
       aria-label="Import notices and unknown IDs"
-      className="rounded-xl border border-[#38312B] bg-[#211D19]"
+      className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
     >
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+        className="flex min-h-[48px] w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--bg-surface-raised)]/40"
       >
-        <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-[#F4EFE7]">
-          <AlertTriangle className="h-4 w-4 text-[#F28C28]" />
+        <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+          <AlertTriangle className="h-4 w-4 text-[var(--status-warning)]" aria-hidden="true" />
           <span>Import notices</span>
           {unknownIds.length > 0 && (
-            <span className="rounded bg-[#F28C28]/15 px-2 py-0.5 text-xs text-[#F9BA7A]">
+            <span className="rounded-md bg-[var(--status-warning)]/15 px-2 py-0.5 text-xs font-semibold text-[var(--status-warning-text)]">
               {unknownIds.length} unknown ID{unknownIds.length === 1 ? '' : 's'}
             </span>
           )}
           {warnings.length > 0 && (
-            <span className="rounded bg-[#2A2520] px-2 py-0.5 text-xs text-[#B5AA9C]">
+            <span className="rounded-md bg-[var(--bg-surface-raised)] px-2 py-0.5 text-xs text-[var(--text-secondary)]">
               {warnings.length} warning{warnings.length === 1 ? '' : 's'}
             </span>
           )}
         </div>
         {open ? (
-          <ChevronUp className="h-4 w-4 text-[#B5AA9C]" />
+          <ChevronUp className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
         ) : (
-          <ChevronDown className="h-4 w-4 text-[#B5AA9C]" />
+          <ChevronDown className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
         )}
       </button>
 
       {open && (
-        <div className="space-y-4 border-t border-[#38312B] px-4 py-3.5 text-xs">
+        <div className="space-y-4 border-t border-[var(--border-subtle)] px-4 py-3.5 text-xs">
           {warnings.length > 0 && (
             <div>
-              <div className="font-medium text-[#D6CEC2]">Parser warnings</div>
-              <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[#B5AA9C]">
+              <div className="font-semibold text-[var(--text-primary)]">Parser warnings</div>
+              <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[var(--text-secondary)]">
                 {warnings.map((w, i) => (
                   <li key={i}>{w}</li>
                 ))}
@@ -58,33 +58,33 @@ export function UnknownIdsPanel({ unknownIds, warnings }: UnknownIdsPanelProps) 
 
           {unknownIds.length > 0 && (
             <div>
-              <div className="flex items-center gap-1.5 font-medium text-[#F9BA7A]">
-                <HelpCircle className="h-3.5 w-3.5" />
+              <div className="flex items-center gap-1.5 font-semibold text-[var(--status-warning-text)]">
+                <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
                 Unmapped in-game data IDs (reported as-is, never guessed)
               </div>
-              <p className="mt-1 text-[#B5AA9C]">
-                These IDs appeared in your village export but are not in the current dataset version.
-                Regenerating the dataset after a game patch will map them automatically.
+              <p className="mt-1 text-[var(--text-secondary)]">
+                These IDs appeared in your village export but are not in the current dataset
+                version. Regenerating the dataset after a game patch will map them automatically.
               </p>
-              <div className="mt-2 overflow-x-auto rounded-lg border border-[#38312B]">
+              <div className="mt-2 overflow-x-auto rounded-xl border border-[var(--border-subtle)]">
                 <table className="w-full border-collapse text-left tabular-nums">
-                  <thead className="bg-[#161311] text-[#B5AA9C]">
+                  <thead className="bg-[var(--bg-surface-sunken)] text-[var(--text-secondary)]">
                     <tr>
-                      <th className="px-3 py-1.5 font-medium">Data ID</th>
-                      <th className="px-3 py-1.5 font-medium">Section</th>
-                      <th className="px-3 py-1.5 font-medium">Level</th>
-                      <th className="px-3 py-1.5 font-medium">Count</th>
-                      <th className="px-3 py-1.5 font-medium">Timer</th>
+                      <th className="px-3 py-2 font-semibold">Data ID</th>
+                      <th className="px-3 py-2 font-semibold">Section</th>
+                      <th className="px-3 py-2 font-semibold">Level</th>
+                      <th className="px-3 py-2 font-semibold">Count</th>
+                      <th className="px-3 py-2 font-semibold">Timer</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#38312B]/60 text-[#F4EFE7]">
+                  <tbody className="divide-y divide-[var(--border-subtle)]/70 text-[var(--text-primary)]">
                     {unknownIds.map((u) => (
                       <tr key={`${u.section}-${u.id}-${u.level ?? 'na'}`}>
-                        <td className="px-3 py-1.5 font-mono">{u.id}</td>
-                        <td className="px-3 py-1.5 text-[#B5AA9C]">{u.section}</td>
-                        <td className="px-3 py-1.5">{u.level ?? '—'}</td>
-                        <td className="px-3 py-1.5">{u.count}</td>
-                        <td className="px-3 py-1.5">{u.hasTimer ? 'Yes' : 'No'}</td>
+                        <td className="px-3 py-2 font-mono">{u.id}</td>
+                        <td className="px-3 py-2 text-[var(--text-secondary)]">{u.section}</td>
+                        <td className="px-3 py-2">{u.level ?? '—'}</td>
+                        <td className="px-3 py-2">{u.count}</td>
+                        <td className="px-3 py-2">{u.hasTimer ? 'Yes' : 'No'}</td>
                       </tr>
                     ))}
                   </tbody>
