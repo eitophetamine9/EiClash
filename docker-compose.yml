@@ -1,0 +1,60 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-eiclashtracker}
+      POSTGRES_USER: ${POSTGRES_USER:-eiclashtracker}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_in_prod}
+    ports:
+      # Bound to loopback by default so PostgreSQL is never exposed publicly.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-eiclashtracker} -d ${POSTGRES_DB:-eiclashtracker}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  server:
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      HOST: 0.0.0.0
+      PORT: 3001
+      DATABASE_URL: postgres://${POSTGRES_USER:-eiclashtracker}:${POSTGRES_PASSWORD:-change_me_in_prod}@postgres:5432/${POSTGRES_DB:-eiclashtracker}
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env (min 32 chars)}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      TRUST_PROXY: ${TRUST_PROXY:-true}
+      AUTO_MIGRATE: ${AUTO_MIGRATE:-true}
+      SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-30}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Phase 3 official Clash of Clans API key (optional until Phase 3)
+      COC_API_KEY: ${COC_API_KEY:-}
+    ports:
+      # Reverse proxy (Caddy/Nginx) forwards /api/* to 127.0.0.1:3001.
+      # For local Docker testing from LAN, set SERVER_BIND=0.0.0.0 in .env.
+      - "${SERVER_BIND:-127.0.0.1}:${PORT:-3001}:3001"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  pgdata:
+
+# Note on serving apps/web:
+# Build the static frontend with `npm run build -w @eiclashtracker/web` (outputs apps/web/dist)
+# and serve it directly via Caddy or Nginx alongside a reverse proxy for `/api/*` -> `127.0.0.1:3001`.
+# See docs/DEPLOYMENT.md for ready-to-use Caddyfile and Nginx configurations.
