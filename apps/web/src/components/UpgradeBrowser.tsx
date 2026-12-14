@@ -7,6 +7,8 @@ import {
   type ItemGroupProgress,
   type ItemProgress,
 } from '@eiclashtracker/core';
+import { getItemAssetUrl } from '../assets';
+import { GameAsset } from './GameAsset';
 import { ResourceBadge, sortResourceEntries } from './ResourceBadge';
 
 const TABS: { id: Category | 'all'; label: string }[] = [
@@ -27,6 +29,16 @@ interface UpgradeBrowserProps {
   selectedCategory: Category | 'all';
   onSelectCategory: (cat: Category | 'all') => void;
   onStartUpgrade: (groupUid: string, itemId: number, instant: boolean) => void;
+}
+
+function getDisplaySpriteLevel(entry: ItemProgress): number {
+  let highest = 0;
+  for (const g of entry.groups) {
+    if (!g.unbuilt && g.level > highest) {
+      highest = g.level;
+    }
+  }
+  return Math.max(1, highest);
 }
 
 export function UpgradeBrowser({
@@ -54,7 +66,6 @@ export function UpgradeBrowser({
         return true;
       })
       .sort((a, b) => {
-        // Put items with remaining upgrades first, then alphabetical
         const aRem = a.remainingUpgrades > 0 ? 0 : 1;
         const bRem = b.remainingUpgrades > 0 ? 0 : 1;
         if (aRem !== bRem) return aRem - bRem;
@@ -65,51 +76,60 @@ export function UpgradeBrowser({
   return (
     <section aria-label="Village upgrades browser" className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h3 className="font-display text-lg font-semibold text-[#F4EFE7]">
+        <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
           Upgrade checklist
-          <span className="ml-2 text-sm font-normal text-[#B5AA9C] tabular-nums">
-            ({filtered.length} items)
+          <span className="ml-2 text-sm font-normal text-[var(--text-secondary)] tabular-nums">
+            ({filtered.length} {filtered.length === 1 ? 'item' : 'items'})
           </span>
         </h3>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative flex-1 sm:w-56 sm:flex-initial">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-[#8E8478]" />
+          <div className="relative min-w-0 flex-1 sm:w-60 sm:flex-initial">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+              aria-hidden="true"
+            />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter items..."
               aria-label="Filter items by name"
-              className="w-full rounded-lg border border-[#38312B] bg-[#211D19] py-1.5 pr-3 pl-8 text-sm text-[#F4EFE7] placeholder-[#7B7268] focus:border-[#E8AA2C] focus:outline-none"
+              className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-2 pr-3 pl-9 text-base text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-colors focus:border-[var(--accent-gold)] focus:outline-none sm:min-h-[40px] sm:text-sm"
             />
           </div>
 
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#38312B] bg-[#211D19] px-3 py-1.5 text-xs font-medium text-[#D6CEC2] select-none">
+          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition-colors select-none hover:border-[var(--border-strong)] sm:min-h-[40px]">
             <input
               type="checkbox"
               checked={hideMaxed}
               onChange={(e) => setHideMaxed(e.target.checked)}
-              className="h-3.5 w-3.5 rounded accent-[#E8AA2C]"
+              className="h-4 w-4 rounded accent-[var(--accent-gold)]"
             />
             Hide maxed
           </label>
         </div>
       </div>
 
-      {/* Category tabs (horizontally scrollable on mobile) */}
-      <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+      {/* Category tabs (cleanly wraps on desktop, horizontally scrollable with safe padding on narrow mobile) */}
+      <div
+        role="tablist"
+        aria-label="Filter by upgrade category"
+        className="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap"
+      >
         {TABS.filter((t) => t.id === 'all' || availableCategories.has(t.id)).map((tab) => {
           const active = selectedCategory === tab.id;
           return (
             <button
               key={tab.id}
               type="button"
+              role="tab"
+              aria-selected={active}
               onClick={() => onSelectCategory(tab.id)}
-              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`min-h-[44px] shrink-0 cursor-pointer rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors duration-150 sm:min-h-[36px] ${
                 active
-                  ? 'bg-[#E8AA2C] font-semibold text-[#161311]'
-                  : 'border border-[#38312B] bg-[#211D19] text-[#D6CEC2] hover:border-[#564B41] hover:text-[#F4EFE7]'
+                  ? 'bg-[var(--accent-gold)] text-[#120f0d]'
+                  : 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
               }`}
             >
               {tab.label}
@@ -119,47 +139,81 @@ export function UpgradeBrowser({
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-xl border border-[#38312B] bg-[#211D19] px-4 py-8 text-center text-sm text-[#B5AA9C]">
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-8 text-center text-sm text-[var(--text-secondary)]">
           No items match the current filters.
         </div>
       ) : (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-3.5 md:grid-cols-2">
           {filtered.map((entry) => {
             const maxed = entry.remainingUpgrades === 0;
             const resources = sortResourceEntries(entry.remainingCost);
+            const isHero = entry.item.category === 'hero';
+            const spriteLevel = getDisplaySpriteLevel(entry);
+            const spriteUrl = getItemAssetUrl(entry.item, {
+              level: spriteLevel,
+              variant: isHero ? 'portrait' : 'icon',
+            });
+
             return (
-              <div
+              <article
                 key={entry.item.id}
-                className="flex flex-col justify-between rounded-xl border border-[#38312B] bg-[#211D19] p-4"
+                className={`flex flex-col justify-between rounded-2xl border p-4 shadow-md shadow-black/20 transition-colors duration-150 ${
+                  isHero
+                    ? 'border-[var(--border-gold)]/70 bg-gradient-to-b from-[#231D18] to-[var(--bg-surface)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]'
+                }`}
               >
                 <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h4 className="font-display text-base font-semibold text-[#F4EFE7]">
-                          {entry.item.name}
-                        </h4>
-                        {maxed && (
-                          <span className="inline-flex items-center gap-1 rounded bg-[#34C782]/15 px-1.5 py-0.5 text-[11px] font-medium text-[#7AE2AE]">
-                            <CheckCircle2 className="h-3 w-3" />
-                            Maxed
-                          </span>
-                        )}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <GameAsset
+                        src={spriteUrl}
+                        alt={
+                          entry.item.category === 'building' ||
+                          entry.item.category === 'wall' ||
+                          entry.item.category === 'trap'
+                            ? `${entry.item.name} level ${spriteLevel}`
+                            : entry.item.name
+                        }
+                        width={isHero ? 64 : 52}
+                        height={isHero ? 64 : 52}
+                        category={entry.item.category}
+                        pedestal={!isHero}
+                        heroPedestal={isHero}
+                      />
+
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h4 className="font-display text-base font-bold text-[var(--text-primary)]">
+                            {entry.item.name}
+                          </h4>
+                          {maxed && (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-[var(--status-success)]/15 px-2 py-0.5 text-[11px] font-semibold text-[var(--status-success-text)]">
+                              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                              Maxed
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-xs text-[var(--text-muted)] tabular-nums">
+                          TH max Lv {entry.targetMax}
+                          {entry.expectedCount > 1 &&
+                            ` · ${entry.ownedCount}/${entry.expectedCount} built`}
+                        </p>
                       </div>
-                      <p className="mt-0.5 text-xs text-[#8E8478] tabular-nums">
-                        TH max Lv {entry.targetMax}
-                        {entry.expectedCount > 1 && ` · ${entry.ownedCount}/${entry.expectedCount} built`}
-                      </p>
                     </div>
 
                     {!maxed && (
-                      <div className="text-right text-xs text-[#B5AA9C] tabular-nums">
-                        <div className="font-medium text-[#F4EFE7]">
-                          {entry.remainingUpgrades} {entry.remainingUpgrades === 1 ? 'upgrade' : 'upgrades'}
+                      <div className="shrink-0 text-right text-xs text-[var(--text-secondary)] tabular-nums">
+                        <div className="font-semibold text-[var(--text-primary)]">
+                          {entry.remainingUpgrades}{' '}
+                          {entry.remainingUpgrades === 1 ? 'upgrade' : 'upgrades'}
                         </div>
                         {entry.remainingTimeSec > 0 && (
-                          <div className="text-[#8E8478]">
-                            {formatDuration(entry.remainingTimeSec, { maxParts: 2, showSeconds: false })}
+                          <div className="text-[var(--text-muted)]">
+                            {formatDuration(entry.remainingTimeSec, {
+                              maxParts: 2,
+                              showSeconds: false,
+                            })}
                           </div>
                         )}
                       </div>
@@ -167,7 +221,7 @@ export function UpgradeBrowser({
                   </div>
 
                   {/* Per-group rows */}
-                  <div className="mt-3 space-y-1.5">
+                  <div className="mt-3.5 space-y-2">
                     {entry.groups.map((g, idx) => (
                       <GroupRow
                         key={g.groupUid ?? `unbuilt-${idx}`}
@@ -181,13 +235,13 @@ export function UpgradeBrowser({
 
                 {/* Remaining item cost pills */}
                 {resources.length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-1.5 border-t border-[#38312B]/70 pt-2.5">
+                  <div className="mt-3.5 flex flex-wrap gap-1.5 border-t border-[var(--border-subtle)]/75 pt-3">
                     {resources.map(([res, amt]) => (
                       <ResourceBadge key={res} resource={res} amount={amt} compact />
                     ))}
                   </div>
                 )}
-              </div>
+              </article>
             );
           })}
         </div>
@@ -216,29 +270,38 @@ function GroupRow({
   const pct = group.targetMax > 0 ? Math.min(100, (group.level / group.targetMax) * 100) : 100;
 
   return (
-    <div className="flex items-center justify-between gap-2 rounded-lg border border-[#38312B]/70 bg-[#161311] px-2.5 py-1.5 text-xs">
+    <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[var(--border-subtle)]/80 bg-[var(--bg-surface-sunken)] px-3 py-2 text-xs">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
-          {group.count > 1 && <span className="font-semibold text-[#E8AA2C]">{group.count}×</span>}
+          {group.count > 1 && (
+            <span className="font-bold text-[var(--accent-gold-text)]">{group.count}×</span>
+          )}
           {group.unbuilt ? (
-            <span className="text-[#F7B166]">Not built yet (Lv 0 / {group.targetMax})</span>
+            <span className="font-medium text-[var(--status-warning-text)]">
+              Not built yet (Lv 0 / {group.targetMax})
+            </span>
           ) : (
-            <span className="font-medium text-[#F4EFE7]">
-              Lv {group.level} <span className="text-[#7B7268]">/ {group.targetMax}</span>
+            <span className="font-semibold text-[var(--text-primary)]">
+              Lv {group.level}{' '}
+              <span className="font-normal text-[var(--text-muted)]">/ {group.targetMax}</span>
             </span>
           )}
           {group.upgradingTo !== undefined && (
-            <span className="rounded bg-[#E8AA2C]/15 px-1.5 py-0.5 text-[10px] font-medium text-[#F5CC6E]">
+            <span className="rounded bg-[var(--accent-gold-soft)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--accent-gold-text)]">
               Upgrading → {group.upgradingTo}
             </span>
           )}
           {!group.unbuilt && (
-            <span className="text-[10px] text-[#7B7268]">{group.source}</span>
+            <span className="text-[11px] text-[var(--text-muted)]">{group.source}</span>
           )}
         </div>
-        <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-[#2A2520]">
+        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-surface-raised)]">
           <div
-            className={`h-full rounded-full ${group.level >= group.targetMax ? 'bg-[#34C782]' : 'bg-[#E8AA2C]/80'}`}
+            className={`h-full rounded-full transition-[width] duration-200 ${
+              group.level >= group.targetMax
+                ? 'bg-[var(--status-success)]'
+                : 'bg-[var(--accent-gold)]/90'
+            }`}
             style={{ width: `${pct}%` }}
           />
         </div>
@@ -248,7 +311,12 @@ function GroupRow({
         <button
           type="button"
           onClick={() => onStartUpgrade(group.groupUid!, entry.item.id, isInstant)}
-          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#E8AA2C]/40 bg-[#E8AA2C]/10 px-2 py-1 text-[11px] font-medium text-[#F5CC6E] hover:bg-[#E8AA2C]/20"
+          className="inline-flex min-h-[38px] min-w-[68px] shrink-0 cursor-pointer items-center justify-center gap-1 rounded-lg border border-[var(--border-gold)] bg-[var(--accent-gold-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--accent-gold-text)] transition-colors duration-150 hover:bg-[var(--accent-gold)] hover:text-[#120f0d]"
+          aria-label={
+            isInstant
+              ? `Upgrade one ${entry.item.name} to level ${group.level + 1}`
+              : `Start upgrading ${entry.item.name} to level ${group.level + 1}`
+          }
           title={
             isInstant
               ? `Mark one ${entry.item.name} upgraded to Lv ${group.level + 1}`
@@ -257,12 +325,12 @@ function GroupRow({
         >
           {isInstant ? (
             <>
-              <Plus className="h-3 w-3" />
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Lv {group.level + 1}
             </>
           ) : (
             <>
-              <Play className="h-3 w-3" />
+              <Play className="h-3.5 w-3.5" aria-hidden="true" />
               Start
             </>
           )}
