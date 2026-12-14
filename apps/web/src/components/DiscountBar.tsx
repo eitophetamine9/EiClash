@@ -28,8 +28,9 @@ export function DiscountBar({ config, selection, onChange }: DiscountBarProps) {
 
   return (
     <section
+      data-tour="discounts"
       aria-label="Upgrade discount toggles"
-      className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 sm:px-5"
+      className="animate-panel-enter rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 sm:px-5"
     >
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-2">
