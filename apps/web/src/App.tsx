@@ -41,7 +41,7 @@ import {
   type DatasetSource,
   type MigratePayloadItem,
 } from './api';
-import { getTownHallAssetUrl } from './assets';
+import { BRAND_ICON_URL } from './assets';
 import {
   dataset as bundledDataset,
   discountConfig as bundledDiscountConfig,
@@ -404,7 +404,6 @@ export default function App() {
     setNotice(`Removed ${label}.`);
   };
 
-  const brandHallLevel = activeVillage?.townHall.value ?? 16;
   const userInitial = (user?.displayName || user?.email || '?').charAt(0).toUpperCase();
 
   return (
@@ -418,11 +417,11 @@ export default function App() {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 sm:px-6">
           <div className="flex items-center gap-2.5">
             <GameAsset
-              src={getTownHallAssetUrl(brandHallLevel)}
-              alt="EiClashTracker Town Hall emblem"
+              src={BRAND_ICON_URL}
+              alt="EiClashTracker Healer Squad icon"
               width={40}
               height={40}
-              category="townhall"
+              category="troop"
               pedestal
               priority
               decorative
