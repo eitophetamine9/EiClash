@@ -10,8 +10,8 @@
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full architecture plan and [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) for all verified vs assumed facts.
 
-- **Phase 1 (Current — Complete):** Static client-side tracker (`packages/data`, `packages/core`, `apps/web`) with export parsing/validation, `localStorage` persistence keyed by `villageId`, Town Hall progress, Gold Pass & Season Boost discounts, live countdown timers with `"probably finished"` state, manual start/cancel/complete controls, and unit tests.
-- **Phase 2 (Planned):** Node/TypeScript + Postgres backend (`apps/server`), Docker setup, static-IP VPS deployment, user accounts/auth, server-side multi-village storage, Phase 1 `localStorage` migration.
+- **Phase 1 (Complete):** Static client-side tracker (`packages/data`, `packages/core`, `apps/web`) with export parsing/validation, `localStorage` persistence keyed by `villageId`, Town Hall progress, Gold Pass & Season Boost discounts, live countdown timers with `"probably finished"` state, manual start/cancel/complete controls, and unit tests.
+- **Phase 2 (Current — Complete):** Fastify + TypeScript + PostgreSQL backend (`apps/server`), `crypto.scrypt` + `httpOnly` cookie session auth, multi-village & active timer storage, atomic Phase 1 `localStorage` → account migration, backend-served versioned datasets (`/api/dataset`, `/api/id-map`, `/api/discounts`), Docker Compose setup, static-IP VPS deployment guide ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)), Clash of Clans game sprite visuals (via ClashKingAssets), and UI/UX Pro Max design system polish.
 - **Phase 3 (Planned):** Official Clash of Clans API sync & event-driven polling from a static-IP server (merging heroes, troops, spells, and equipment by name with `api` source tags).
 - **Phase 4 (Planned):** Web Push (VAPID), Discord webhook, and email notifications with confidence-aware wording.
 - **Phase 5 (Planned):** Builder/Lab timeline planner, Builder Base UI, Supercharges, Season Boost variants, shareable read-only links, stale-data nudges.
@@ -23,37 +23,55 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full architecture plan 
 ```
 EiClashTracker/
 ├─ packages/
-│  ├─ data/        @eiclashtracker/data   Versioned upgrades.json, id-map.json, discounts.json & generator
-│  └─ core/        @eiclashtracker/core   Pure TypeScript domain logic & Vitest unit tests
+│  ├─ data/        @eiclashtracker/data    Versioned upgrades.json, id-map.json, discounts.json & generator
+│  └─ core/        @eiclashtracker/core    Pure TypeScript domain logic & Vitest unit tests
 ├─ apps/
-│  └─ web/         @eiclashtracker/web    React + Vite + TypeScript + Tailwind v4 frontend
+│  ├─ web/         @eiclashtracker/web     React + Vite + TypeScript + Tailwind v4 frontend (with game sprites)
+│  └─ server/      @eiclashtracker/server  Fastify + TypeScript + PostgreSQL API & SQL migrations
+├─ docker-compose.yml
+├─ .env.example
 └─ docs/
    ├─ ARCHITECTURE.md
-   └─ ASSUMPTIONS.md
+   ├─ ASSUMPTIONS.md
+   └─ DEPLOYMENT.md
 ```
 
 ---
 
 ## Local Setup
 
-**Prerequisites:** Node.js `>= 20` and npm.
+**Prerequisites:** Node.js `>= 20`, npm, and (for full server persistence) PostgreSQL 16 or Docker.
 
 ```bash
 # 1. Install workspace dependencies
 npm install
 
-# 2. Start the development server (http://localhost:5173)
+# 2. (Optional) Start Postgres + API server via Docker, or configure .env from .env.example
+cp .env.example .env
+# Run migrations & start the backend on http://localhost:3001
+npm run db:migrate
+npm run dev:server
+
+# 3. Start the Vite web dev server (http://localhost:5173, proxies /api -> localhost:3001)
 npm run dev
 
-# 3. Run unit tests across all workspaces
+# 4. Run unit & integration tests across all workspaces
 npm test
 
-# 4. Type-check all packages
+# 5. Type-check all packages
 npm run typecheck
 
-# 5. Build production bundle (apps/web/dist)
+# 6. Build all production bundles (apps/web/dist and apps/server/dist)
 npm run build
 ```
+
+> **Offline / Guest Mode:** If the backend server is not running, the web app falls back automatically to bundled `@eiclashtracker/data` and browser `localStorage` persistence.
+
+---
+
+## Game Visual Assets Attribution
+
+Building, Town Hall, trap, hero, troop, siege machine, spell, pet, equipment, and resource sprites are loaded directly from the community-hosted ClashKing CDN (`https://assets.clashk.ing/`, maintained at [`ClashKingInc/ClashKingAssets`](https://github.com/ClashKingInc/ClashKingAssets)) with graceful vector fallbacks when offline. All Clash of Clans artwork belongs to Supercell Oy and is used under Supercell's Fan Content Policy.
 
 ---
 

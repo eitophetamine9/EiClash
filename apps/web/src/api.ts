@@ -100,10 +100,13 @@ async function apiRequest<T>(path: string, options: RequestOptions = {}): Promis
   if (!res.ok) {
     const record = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : null;
     const message =
-      (typeof record?.error === 'string' && record.error) ||
       (typeof record?.message === 'string' && record.message) ||
+      (typeof record?.error === 'string' && record.error) ||
       `Request failed with status ${res.status}`;
-    const code = typeof record?.code === 'string' ? record.code : undefined;
+    const code =
+      (typeof record?.code === 'string' && record.code) ||
+      (typeof record?.error === 'string' && record.error) ||
+      undefined;
     throw new ApiError(message, res.status, { code });
   }
 
