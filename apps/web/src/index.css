@@ -5,47 +5,261 @@
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
 }
 
-:root {
+/* ==========================================================================
+   Night Witch Dark Theme (default / data-theme="dark")
+   Grounded in Clash of Clans Night Witch: nocturnal obsidian-plum canvas,
+   twilight amethyst surfaces, arcane violet-magenta primary, spectral teal
+   API accents, and lantern gold builder/resource highlights.
+   ========================================================================== */
+:root,
+[data-theme="dark"] {
   color-scheme: dark;
 
-  /* Surfaces (Dark Obsidian & Hearth-Gold palette) */
-  --bg-canvas: #120f0d;
-  --bg-surface: #1c1815;
-  --bg-surface-raised: #26201c;
-  --bg-surface-sunken: #151210;
-  --bg-scrim: rgba(8, 6, 5, 0.78);
+  /* Surfaces */
+  --bg-canvas: #0e0a16;
+  --bg-surface: #181126;
+  --bg-surface-raised: #221936;
+  --bg-well: #130d20;
+  --bg-surface-sunken: var(--bg-well);
+  --bg-header: rgba(14, 10, 22, 0.9);
+  --bg-footer: #0b0712;
+  --bg-scrim: rgba(7, 4, 14, 0.78);
+  --bg-warning-card: #281c18;
+  --hero-section-bg: linear-gradient(135deg, #211738 0%, #181126 52%, #110b1c 100%);
+  --hero-card-bg: linear-gradient(145deg, #271d3f 0%, #191229 100%);
 
   /* Borders */
-  --border-subtle: #352e28;
-  --border-strong: #52473d;
-  --border-gold: rgba(232, 170, 44, 0.42);
+  --border-subtle: #352852;
+  --border-strong: #4d3b75;
+  --border-accent: rgba(192, 132, 252, 0.45);
+  --border-gold: rgba(245, 185, 66, 0.46);
 
-  /* Typography — all >= 4.5:1 against --bg-surface (#1c1815) */
-  --text-primary: #f5f0e8;
-  --text-secondary: #c7bcb0;
-  --text-muted: #a4988b;
+  /* Typography — all >= 4.5:1 WCAG AA against --bg-surface (#181126) */
+  --text-primary: #f5f0ff;
+  --text-secondary: #c3b5df;
+  --text-muted: #9788b8;
+  --text-on-accent: #140b24;
+  --text-on-primary: #140b24;
+  --text-on-success: #071f1a;
+  --switch-knob: #0e0a16;
 
-  /* Semantic accents */
-  --accent-gold: #e8aa2c;
-  --accent-gold-hover: #f3bc49;
-  --accent-gold-text: #f7d074;
-  --accent-gold-soft: rgba(232, 170, 44, 0.14);
+  /* Primary Arcane Violet-Magenta (Night Witch) */
+  --accent-primary: #c084fc;
+  --accent-primary-hover: #d8b4fe;
+  --accent-primary-text: #e4c6ff;
+  --accent-primary-soft: rgba(168, 85, 247, 0.16);
 
-  --accent-elixir: #d157e8;
-  --accent-elixir-text: #eea8fa;
+  /* Lantern Gold (Builder & Gold accents) */
+  --accent-gold: #f5b942;
+  --accent-gold-hover: #f8ca68;
+  --accent-gold-text: #fbd682;
+  --accent-gold-soft: rgba(245, 185, 66, 0.15);
 
-  --accent-dark-elixir: #9385ff;
-  --accent-dark-elixir-text: #c6beff;
+  /* Spectral Teal (API-synced & active highlights) */
+  --accent-api: #2dd4bf;
+  --accent-api-text: #7ef2e2;
+  --accent-api-bg: rgba(45, 212, 191, 0.14);
+  --accent-api-border: rgba(45, 212, 191, 0.42);
+  --accent-api-hover: rgba(45, 212, 191, 0.24);
 
-  --status-success: #34c782;
-  --status-success-text: #7ee4b1;
-  --status-warning: #f28c28;
-  --status-warning-text: #fbc084;
-  --status-danger: #ef6461;
-  --status-danger-text: #ff9c9a;
+  /* Resource semantic accents */
+  --accent-elixir: #d946ef;
+  --accent-elixir-text: #f3a8ff;
+  --accent-elixir-soft: rgba(217, 70, 239, 0.15);
 
-  /* Focus & Motion */
-  --focus-ring: #f5c542;
+  --accent-dark-elixir: #9b8cff;
+  --accent-dark-elixir-text: #cbc2ff;
+  --accent-dark-elixir-soft: rgba(155, 140, 255, 0.16);
+
+  --accent-helper-text: #7dd3fc;
+  --accent-helper-bg: rgba(56, 189, 248, 0.15);
+
+  /* Status tokens */
+  --status-success: #2dd4bf;
+  --status-success-hover: #5eead4;
+  --status-success-text: #7ef2e2;
+  --status-warning: #f59e0b;
+  --status-warning-hover: #fbbf24;
+  --status-warning-text: #fcd380;
+  --status-danger: #f46674;
+  --status-danger-text: #ffa6af;
+
+  /* ResourceBadge tokens (dark mode) */
+  --res-gold-dot: #f5b942;
+  --res-gold-text: #fbd682;
+  --res-gold-bg: rgba(245, 185, 66, 0.13);
+  --res-gold-border: rgba(245, 185, 66, 0.34);
+
+  --res-elixir-dot: #d946ef;
+  --res-elixir-text: #f3a8ff;
+  --res-elixir-bg: rgba(217, 70, 239, 0.13);
+  --res-elixir-border: rgba(217, 70, 239, 0.34);
+
+  --res-dark-elixir-dot: #9b8cff;
+  --res-dark-elixir-text: #cbc2ff;
+  --res-dark-elixir-bg: rgba(155, 140, 255, 0.15);
+  --res-dark-elixir-border: rgba(155, 140, 255, 0.35);
+
+  --res-shiny-dot: #38bdf8;
+  --res-shiny-text: #93defe;
+  --res-shiny-bg: rgba(56, 189, 248, 0.13);
+  --res-shiny-border: rgba(56, 189, 248, 0.34);
+
+  --res-glowy-dot: #c084fc;
+  --res-glowy-text: #e2c2ff;
+  --res-glowy-bg: rgba(192, 132, 252, 0.15);
+  --res-glowy-border: rgba(192, 132, 252, 0.36);
+
+  --res-starry-dot: #f5c542;
+  --res-starry-text: #fde497;
+  --res-starry-bg: rgba(245, 197, 66, 0.13);
+  --res-starry-border: rgba(245, 197, 66, 0.34);
+
+  --res-bgold-dot: #e0a534;
+  --res-bgold-text: #f6d186;
+  --res-bgold-bg: rgba(224, 165, 52, 0.13);
+  --res-bgold-border: rgba(224, 165, 52, 0.34);
+
+  --res-belixir-dot: #2dd4bf;
+  --res-belixir-text: #86f0e2;
+  --res-belixir-bg: rgba(45, 212, 191, 0.13);
+  --res-belixir-border: rgba(45, 212, 191, 0.34);
+
+  /* Gradients, shadows, focus & motion */
+  --progress-gradient: linear-gradient(90deg, #a855f7 0%, #d946ef 55%, #f5b942 100%);
+  --scroll-progress-gradient: linear-gradient(90deg, #a855f7, #d946ef, #2dd4bf);
+  --shadow-card: 0 12px 28px -12px rgba(4, 2, 10, 0.72);
+  --shadow-accent: 0 10px 24px -8px rgba(168, 85, 247, 0.35);
+  --focus-ring: #c084fc;
+  --motion-fast: 150ms;
+  --motion-base: 220ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ==========================================================================
+   Healer Light Theme (data-theme="light")
+   Grounded in Clash of Clans Healer / Healer Squad: sunlit alabaster canvas,
+   warm cream elevated surfaces, parchment wells, golden-sand borders,
+   radiant halo gold, celestial sky-blue, and soft healing emerald.
+   ========================================================================== */
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Surfaces */
+  --bg-canvas: #faf6ee;
+  --bg-surface: #ffffff;
+  --bg-surface-raised: #f3ebdc;
+  --bg-well: #efe5d3;
+  --bg-surface-sunken: var(--bg-well);
+  --bg-header: rgba(250, 246, 238, 0.92);
+  --bg-footer: #f3ebdc;
+  --bg-scrim: rgba(35, 26, 16, 0.52);
+  --bg-warning-card: #fef6e4;
+  --hero-section-bg: linear-gradient(135deg, #fffdf8 0%, #faf2e2 56%, #f3e7d0 100%);
+  --hero-card-bg: linear-gradient(145deg, #ffffff 0%, #f6eddc 100%);
+
+  /* Borders */
+  --border-subtle: #dfd1b8;
+  --border-strong: #cbb794;
+  --border-accent: rgba(185, 125, 16, 0.44);
+  --border-gold: rgba(185, 125, 16, 0.48);
+
+  /* Typography — all >= 4.5:1 WCAG AA against --bg-surface (#FFFFFF) & --bg-well (#EFE5D3) */
+  --text-primary: #231a10;
+  --text-secondary: #5a4a38;
+  --text-muted: #6e5d4a;
+  --text-on-accent: #fffdf9;
+  --text-on-primary: #fffdf9;
+  --text-on-success: #ffffff;
+  --switch-knob: #ffffff;
+
+  /* Radiant Halo Gold (Healer) — #B97D10 has > 3.5:1 large / #8F5E06 has > 5.5:1 text */
+  --accent-primary: #b97d10;
+  --accent-primary-hover: #9f6a0c;
+  --accent-primary-text: #855606;
+  --accent-primary-soft: rgba(229, 169, 42, 0.16);
+
+  --accent-gold: #b97d10;
+  --accent-gold-hover: #9f6a0c;
+  --accent-gold-text: #855606;
+  --accent-gold-soft: rgba(229, 169, 42, 0.16);
+
+  /* Celestial Healer Sky-Blue & Healing Emerald for API-synced highlights */
+  --accent-api: #1e7ab8;
+  --accent-api-text: #155e91;
+  --accent-api-bg: rgba(30, 122, 184, 0.11);
+  --accent-api-border: rgba(30, 122, 184, 0.36);
+  --accent-api-hover: rgba(30, 122, 184, 0.18);
+
+  /* Resource semantic accents (high-contrast on warm ivory/white) */
+  --accent-elixir: #a21caf;
+  --accent-elixir-text: #86198f;
+  --accent-elixir-soft: rgba(162, 28, 175, 0.11);
+
+  --accent-dark-elixir: #5b21b6;
+  --accent-dark-elixir-text: #4c1d95;
+  --accent-dark-elixir-soft: rgba(91, 33, 182, 0.11);
+
+  --accent-helper-text: #0369a1;
+  --accent-helper-bg: rgba(30, 122, 184, 0.12);
+
+  /* Status tokens (WCAG AA compliant on light surfaces) */
+  --status-success: #15803d;
+  --status-success-hover: #166534;
+  --status-success-text: #146933;
+  --status-warning: #c2650a;
+  --status-warning-hover: #a55207;
+  --status-warning-text: #944906;
+  --status-danger: #c62828;
+  --status-danger-text: #a51d1d;
+
+  /* ResourceBadge tokens (light mode — all >= 4.5:1 contrast) */
+  --res-gold-dot: #d99714;
+  --res-gold-text: #855606;
+  --res-gold-bg: rgba(229, 169, 42, 0.15);
+  --res-gold-border: rgba(185, 125, 16, 0.34);
+
+  --res-elixir-dot: #a21caf;
+  --res-elixir-text: #86198f;
+  --res-elixir-bg: rgba(162, 28, 175, 0.1);
+  --res-elixir-border: rgba(162, 28, 175, 0.28);
+
+  --res-dark-elixir-dot: #5b21b6;
+  --res-dark-elixir-text: #4c1d95;
+  --res-dark-elixir-bg: rgba(91, 33, 182, 0.1);
+  --res-dark-elixir-border: rgba(91, 33, 182, 0.28);
+
+  --res-shiny-dot: #0284c7;
+  --res-shiny-text: #0369a1;
+  --res-shiny-bg: rgba(2, 132, 199, 0.1);
+  --res-shiny-border: rgba(2, 132, 199, 0.28);
+
+  --res-glowy-dot: #7e22ce;
+  --res-glowy-text: #6b21a8;
+  --res-glowy-bg: rgba(126, 34, 206, 0.1);
+  --res-glowy-border: rgba(126, 34, 206, 0.28);
+
+  --res-starry-dot: #ca8a04;
+  --res-starry-text: #854d0e;
+  --res-starry-bg: rgba(202, 138, 4, 0.14);
+  --res-starry-border: rgba(202, 138, 4, 0.34);
+
+  --res-bgold-dot: #b45309;
+  --res-bgold-text: #92400e;
+  --res-bgold-bg: rgba(180, 83, 9, 0.11);
+  --res-bgold-border: rgba(180, 83, 9, 0.3);
+
+  --res-belixir-dot: #0f766e;
+  --res-belixir-text: #115e59;
+  --res-belixir-bg: rgba(15, 118, 110, 0.1);
+  --res-belixir-border: rgba(15, 118, 110, 0.3);
+
+  /* Gradients, shadows, focus & motion */
+  --progress-gradient: linear-gradient(90deg, #b97d10 0%, #e5a92a 60%, #38bdf8 100%);
+  --scroll-progress-gradient: linear-gradient(90deg, #b97d10, #e5a92a, #1e7ab8);
+  --shadow-card: 0 10px 26px -12px rgba(68, 46, 18, 0.16);
+  --shadow-accent: 0 10px 24px -10px rgba(185, 125, 16, 0.32);
+  --focus-ring: #1e7ab8;
   --motion-fast: 150ms;
   --motion-base: 220ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -54,6 +268,8 @@
 html {
   background-color: var(--bg-canvas);
   overflow-x: clip;
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -63,6 +279,11 @@ body {
   min-height: 100dvh;
   line-height: 1.5;
   overflow-x: clip;
+}
+
+::selection {
+  background: var(--accent-primary-soft);
+  color: var(--text-primary);
 }
 
 h1,
@@ -77,13 +298,33 @@ h4,
   font-variant-numeric: tabular-nums;
 }
 
-/* Touch optimization: remove 300ms tap delay */
+/* Safe-area inset utilities for notched iOS & Android devices */
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.pb-mobile-nav {
+  padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 768px) {
+  .pb-mobile-nav {
+    padding-bottom: 1.5rem;
+  }
+}
+
+/* Touch optimization: remove 300ms tap delay and iOS grey tap flash */
 button,
 a,
 select,
 input,
 textarea {
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Visible high-contrast keyboard focus ring across all interactive elements */
@@ -100,7 +341,7 @@ textarea {
   z-index: 60;
   border-radius: 0.5rem;
   background: var(--accent-gold);
-  color: #120f0d;
+  color: var(--text-on-accent);
   padding: 0.625rem 1rem;
   font-weight: 700;
   font-size: 0.875rem;
@@ -111,45 +352,82 @@ textarea {
   top: 0.75rem;
 }
 
-/* Subtle warm hearth vignette at top of viewport */
+/* Nocturnal violet/teal nebula backdrop (Night Witch Dark Mode) */
 .hearth-backdrop {
   background-image:
-    radial-gradient(960px 360px at 14% 0%, rgba(232, 170, 44, 0.09), transparent 70%),
-    radial-gradient(760px 340px at 86% 0%, rgba(209, 87, 232, 0.06), transparent 70%);
+    radial-gradient(960px 380px at 14% 0%, rgba(168, 85, 247, 0.14), transparent 70%),
+    radial-gradient(760px 360px at 86% 0%, rgba(45, 212, 191, 0.09), transparent 70%);
+}
+
+/* Sunlit halo radial backdrop (Healer Light Mode) */
+[data-theme="light"] .hearth-backdrop {
+  background-image:
+    radial-gradient(980px 380px at 16% 0%, rgba(229, 169, 42, 0.16), transparent 70%),
+    radial-gradient(780px 340px at 86% 0%, rgba(56, 189, 248, 0.12), transparent 70%);
 }
 
 /* Subtle elevation pedestal behind Clash of Clans game sprites */
 .asset-pedestal {
   background-image: radial-gradient(
     circle at 50% 62%,
-    rgba(232, 170, 44, 0.14) 0%,
-    rgba(38, 32, 28, 0.75) 56%,
-    rgba(21, 18, 16, 0.96) 100%
+    rgba(192, 132, 252, 0.18) 0%,
+    rgba(34, 25, 54, 0.8) 56%,
+    rgba(14, 10, 22, 0.96) 100%
   );
   box-shadow:
-    inset 0 1px 0 rgba(255, 240, 200, 0.08),
+    inset 0 1px 0 rgba(245, 240, 255, 0.1),
     inset 0 -8px 14px rgba(0, 0, 0, 0.45),
     0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+[data-theme="light"] .asset-pedestal {
+  background-image: radial-gradient(
+    circle at 50% 62%,
+    rgba(229, 169, 42, 0.2) 0%,
+    rgba(243, 235, 220, 0.92) 60%,
+    rgba(232, 220, 198, 0.98) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -6px 12px rgba(133, 86, 6, 0.1),
+    0 2px 6px rgba(68, 46, 18, 0.08);
 }
 
 .asset-pedestal-hero {
   background-image: radial-gradient(
     circle at 50% 45%,
-    rgba(232, 170, 44, 0.22) 0%,
-    rgba(38, 32, 28, 0.8) 58%,
-    rgba(18, 15, 13, 0.98) 100%
+    rgba(168, 85, 247, 0.26) 0%,
+    rgba(34, 25, 54, 0.84) 58%,
+    rgba(14, 10, 22, 0.98) 100%
   );
   box-shadow:
-    inset 0 1px 0 rgba(255, 224, 150, 0.16),
+    inset 0 1px 0 rgba(245, 240, 255, 0.16),
     inset 0 -10px 18px rgba(0, 0, 0, 0.52),
     0 4px 12px rgba(0, 0, 0, 0.4);
 }
 
-.sprite-shadow {
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.55));
+[data-theme="light"] .asset-pedestal-hero {
+  background-image: radial-gradient(
+    circle at 50% 42%,
+    rgba(229, 169, 42, 0.32) 0%,
+    rgba(250, 243, 228, 0.94) 60%,
+    rgba(235, 222, 198, 0.98) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -8px 14px rgba(185, 125, 16, 0.14),
+    0 4px 12px rgba(68, 46, 18, 0.1);
 }
 
-/* Modal / card entrance animation */
+.sprite-shadow {
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.52));
+}
+
+[data-theme="light"] .sprite-shadow {
+  filter: drop-shadow(0 3px 6px rgba(68, 46, 18, 0.24));
+}
+
+/* Modal / mobile bottom-sheet entrance animation */
 @keyframes modal-in {
   from {
     opacity: 0;
@@ -161,17 +439,30 @@ textarea {
   }
 }
 
+@keyframes sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .animate-modal-in {
-  animation: modal-in var(--motion-base) var(--ease-out) both;
+  animation: sheet-up var(--motion-base) var(--ease-out) both;
 }
 
-/* ------------------------------------------------ Phase 3 motion system --- */
-
-html {
-  scroll-behavior: smooth;
+@media (min-width: 640px) {
+  .animate-modal-in {
+    animation: modal-in var(--motion-base) var(--ease-out) both;
+  }
 }
 
-/* Leave room for the sticky header when jumping to anchors like #import-section */
+/* ------------------------------------------------ Motion & Scroll System --- */
+
+/* Leave room for the sticky header when jumping to anchors */
 [id] {
   scroll-margin-top: 5.5rem;
 }
@@ -184,7 +475,7 @@ html {
   height: 3px;
   transform: scaleX(0);
   transform-origin: 0 50%;
-  background: linear-gradient(90deg, #d89b22, var(--accent-gold-text), var(--accent-elixir));
+  background: var(--scroll-progress-gradient);
   pointer-events: none;
   will-change: transform;
 }
@@ -249,8 +540,8 @@ html {
   .hover-lift:hover {
     transform: translateY(-3px);
     box-shadow:
-      0 14px 28px -12px rgba(0, 0, 0, 0.65),
-      0 0 0 1px rgba(232, 170, 44, 0.18);
+      var(--shadow-card),
+      0 0 0 1px var(--border-accent);
   }
 }
 
@@ -273,7 +564,7 @@ html {
   background: linear-gradient(
     110deg,
     transparent 30%,
-    rgba(255, 244, 214, 0.38) 50%,
+    rgba(255, 250, 240, 0.34) 50%,
     transparent 70%
   );
   transform: translateX(-120%);
@@ -290,20 +581,20 @@ html {
   }
 }
 
-/* Gold pulse ring around the element highlighted by the interactive tour */
+/* Pulse ring around the element highlighted by the interactive tour */
 @keyframes tour-pulse {
   0%,
   100% {
     box-shadow:
-      0 0 0 3px rgba(245, 197, 66, 0.95),
-      0 0 0 8px rgba(245, 197, 66, 0.22),
-      0 0 36px 6px rgba(232, 170, 44, 0.28);
+      0 0 0 3px var(--focus-ring),
+      0 0 0 8px var(--accent-primary-soft),
+      0 0 32px 4px var(--accent-primary-soft);
   }
   50% {
     box-shadow:
-      0 0 0 3px rgba(245, 197, 66, 0.95),
-      0 0 0 14px rgba(245, 197, 66, 0.06),
-      0 0 46px 10px rgba(232, 170, 44, 0.36);
+      0 0 0 3px var(--focus-ring),
+      0 0 0 14px transparent,
+      0 0 40px 8px var(--accent-primary-soft);
   }
 }
 
@@ -317,7 +608,7 @@ html {
   position: fixed;
   z-index: 55;
   border-radius: 1.1rem;
-  box-shadow: 0 0 0 200vmax rgba(8, 6, 5, 0.62);
+  box-shadow: 0 0 0 200vmax var(--bg-scrim);
   pointer-events: none;
   transition:
     top 320ms var(--ease-out),
@@ -329,10 +620,10 @@ html {
 /* Soft pulse dot for live indicators */
 @keyframes live-dot {
   0% {
-    box-shadow: 0 0 0 0 rgba(52, 199, 130, 0.55);
+    box-shadow: 0 0 0 0 var(--accent-api-border);
   }
   100% {
-    box-shadow: 0 0 0 8px rgba(52, 199, 130, 0);
+    box-shadow: 0 0 0 8px transparent;
   }
 }
 
@@ -374,7 +665,7 @@ html {
   [data-tour-active='true'] {
     animation: none !important;
     box-shadow:
-      0 0 0 3px rgba(245, 197, 66, 0.95),
-      0 0 0 8px rgba(245, 197, 66, 0.22);
+      0 0 0 3px var(--focus-ring),
+      0 0 0 8px var(--accent-primary-soft);
   }
 }

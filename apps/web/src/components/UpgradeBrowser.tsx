@@ -74,7 +74,7 @@ export function UpgradeBrowser({
   }, [items, selectedCategory, hideMaxed, search]);
 
   return (
-    <section aria-label="Village upgrades browser" className="space-y-4">
+    <section id="section-upgrades" aria-label="Village upgrades browser" className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
           Upgrade checklist
@@ -128,7 +128,7 @@ export function UpgradeBrowser({
               onClick={() => onSelectCategory(tab.id)}
               className={`min-h-[44px] shrink-0 cursor-pointer rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors duration-150 sm:min-h-[36px] ${
                 active
-                  ? 'bg-[var(--accent-gold)] text-[#120f0d]'
+                  ? 'bg-[var(--accent-gold)] text-[var(--text-on-accent)]'
                   : 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
               }`}
             >
@@ -157,11 +157,12 @@ export function UpgradeBrowser({
             return (
               <article
                 key={entry.item.id}
-                className={`hover-lift flex flex-col justify-between rounded-2xl border p-4 shadow-md shadow-black/20 ${
+                className={`hover-lift flex flex-col justify-between rounded-2xl border p-4 shadow-[var(--shadow-card)] ${
                   isHero
-                    ? 'border-[var(--border-gold)]/70 bg-gradient-to-b from-[#231D18] to-[var(--bg-surface)]'
+                    ? 'border-[var(--border-gold)]/70'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]'
                 }`}
+                style={isHero ? { backgroundImage: 'var(--hero-card-bg)' } : undefined}
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
@@ -294,7 +295,7 @@ function GroupRow({
           {!group.unbuilt &&
             (group.source === 'api' ? (
               <span
-                className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300"
+                className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-api-border)] bg-[var(--accent-api-bg)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-api-text)]"
                 title="Synced from official Clash of Clans API"
               >
                 <Cloud className="h-3 w-3" aria-hidden="true" />
@@ -320,7 +321,7 @@ function GroupRow({
         <button
           type="button"
           onClick={() => onStartUpgrade(group.groupUid!, entry.item.id, isInstant)}
-          className="inline-flex min-h-[38px] min-w-[68px] shrink-0 cursor-pointer items-center justify-center gap-1 rounded-lg border border-[var(--border-gold)] bg-[var(--accent-gold-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--accent-gold-text)] transition-colors duration-150 hover:bg-[var(--accent-gold)] hover:text-[#120f0d]"
+          className="inline-flex min-h-[38px] min-w-[68px] shrink-0 cursor-pointer items-center justify-center gap-1 rounded-lg border border-[var(--border-gold)] bg-[var(--accent-gold-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--accent-gold-text)] transition-colors duration-150 hover:bg-[var(--accent-gold)] hover:text-[var(--text-on-accent)]"
           aria-label={
             isInstant
               ? `Upgrade one ${entry.item.name} to level ${group.level + 1}`
