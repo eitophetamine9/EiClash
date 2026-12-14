@@ -10,7 +10,11 @@
   ],
   "scripts": {
     "dev": "npm run dev -w @eiclashtracker/web",
-    "build": "npm run build -w @eiclashtracker/web",
+    "dev:server": "npm run dev -w @eiclashtracker/server",
+    "build": "npm run build -w @eiclashtracker/server && npm run build -w @eiclashtracker/web",
+    "build:web": "npm run build -w @eiclashtracker/web",
+    "build:server": "npm run build -w @eiclashtracker/server",
+    "db:migrate": "npm run db:migrate -w @eiclashtracker/server",
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "dataset:build": "node packages/data/scripts/build-dataset.mjs"
