@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Cloud,
   FlaskConical,
   Hammer,
   PawPrint,
@@ -94,7 +95,11 @@ export function ActiveTimers({
   ).length;
 
   return (
-    <section aria-label="Active upgrade timers" className="space-y-3.5">
+    <section
+      data-tour="timers"
+      aria-label="Active upgrade timers"
+      className="animate-panel-enter space-y-3.5"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2.5">
           <Clock className="h-5 w-5 text-[var(--accent-gold)]" aria-hidden="true" />
@@ -153,7 +158,7 @@ export function ActiveTimers({
             return (
               <article
                 key={u.id}
-                className={`flex flex-col justify-between rounded-2xl border p-4 shadow-md shadow-black/20 transition-colors duration-200 ${
+                className={`hover-lift flex flex-col justify-between rounded-2xl border p-4 shadow-md shadow-black/20 ${
                   isProbablyDone
                     ? 'border-[var(--status-warning)]/65 bg-[#2A1D13]'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]'
@@ -176,12 +181,22 @@ export function ActiveTimers({
                         <h4 className="truncate font-display text-base font-bold text-[var(--text-primary)]">
                           {name}
                         </h4>
-                        <span
-                          className="shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface-sunken)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-muted)]"
-                          title={`Source: ${u.source}`}
-                        >
-                          {u.source}
-                        </span>
+                        {u.source === 'api' ? (
+                          <span
+                            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300"
+                            title="Verified via official Clash of Clans API"
+                          >
+                            <Cloud className="h-3 w-3" aria-hidden="true" />
+                            synced from API
+                          </span>
+                        ) : (
+                          <span
+                            className="shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface-sunken)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-muted)]"
+                            title={`Source: ${u.source}`}
+                          >
+                            {u.source}
+                          </span>
+                        )}
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                         <span className="text-xs font-medium text-[var(--text-secondary)] tabular-nums">
@@ -334,9 +349,16 @@ export function ActiveTimers({
                     <span className="text-[var(--text-secondary)] tabular-nums">
                       {kindLabel(u)}
                     </span>
-                    <span className="text-[var(--text-muted)]">
-                      via {u.source} · {formatRelativeTime(u.statusAt ?? u.createdAt, now)}
-                    </span>
+                    {u.source === 'api' ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                        <Cloud className="h-3 w-3" aria-hidden="true" />
+                        synced from API · {formatRelativeTime(u.statusAt ?? u.createdAt, now)}
+                      </span>
+                    ) : (
+                      <span className="text-[var(--text-muted)]">
+                        via {u.source} · {formatRelativeTime(u.statusAt ?? u.createdAt, now)}
+                      </span>
+                    )}
                   </div>
                   <button
                     type="button"
