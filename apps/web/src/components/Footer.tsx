@@ -6,11 +6,16 @@ interface FooterProps {
   dataset: Dataset;
   discounts: DiscountConfig;
   datasetSource: DatasetSource;
+  hasMobileNav?: boolean;
 }
 
-export function Footer({ dataset, discounts, datasetSource }: FooterProps) {
+export function Footer({ dataset, discounts, datasetSource, hasMobileNav = false }: FooterProps) {
   return (
-    <footer className="mt-12 border-t border-[var(--border-subtle)] bg-[#0F0C0A] px-4 py-6 text-xs text-[var(--text-muted)]">
+    <footer
+      className={`mt-12 border-t border-[var(--border-subtle)] bg-[var(--bg-footer)] px-4 pt-6 text-xs text-[var(--text-muted)] ${
+        hasMobileNav ? 'pb-mobile-nav' : 'pb-6 pb-safe'
+      }`}
+    >
       <div className="mx-auto max-w-6xl space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2 text-[var(--text-secondary)]">
           <div className="flex flex-wrap items-center gap-2">

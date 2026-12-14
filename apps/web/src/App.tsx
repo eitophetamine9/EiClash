@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  Bell,
   BookOpen,
   Check,
   Cloud,
@@ -35,6 +36,7 @@ import {
   deleteServerVillage,
   describeSyncError,
   fetchCurrentUser,
+  fetchNotificationPreferences,
   fetchServerVillages,
   fetchSyncStatus,
   findLocalVillagesToMigrate,
@@ -68,6 +70,7 @@ import {
   type LocalStoreState,
 } from './storage';
 import { markTourSeen } from './tutorialSteps';
+import { applyTheme, nextTheme, resolveInitialTheme, saveTheme, type ThemeMode } from './theme';
 import { ActiveTimers } from './components/ActiveTimers';
 import { ApiSyncBar } from './components/ApiSyncBar';
 import { AuthModal } from './components/AuthModal';
@@ -78,7 +81,10 @@ import { ImportPanel } from './components/ImportModal';
 import { InteractiveTutorial } from './components/InteractiveTutorial';
 import { LandingPage } from './components/LandingPage';
 import { MigrationBanner } from './components/MigrationBanner';
+import { MobileBottomNav } from './components/MobileBottomNav';
+import { NotificationsModal } from './components/NotificationsModal';
 import { ProgressOverview } from './components/ProgressOverview';
+import { ThemeToggle } from './components/ThemeToggle';
 import { UnknownIdsPanel } from './components/UnknownIdsPanel';
 import { UpgradeBrowser } from './components/UpgradeBrowser';
 
@@ -92,6 +98,9 @@ export default function App() {
   const [now, setNow] = useState(() => Date.now());
   const [modalMode, setModalMode] = useState<'reimport' | 'add' | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [alertsActive, setAlertsActive] = useState(false);
+  const [theme, setTheme] = useState<ThemeMode>(() => resolveInitialTheme());
   const [selectedCategory, setSelectedCategory] = useState<Category | 'all'>('all');
   const [targetHallOverride, setTargetHallOverride] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(boot.recoveredFromError ?? null);
@@ -132,6 +141,19 @@ export default function App() {
   const userRef = useRef<ApiUser | null>(null);
   userRef.current = user;
 
+  // Apply active theme to <html> & <meta name="theme-color">
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  const handleToggleTheme = () => {
+    setTheme((prev) => {
+      const next = nextTheme(prev);
+      saveTheme(next);
+      return next;
+    });
+  };
+
   // Live 1-second clock for countdown timers and "last synced X ago"
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 1000);
@@ -164,6 +186,18 @@ export default function App() {
       setMigrationDismissed(false);
       setStore(buildStoreFromServerRecords(serverRecords, localSnapshot.activeVillageId));
       setSyncState('saved');
+      void fetchNotificationPreferences()
+        .then((res) => {
+          const p = res.preferences;
+          setAlertsActive(
+            Boolean(
+              (p.webPushEnabled && res.pushSubscriptionCount > 0) ||
+                p.discordEnabled ||
+                p.emailEnabled,
+            ),
+          );
+        })
+        .catch(() => {});
     } catch {
       setSyncState('error');
     }
@@ -279,6 +313,7 @@ export default function App() {
       // Proceed with local sign-out even if server is unreachable
     }
     setUser(null);
+    setAlertsActive(false);
     setPendingMigration([]);
     setMigrationDismissed(false);
     setSyncState('idle');
@@ -542,8 +577,8 @@ export default function App() {
       </a>
 
       {/* Top navigation bar */}
-      <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[#120F0D]/92 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 sm:px-6">
+      <header className="pt-safe sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-header)] backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:gap-2.5 sm:px-6">
           <div className="flex items-center gap-2.5">
             <button
               type="button"
@@ -632,7 +667,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setModalMode('reimport')}
-                    className="press-scale inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-lg bg-[var(--accent-gold)] px-2.5 py-1 text-xs font-semibold text-[#120f0d] transition-colors hover:bg-[var(--accent-gold-hover)]"
+                    className="press-scale inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-lg bg-[var(--accent-gold)] px-2.5 py-1 text-xs font-semibold text-[var(--text-on-accent)] transition-colors hover:bg-[var(--accent-gold-hover)]"
                   >
                     <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                     Re-import
@@ -667,8 +702,31 @@ export default function App() {
               title="Start interactive tour"
             >
               <Compass className="h-3.5 w-3.5 text-[var(--accent-gold)]" aria-hidden="true" />
-              <span>Tour</span>
+              <span className="hidden sm:inline">Tour</span>
             </button>
+
+            {/* Upgrade Alerts bell button */}
+            <button
+              type="button"
+              onClick={() => setNotificationsOpen(true)}
+              aria-label="Open upgrade alerts settings"
+              className="press-scale relative inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--border-accent)] hover:text-[var(--text-primary)] sm:min-h-[38px]"
+              title="Upgrade alerts (Web Push, Discord, Email)"
+            >
+              <span className="relative inline-flex">
+                <Bell className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                {alertsActive && (
+                  <span
+                    className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-[var(--accent-api)] ring-2 ring-[var(--bg-surface)]"
+                    aria-hidden="true"
+                  />
+                )}
+              </span>
+              <span className="hidden sm:inline">Alerts</span>
+            </button>
+
+            {/* Dual Theme Switcher (Healer Light <-> Night Witch Dark) */}
+            <ThemeToggle theme={theme} onToggle={handleToggleTheme} />
 
             {/* Account pill (Sign in / Signed-in status + Sign out) */}
             {user ? (
@@ -724,7 +782,7 @@ export default function App() {
                 type="button"
                 onClick={() => setAuthModalOpen(true)}
                 disabled={!authChecked && false}
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-gold)] bg-[var(--accent-gold-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-gold-text)] transition-colors hover:bg-[var(--accent-gold)] hover:text-[#120f0d] sm:min-h-[38px]"
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-gold)] bg-[var(--accent-gold-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-gold-text)] transition-colors hover:bg-[var(--accent-gold)] hover:text-[var(--text-on-accent)] sm:min-h-[38px]"
               >
                 <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Sign in</span>
@@ -749,7 +807,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setNotice(null)}
-              className="cursor-pointer rounded-md px-2 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-black/20"
+              className="cursor-pointer rounded-md px-2 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-raised)]"
             >
               Dismiss
             </button>
@@ -798,7 +856,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setModalMode('reimport')}
-                  className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 self-start rounded-xl bg-[var(--status-warning)] px-3.5 py-2 text-xs font-semibold text-[#120f0d] transition-colors hover:bg-[#F59D45] sm:min-h-[36px] sm:self-auto"
+                  className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 self-start rounded-xl bg-[var(--status-warning)] px-3.5 py-2 text-xs font-semibold text-[var(--text-on-accent)] transition-colors hover:bg-[var(--status-warning-hover)] sm:min-h-[36px] sm:self-auto"
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                   Paste new export
@@ -865,7 +923,16 @@ export default function App() {
         dataset={gameData.dataset}
         discounts={gameData.discountConfig}
         datasetSource={gameData.source}
+        hasMobileNav={Boolean(activeVillage && progress && !showLanding)}
       />
+
+      {activeVillage && progress && !showLanding && (
+        <MobileBottomNav
+          activeTimersCount={activeVillage.upgrades.filter((u) => u.status === 'in_progress').length}
+          alertsActive={alertsActive}
+          onOpenAlerts={() => setNotificationsOpen(true)}
+        />
+      )}
 
       {modalMode && (
         <ImportPanel
@@ -883,6 +950,17 @@ export default function App() {
         <AuthModal
           onSuccess={(u, m) => void handleAuthSuccess(u, m)}
           onClose={() => setAuthModalOpen(false)}
+        />
+      )}
+
+      {notificationsOpen && (
+        <NotificationsModal
+          isSignedIn={Boolean(user)}
+          userEmail={user?.email}
+          now={now}
+          onClose={() => setNotificationsOpen(false)}
+          onOpenAuth={() => setAuthModalOpen(true)}
+          onActiveChange={setAlertsActive}
         />
       )}
 

@@ -181,7 +181,7 @@ export function InteractiveTutorial({ onClose, initialStep = 0 }: InteractiveTut
           }}
         />
       ) : (
-        <div className="pointer-events-none fixed inset-0 z-[55] bg-[rgba(8,6,5,0.62)]" aria-hidden="true" />
+        <div className="pointer-events-none fixed inset-0 z-[55] bg-[var(--bg-scrim)]" aria-hidden="true" />
       )}
 
       <div
@@ -290,7 +290,7 @@ export function InteractiveTutorial({ onClose, initialStep = 0 }: InteractiveTut
               ref={primaryRef}
               type="button"
               onClick={next}
-              className="press-scale inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl bg-[var(--accent-gold)] px-3.5 text-xs font-bold text-[#120f0d] transition-colors hover:bg-[var(--accent-gold-hover)] sm:min-h-[38px]"
+              className="press-scale inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl bg-[var(--accent-gold)] px-3.5 text-xs font-bold text-[var(--text-on-accent)] transition-colors hover:bg-[var(--accent-gold-hover)] sm:min-h-[38px]"
             >
               {isLast ? (
                 <>

@@ -1,7 +1,9 @@
 import type { Category, DatasetItem, VillageType } from '@eiclashtracker/core';
 
 export const ASSETS_BASE_URL = 'https://assets.clashk.ing';
-export const BRAND_ICON_URL = `${ASSETS_BASE_URL}/troops/healer_squad/icon.webp`;
+export const HEALER_ICON_URL = `${ASSETS_BASE_URL}/troops/healer_squad/icon.webp`;
+export const NIGHT_WITCH_ICON_URL = `${ASSETS_BASE_URL}/troops/night_witch/icon.webp`;
+export const BRAND_ICON_URL = HEALER_ICON_URL;
 
 /**
  * Explicit slug overrides for tricky or alias Clash of Clans item names.

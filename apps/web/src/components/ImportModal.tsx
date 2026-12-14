@@ -273,7 +273,7 @@ export function ImportPanel({
         <button
           type="button"
           onClick={() => handleSubmit(text)}
-          className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent-gold)] px-5 py-2.5 text-sm font-semibold text-[#120f0d] transition-colors hover:bg-[var(--accent-gold-hover)]"
+          className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent-gold)] px-5 py-2.5 text-sm font-semibold text-[var(--text-on-accent)] transition-colors hover:bg-[var(--accent-gold-hover)]"
         >
           {mode === 'reimport' ? (
             <>
@@ -301,7 +301,7 @@ export function ImportPanel({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--bg-scrim)] p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--bg-scrim)] p-0 backdrop-blur-xs sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={heading}
@@ -309,7 +309,8 @@ export function ImportPanel({
         if (e.target === e.currentTarget && onClose) onClose();
       }}
     >
-      <div className="animate-modal-in max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-2xl sm:p-6">
+      <div className="animate-modal-in pb-safe max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl border border-b-0 border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-2xl sm:rounded-2xl sm:border-b sm:p-6">
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-strong)] sm:hidden" aria-hidden="true" />
         {body}
       </div>
     </div>
