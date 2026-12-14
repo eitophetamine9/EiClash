@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, Play, Plus, Search } from 'lucide-react';
+import { CheckCircle2, Cloud, Play, Plus, Search } from 'lucide-react';
 import {
   formatDuration,
   getLevel,
@@ -157,7 +157,7 @@ export function UpgradeBrowser({
             return (
               <article
                 key={entry.item.id}
-                className={`flex flex-col justify-between rounded-2xl border p-4 shadow-md shadow-black/20 transition-colors duration-150 ${
+                className={`hover-lift flex flex-col justify-between rounded-2xl border p-4 shadow-md shadow-black/20 ${
                   isHero
                     ? 'border-[var(--border-gold)]/70 bg-gradient-to-b from-[#231D18] to-[var(--bg-surface)]'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]'
@@ -291,9 +291,18 @@ function GroupRow({
               Upgrading → {group.upgradingTo}
             </span>
           )}
-          {!group.unbuilt && (
-            <span className="text-[11px] text-[var(--text-muted)]">{group.source}</span>
-          )}
+          {!group.unbuilt &&
+            (group.source === 'api' ? (
+              <span
+                className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300"
+                title="Synced from official Clash of Clans API"
+              >
+                <Cloud className="h-3 w-3" aria-hidden="true" />
+                synced from API
+              </span>
+            ) : (
+              <span className="text-[11px] text-[var(--text-muted)]">{group.source}</span>
+            ))}
         </div>
         <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-surface-raised)]">
           <div

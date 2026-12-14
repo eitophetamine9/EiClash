@@ -4,7 +4,9 @@ import {
   ApiError,
   buildStoreFromServerRecords,
   deleteServerVillage,
+  describeSyncError,
   fetchCurrentUser,
+  fetchSyncStatus,
   findLocalVillagesToMigrate,
   loadGameDataWithFallback,
   loginAccount,
@@ -12,6 +14,9 @@ import {
   migrateLocalVillages,
   registerAccount,
   saveServerVillage,
+  syncVillageFromApi,
+  toEpochMs,
+  updateVillageTag,
   type FetchLike,
   type ServerVillageRecord,
 } from '../src/api';
@@ -210,5 +215,116 @@ describe('Phase 2 API client & migration helpers', () => {
       '#9ULG2V8Q',
     );
     expect(storePreferred.activeVillageId).toBe('#9ULG2V8Q');
+  });
+});
+
+describe('Phase 3 official API sync client', () => {
+  it('fetches /api/sync/status cleanly', async () => {
+    const mockFetch: FetchLike = async (input) => {
+      expect(String(input)).toBe('/api/sync/status');
+      return jsonResponse({
+        configured: true,
+        healthy: true,
+        circuitOpenUntil: null,
+        lastError: null,
+      });
+    };
+
+    const status = await fetchSyncStatus(mockFetch);
+    expect(status).toEqual({
+      configured: true,
+      healthy: true,
+      circuitOpenUntil: null,
+      lastError: null,
+    });
+  });
+
+  it('updates per-village Player Tag via PUT /api/villages/:villageId/tag', async () => {
+    const village = makeSampleVillage('#2PP8YQ9V', 12);
+    let seenBody: unknown = null;
+
+    const mockFetch: FetchLike = async (input, init) => {
+      expect(String(input)).toBe('/api/villages/%232PP8YQ9V/tag');
+      expect(init?.method).toBe('PUT');
+      seenBody = JSON.parse(String(init?.body));
+      return jsonResponse({
+        record: {
+          id: village.id,
+          village: { ...village, tag: '#9ULG2V8Q' },
+          discounts: {},
+          updatedAt: '2026-12-14T11:00:00Z',
+        },
+      });
+    };
+
+    const rec = await updateVillageTag(village.id, '#9ULG2V8Q', mockFetch);
+    expect(seenBody).toEqual({ tag: '#9ULG2V8Q' });
+    expect(rec.village.tag).toBe('#9ULG2V8Q');
+  });
+
+  it('syncs a village via POST /api/villages/:villageId/sync and returns summary + cache info', async () => {
+    const village = makeSampleVillage('#2PP8YQ9V', 12);
+
+    const mockFetch: FetchLike = async (input, init) => {
+      expect(String(input)).toBe('/api/villages/%232PP8YQ9V/sync');
+      expect(init?.method).toBe('POST');
+      return jsonResponse({
+        record: {
+          id: village.id,
+          village,
+          discounts: {},
+          updatedAt: '2026-12-14T11:05:00Z',
+        },
+        summary: {
+          updatedItems: 4,
+          confirmedUpgrades: 1,
+          staleUpgrades: 0,
+          unmatchedApiNames: [],
+        },
+        cached: false,
+        cacheExpiresAt: 1_765_700_060_000,
+        syncedAt: 1_765_700_000_000,
+      });
+    };
+
+    const res = await syncVillageFromApi(village.id, mockFetch);
+    expect(res.summary.updatedItems).toBe(4);
+    expect(res.summary.confirmedUpgrades).toBe(1);
+    expect(res.cached).toBe(false);
+    expect(toEpochMs(res.cacheExpiresAt)).toBe(1_765_700_060_000);
+  });
+
+  it('maps 503, 403, 429, 404, and network failures gracefully via describeSyncError', async () => {
+    const cases: Array<{ status: number; code?: string; expectedKind: string }> = [
+      { status: 503, code: 'API_NOT_CONFIGURED', expectedKind: 'not_configured' },
+      { status: 503, code: 'API_MAINTENANCE', expectedKind: 'maintenance' },
+      { status: 403, code: 'API_KEY_REJECTED', expectedKind: 'key_rejected' },
+      { status: 429, code: 'API_RATE_LIMITED', expectedKind: 'rate_limited' },
+      { status: 404, code: 'PLAYER_NOT_FOUND', expectedKind: 'not_found' },
+    ];
+
+    for (const c of cases) {
+      const mockFetch: FetchLike = async () =>
+        jsonResponse({ code: c.code, message: `error ${c.status}` }, c.status);
+      try {
+        await syncVillageFromApi('#2PP8YQ9V', mockFetch);
+        expect.unreachable('should have thrown ApiError');
+      } catch (err) {
+        expect(err).toBeInstanceOf(ApiError);
+        const described = describeSyncError(err);
+        expect(described.kind).toBe(c.expectedKind);
+        expect(described.message.length).toBeGreaterThan(10);
+      }
+    }
+
+    const offlineFetch: FetchLike = async () => {
+      throw new TypeError('Failed to fetch');
+    };
+    try {
+      await fetchSyncStatus(offlineFetch);
+      expect.unreachable('should have thrown network ApiError');
+    } catch (err) {
+      expect(describeSyncError(err).kind).toBe('offline');
+    }
   });
 });
