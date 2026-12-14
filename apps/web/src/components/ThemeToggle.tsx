@@ -36,7 +36,7 @@ export function ThemeToggle({ theme, onToggle }: ThemeToggleProps) {
         ) : (
           <Moon className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
         )}
-        <span>{theme === 'light' ? 'Healer' : 'Night Witch'}</span>
+        <span>{info.name}</span>
       </span>
     </button>
   );

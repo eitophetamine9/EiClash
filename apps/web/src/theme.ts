@@ -16,19 +16,19 @@ export interface ThemeDescriptor {
 export const THEME_DESCRIPTORS: Record<ThemeMode, ThemeDescriptor> = {
   light: {
     id: 'light',
-    name: 'Healer Light',
+    name: 'Light',
     troopName: 'Healer Squad',
     spriteUrl: HEALER_ICON_URL,
     themeColor: '#FAF6EE',
-    switchAriaLabel: 'Switch to Night Witch dark theme',
+    switchAriaLabel: 'Switch to dark mode',
   },
   dark: {
     id: 'dark',
-    name: 'Night Witch Dark',
+    name: 'Dark',
     troopName: 'Night Witch',
     spriteUrl: NIGHT_WITCH_ICON_URL,
     themeColor: '#0E0A16',
-    switchAriaLabel: 'Switch to Healer light theme',
+    switchAriaLabel: 'Switch to light mode',
   },
 };
 

@@ -25,15 +25,17 @@ function makeMemoryStorage(initial: Record<string, string> = {}) {
 
 describe('Dual Color Theme System (Healer Light + Night Witch Dark)', () => {
   it('defines Healer Squad light and Night Witch dark descriptors with verified ClashKing sprites', () => {
+    expect(THEME_DESCRIPTORS.light.name).toBe('Light');
     expect(THEME_DESCRIPTORS.light.spriteUrl).toBe(HEALER_ICON_URL);
     expect(THEME_DESCRIPTORS.light.spriteUrl).toContain('/troops/healer_squad/icon.webp');
     expect(THEME_DESCRIPTORS.light.themeColor).toBe('#FAF6EE');
-    expect(THEME_DESCRIPTORS.light.switchAriaLabel).toBe('Switch to Night Witch dark theme');
+    expect(THEME_DESCRIPTORS.light.switchAriaLabel).toBe('Switch to dark mode');
 
+    expect(THEME_DESCRIPTORS.dark.name).toBe('Dark');
     expect(THEME_DESCRIPTORS.dark.spriteUrl).toBe(NIGHT_WITCH_ICON_URL);
     expect(THEME_DESCRIPTORS.dark.spriteUrl).toContain('/troops/night_witch/icon.webp');
     expect(THEME_DESCRIPTORS.dark.themeColor).toBe('#0E0A16');
-    expect(THEME_DESCRIPTORS.dark.switchAriaLabel).toBe('Switch to Healer light theme');
+    expect(THEME_DESCRIPTORS.dark.switchAriaLabel).toBe('Switch to light mode');
   });
 
   it('validates and persists theme mode under eiclashtracker:theme', () => {
