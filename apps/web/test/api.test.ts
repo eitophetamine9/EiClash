@@ -6,17 +6,26 @@ import {
   deleteServerVillage,
   describeSyncError,
   fetchCurrentUser,
+  fetchNotificationHistory,
+  fetchNotificationPreferences,
+  fetchNotificationStatus,
   fetchSyncStatus,
   findLocalVillagesToMigrate,
+  isValidDiscordWebhookUrl,
   loadGameDataWithFallback,
   loginAccount,
   logoutAccount,
   migrateLocalVillages,
   registerAccount,
   saveServerVillage,
+  sendTestNotification,
+  subscribeWebPush,
   syncVillageFromApi,
   toEpochMs,
+  unsubscribeWebPush,
+  updateNotificationPreferences,
   updateVillageTag,
+  urlBase64ToUint8Array,
   type FetchLike,
   type ServerVillageRecord,
 } from '../src/api';
@@ -326,5 +335,138 @@ describe('Phase 3 official API sync client', () => {
     } catch (err) {
       expect(describeSyncError(err).kind).toBe('offline');
     }
+  });
+});
+
+describe('Phase 4 notification API client & helpers', () => {
+  it('converts base64url VAPID public keys to Uint8Array and validates Discord webhook URLs', () => {
+    // "Hello" in base64url is "SGVsbG8" (no padding)
+    const bytes = urlBase64ToUint8Array('SGVsbG8');
+    expect(bytes).toBeInstanceOf(Uint8Array);
+    expect(Array.from(bytes)).toEqual([72, 101, 108, 108, 111]);
+
+    // URL-safe characters (- and _) decode properly
+    const urlSafe = urlBase64ToUint8Array('-_8');
+    expect(Array.from(urlSafe)).toEqual([0xfb, 0xff]);
+
+    expect(
+      isValidDiscordWebhookUrl('https://discord.com/api/webhooks/1234567890/abcDEF_123-xyz'),
+    ).toBe(true);
+    expect(
+      isValidDiscordWebhookUrl('https://discordapp.com/api/webhooks/1234567890/token_value'),
+    ).toBe(true);
+    expect(isValidDiscordWebhookUrl('http://discord.com/api/webhooks/123/abc')).toBe(false);
+    expect(isValidDiscordWebhookUrl('https://evil.example.com/api/webhooks/123/abc')).toBe(false);
+  });
+
+  it('calls status, preferences, push subscribe/unsubscribe, test, and history endpoints', async () => {
+    const calls: string[] = [];
+    const samplePrefs = {
+      webPushEnabled: true,
+      discordEnabled: true,
+      discordWebhookUrl: 'https://discord.com/api/webhooks/123456/token-abc',
+      emailEnabled: false,
+      emailAddress: 'chief@example.com',
+      notifyFinished: true,
+      notifyShouldBeDone: true,
+      notifyStale: false,
+    };
+
+    const mockFetch: FetchLike = async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      calls.push(`${method} ${url}`);
+
+      if (method === 'GET' && url === '/api/notifications/status') {
+        return jsonResponse({
+          webPushConfigured: true,
+          vapidPublicKey: 'SGVsbG8',
+          emailConfigured: false,
+          discordEnabled: true,
+        });
+      }
+      if (method === 'GET' && url === '/api/notifications/preferences') {
+        return jsonResponse({ preferences: samplePrefs, pushSubscriptionCount: 1 });
+      }
+      if (method === 'PUT' && url === '/api/notifications/preferences') {
+        const body = JSON.parse(String(init?.body));
+        return jsonResponse({
+          preferences: { ...samplePrefs, ...body },
+          pushSubscriptionCount: 1,
+        });
+      }
+      if (method === 'POST' && url === '/api/notifications/push/subscribe') {
+        return jsonResponse({ id: 'sub-1', pushSubscriptionCount: 2 }, 201);
+      }
+      if (method === 'DELETE' && url === '/api/notifications/push/subscribe') {
+        return jsonResponse({ pushSubscriptionCount: 1 });
+      }
+      if (method === 'POST' && url === '/api/notifications/test') {
+        return jsonResponse({ ok: true, message: 'EiClashTracker test notification sent' });
+      }
+      if (method === 'GET' && url === '/api/notifications/history') {
+        return jsonResponse({
+          deliveries: [
+            {
+              id: 'del-1',
+              villageId: '#2PP8YQ9V',
+              upgradeId: 'upg-1',
+              channel: 'discord',
+              eventKind: 'confirmed_finished',
+              title: 'Archer Queen finished!',
+              body: 'Archer Queen (Lv 90) finished (confirmed via Clash of Clans API).',
+              status: 'sent',
+              sentAt: 1_765_700_000_000,
+            },
+          ],
+        });
+      }
+      return jsonResponse({ error: 'Unexpected' }, 500);
+    };
+
+    const status = await fetchNotificationStatus(mockFetch);
+    expect(status).toEqual({
+      webPushConfigured: true,
+      vapidPublicKey: 'SGVsbG8',
+      emailConfigured: false,
+      discordEnabled: true,
+    });
+
+    const prefsRes = await fetchNotificationPreferences(mockFetch);
+    expect(prefsRes.pushSubscriptionCount).toBe(1);
+    expect(prefsRes.preferences.notifyFinished).toBe(true);
+
+    const updated = await updateNotificationPreferences({ notifyStale: true }, mockFetch);
+    expect(updated.preferences.notifyStale).toBe(true);
+
+    const sub = await subscribeWebPush(
+      {
+        endpoint: 'https://push.example.com/sub/1',
+        keys: { p256dh: 'key1', auth: 'auth1' },
+        userAgent: 'Vitest',
+      },
+      mockFetch,
+    );
+    expect(sub.pushSubscriptionCount).toBe(2);
+
+    const unsub = await unsubscribeWebPush('https://push.example.com/sub/1', mockFetch);
+    expect(unsub.pushSubscriptionCount).toBe(1);
+
+    const testRes = await sendTestNotification('discord', mockFetch);
+    expect(testRes.ok).toBe(true);
+
+    const history = await fetchNotificationHistory(mockFetch);
+    expect(history).toHaveLength(1);
+    expect(history[0]?.title).toBe('Archer Queen finished!');
+
+    expect(calls).toEqual([
+      'GET /api/notifications/status',
+      'GET /api/notifications/preferences',
+      'PUT /api/notifications/preferences',
+      'POST /api/notifications/push/subscribe',
+      'DELETE /api/notifications/push/subscribe',
+      'POST /api/notifications/test',
+      'GET /api/notifications/history',
+    ]);
   });
 });
