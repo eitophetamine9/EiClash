@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  BookOpen,
   Check,
   Cloud,
   CloudOff,
+  Compass,
   Loader2,
   LogIn,
   LogOut,
@@ -19,6 +21,7 @@ import {
   formatRelativeTime,
   getItem,
   getItemMultipliers,
+  parseExport,
   reconcileReimport,
   startUpgrade,
   upgradeStatus,
@@ -30,16 +33,23 @@ import {
   ApiError,
   buildStoreFromServerRecords,
   deleteServerVillage,
+  describeSyncError,
   fetchCurrentUser,
   fetchServerVillages,
+  fetchSyncStatus,
   findLocalVillagesToMigrate,
   loadGameDataWithFallback,
   logoutAccount,
   migrateLocalVillages,
   saveServerVillage,
+  syncVillageFromApi,
+  toEpochMs,
+  updateVillageTag,
+  type ApiSyncedVillage,
   type ApiUser,
   type DatasetSource,
   type MigratePayloadItem,
+  type SyncStatus,
 } from './api';
 import { BRAND_ICON_URL } from './assets';
 import {
@@ -47,6 +57,8 @@ import {
   discountConfig as bundledDiscountConfig,
   idMap as bundledIdMap,
 } from './data';
+import { useScrollProgress } from './hooks/useScrollReveal';
+import { buildSampleExportJson } from './sampleExport';
 import {
   loadStore,
   removeVillage,
@@ -55,12 +67,16 @@ import {
   upsertVillage,
   type LocalStoreState,
 } from './storage';
+import { markTourSeen } from './tutorialSteps';
 import { ActiveTimers } from './components/ActiveTimers';
+import { ApiSyncBar } from './components/ApiSyncBar';
 import { AuthModal } from './components/AuthModal';
 import { DiscountBar } from './components/DiscountBar';
 import { Footer } from './components/Footer';
 import { GameAsset } from './components/GameAsset';
 import { ImportPanel } from './components/ImportModal';
+import { InteractiveTutorial } from './components/InteractiveTutorial';
+import { LandingPage } from './components/LandingPage';
 import { MigrationBanner } from './components/MigrationBanner';
 import { ProgressOverview } from './components/ProgressOverview';
 import { UnknownIdsPanel } from './components/UnknownIdsPanel';
@@ -79,6 +95,18 @@ export default function App() {
   const [selectedCategory, setSelectedCategory] = useState<Category | 'all'>('all');
   const [targetHallOverride, setTargetHallOverride] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(boot.recoveredFromError ?? null);
+  const [showLanding, setShowLanding] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+
+  // Phase 3 official CoC API sync state
+  const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
+  const [serverOffline, setServerOffline] = useState(false);
+  const [apiSyncing, setApiSyncing] = useState(false);
+  const [savingTag, setSavingTag] = useState(false);
+  const [apiSyncError, setApiSyncError] = useState<string | null>(null);
+  const [syncCacheUntil, setSyncCacheUntil] = useState<Record<string, number>>({});
+
+  const scrollProgressRef = useScrollProgress<HTMLDivElement>();
 
   // Live API game data with seamless fallback to bundled @eiclashtracker/data
   const [gameData, setGameData] = useState<{
@@ -146,16 +174,31 @@ export default function App() {
     void fetchCurrentUser()
       .then(async (me) => {
         if (!active) return;
+        setServerOffline(false);
         if (me) {
           await hydrateSignedInSession(me);
         }
       })
       .catch(() => {
-        // Backend offline — stay cleanly in localStorage guest mode
+        if (active) setServerOffline(true);
       })
       .finally(() => {
         if (active) setAuthChecked(true);
       });
+
+    void fetchSyncStatus()
+      .then((status) => {
+        if (active) {
+          setSyncStatus(status);
+          setServerOffline(false);
+        }
+      })
+      .catch((err) => {
+        if (active && err instanceof ApiError && err.isNetworkError) {
+          setServerOffline(true);
+        }
+      });
+
     return () => {
       active = false;
     };
@@ -300,8 +343,93 @@ export default function App() {
     setStore((prev) => upsertVillage(prev, incoming));
     setTargetHallOverride(null);
     setModalMode(null);
+    setShowLanding(false);
     void syncVillageToServer(incoming, discountsForVillage);
     setNotice(`Imported ${incoming.name ?? incoming.id} (TH${incoming.townHall.value})`);
+  };
+
+  const handleLoadSample = () => {
+    const sample = buildSampleExportJson(Date.now());
+    const parsed = parseExport(sample, {
+      dataset: gameData.dataset,
+      idMap: gameData.idMap,
+      now: Date.now(),
+    });
+    if (!parsed.ok) return;
+    handleImport({ ...parsed.village, name: 'Sample TH12 Village' }, 'onboarding');
+  };
+
+  const handleStartTour = () => {
+    if (!activeVillage) {
+      handleLoadSample();
+    }
+    setShowLanding(false);
+    setTourOpen(true);
+  };
+
+  const handleCloseTour = (completed: boolean) => {
+    markTourSeen();
+    setTourOpen(false);
+    if (completed) {
+      setNotice('Tour complete — replay anytime from the Tour button.');
+    }
+  };
+
+  const handleSaveTag = async (normalizedTag: string | null): Promise<boolean> => {
+    if (!activeVillage) return false;
+    setSavingTag(true);
+    setApiSyncError(null);
+    try {
+      if (user) {
+        const record = await updateVillageTag(activeVillage.id, normalizedTag);
+        setStore((prev) => upsertVillage(prev, record.village));
+      } else {
+        updateActiveVillage({
+          ...activeVillage,
+          tag: normalizedTag ?? undefined,
+        });
+      }
+      setNotice(normalizedTag ? `Player Tag set to ${normalizedTag}.` : 'Player Tag cleared.');
+      return true;
+    } catch (err) {
+      const info = describeSyncError(err);
+      setApiSyncError(info.message);
+      if (info.kind === 'offline') setServerOffline(true);
+      return false;
+    } finally {
+      setSavingTag(false);
+    }
+  };
+
+  const handleSyncFromApi = async () => {
+    if (!activeVillage || !user) return;
+    setApiSyncing(true);
+    setApiSyncError(null);
+    try {
+      const res = await syncVillageFromApi(activeVillage.id);
+      const updatedVillage: ApiSyncedVillage = {
+        ...res.record.village,
+        lastApiSyncAt: toEpochMs(res.syncedAt) ?? Date.now(),
+        lastApiError: null,
+      };
+      setStore((prev) => upsertVillage(prev, updatedVillage));
+      const expiresMs = toEpochMs(res.cacheExpiresAt);
+      if (expiresMs) {
+        setSyncCacheUntil((prev) => ({ ...prev, [activeVillage.id]: expiresMs }));
+      }
+      const parts = [res.cached ? 'Synced via API (cached)' : 'Synced via API'];
+      if (res.summary.updatedItems > 0) parts.push(`${res.summary.updatedItems} updated`);
+      if (res.summary.confirmedUpgrades > 0)
+        parts.push(`${res.summary.confirmedUpgrades} confirmed`);
+      if (res.summary.staleUpgrades > 0) parts.push(`${res.summary.staleUpgrades} stale`);
+      setNotice(parts.join(' · '));
+    } catch (err) {
+      const info = describeSyncError(err);
+      setApiSyncError(info.message);
+      if (info.kind === 'offline') setServerOffline(true);
+    } finally {
+      setApiSyncing(false);
+    }
   };
 
   const updateActiveVillage = (next: Village) => {
@@ -408,6 +536,7 @@ export default function App() {
 
   return (
     <div className="hearth-backdrop flex min-h-dvh flex-col">
+      <div ref={scrollProgressRef} className="scroll-progress" aria-hidden="true" />
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
@@ -416,29 +545,36 @@ export default function App() {
       <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[#120F0D]/92 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <GameAsset
-              src={BRAND_ICON_URL}
-              alt="EiClashTracker Healer Squad icon"
-              width={40}
-              height={40}
-              category="troop"
-              pedestal
-              priority
-              decorative
-            />
-            <div>
-              <h1 className="font-display text-base font-bold leading-tight text-[var(--text-primary)] sm:text-lg">
-                EiClashTracker
-              </h1>
-              <p className="text-[11px] text-[var(--text-muted)]">
-                Clash of Clans upgrade tracker
-              </p>
-            </div>
+            <button
+              type="button"
+              onClick={() => activeVillage && setShowLanding((v) => !v)}
+              className="flex cursor-pointer items-center gap-2.5 rounded-xl text-left focus-visible:outline-none"
+              aria-label={activeVillage ? 'Toggle home guide' : 'EiClashTracker home'}
+            >
+              <GameAsset
+                src={BRAND_ICON_URL}
+                alt="EiClashTracker Healer Squad icon"
+                width={40}
+                height={40}
+                category="troop"
+                pedestal
+                priority
+                decorative
+              />
+              <div>
+                <h1 className="font-display text-base font-bold leading-tight text-[var(--text-primary)] sm:text-lg">
+                  EiClashTracker
+                </h1>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Clash of Clans upgrade tracker
+                </p>
+              </div>
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {activeVillage && (
-              <>
+              <div data-tour="import" className="flex flex-wrap items-center gap-2">
                 {/* Multi-village switcher */}
                 <div className="flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 sm:min-h-[38px]">
                   <select
@@ -447,6 +583,8 @@ export default function App() {
                     onChange={(e) => {
                       setStore((prev) => ({ ...prev, activeVillageId: e.target.value }));
                       setTargetHallOverride(null);
+                      setApiSyncError(null);
+                      setShowLanding(false);
                     }}
                     className="max-w-[140px] cursor-pointer truncate bg-transparent text-xs font-semibold text-[var(--text-primary)] focus:outline-none sm:max-w-[200px]"
                   >
@@ -494,14 +632,43 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setModalMode('reimport')}
-                    className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-lg bg-[var(--accent-gold)] px-2.5 py-1 text-xs font-semibold text-[#120f0d] transition-colors hover:bg-[var(--accent-gold-hover)]"
+                    className="press-scale inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-lg bg-[var(--accent-gold)] px-2.5 py-1 text-xs font-semibold text-[#120f0d] transition-colors hover:bg-[var(--accent-gold-hover)]"
                   >
                     <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                     Re-import
                   </button>
                 </div>
-              </>
+              </div>
             )}
+
+            {/* Guide / Home toggle (when a village is loaded) */}
+            {activeVillage && (
+              <button
+                type="button"
+                onClick={() => setShowLanding((v) => !v)}
+                aria-pressed={showLanding}
+                className={`press-scale inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors sm:min-h-[38px] ${
+                  showLanding
+                    ? 'border-[var(--border-gold)] bg-[var(--accent-gold-soft)] text-[var(--accent-gold-text)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+                }`}
+                title="Open home guide"
+              >
+                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">{showLanding ? 'Dashboard' : 'Guide'}</span>
+              </button>
+            )}
+
+            {/* Compact Tour replay button */}
+            <button
+              type="button"
+              onClick={handleStartTour}
+              className="press-scale inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--border-gold)] hover:text-[var(--accent-gold-text)] sm:min-h-[38px]"
+              title="Start interactive tour"
+            >
+              <Compass className="h-3.5 w-3.5 text-[var(--accent-gold)]" aria-hidden="true" />
+              <span>Tour</span>
+            </button>
 
             {/* Account pill (Sign in / Signed-in status + Sign out) */}
             {user ? (
@@ -601,16 +768,17 @@ export default function App() {
           </div>
         )}
 
-        {!activeVillage || !progress ? (
-          <div className="py-4 sm:py-10">
-            <ImportPanel
-              mode="onboarding"
-              dataset={gameData.dataset}
-              idMap={gameData.idMap}
-              isSignedIn={Boolean(user)}
-              onImport={handleImport}
-            />
-          </div>
+        {!activeVillage || !progress || showLanding ? (
+          <LandingPage
+            dataset={gameData.dataset}
+            idMap={gameData.idMap}
+            isSignedIn={Boolean(user)}
+            hasActiveVillage={Boolean(activeVillage && progress)}
+            onImport={handleImport}
+            onLoadSample={handleLoadSample}
+            onStartTour={handleStartTour}
+            onReturnToDashboard={() => setShowLanding(false)}
+          />
         ) : (
           <div className="space-y-6">
             {/* Re-import nudge banner when export is old or timers finished */}
@@ -645,6 +813,22 @@ export default function App() {
               onSelectHall={setTargetHallOverride}
               selectedCategory={selectedCategory}
               onSelectCategory={(cat) => setSelectedCategory(cat)}
+            />
+
+            <ApiSyncBar
+              village={activeVillage as ApiSyncedVillage}
+              now={now}
+              isSignedIn={Boolean(user)}
+              syncStatus={syncStatus}
+              serverOffline={serverOffline}
+              syncing={apiSyncing}
+              savingTag={savingTag}
+              cacheExpiresAt={syncCacheUntil[activeVillage.id] ?? null}
+              syncError={apiSyncError}
+              onSaveTag={handleSaveTag}
+              onSyncFromApi={() => void handleSyncFromApi()}
+              onReimport={() => setModalMode('reimport')}
+              onOpenAuth={() => setAuthModalOpen(true)}
             />
 
             <DiscountBar
@@ -701,6 +885,8 @@ export default function App() {
           onClose={() => setAuthModalOpen(false)}
         />
       )}
+
+      {tourOpen && <InteractiveTutorial onClose={handleCloseTour} />}
     </div>
   );
 }

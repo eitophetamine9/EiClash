@@ -55,8 +55,9 @@ export function ProgressOverview({
 
   return (
     <section
+      data-tour="progress"
       aria-label="Town Hall progress overview"
-      className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-lg shadow-black/25 sm:p-6"
+      className="animate-panel-enter rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-lg shadow-black/25 sm:p-6"
     >
       {/* Top row: Town Hall hero artwork + overall progress + target TH selector */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
