@@ -13,53 +13,69 @@ export const RESOURCE_ORDER = [
   'Builder Elixir',
 ] as const;
 
-const RESOURCE_STYLES: Record<string, { dot: string; text: string; bg: string }> = {
+interface ResourceTokenStyle {
+  dot: string;
+  text: string;
+  bg: string;
+  border: string;
+}
+
+const RESOURCE_STYLES: Record<string, ResourceTokenStyle> = {
   Gold: {
-    dot: 'bg-[#E8AA2C]',
-    text: 'text-[#F8D37B]',
-    bg: 'bg-[#E8AA2C]/12 border-[#E8AA2C]/30',
+    dot: 'var(--res-gold-dot)',
+    text: 'var(--res-gold-text)',
+    bg: 'var(--res-gold-bg)',
+    border: 'var(--res-gold-border)',
   },
   Elixir: {
-    dot: 'bg-[#D157E8]',
-    text: 'text-[#F0AEFB]',
-    bg: 'bg-[#D157E8]/12 border-[#D157E8]/30',
+    dot: 'var(--res-elixir-dot)',
+    text: 'var(--res-elixir-text)',
+    bg: 'var(--res-elixir-bg)',
+    border: 'var(--res-elixir-border)',
   },
   'Dark Elixir': {
-    dot: 'bg-[#9385FF]',
-    text: 'text-[#C8C0FF]',
-    bg: 'bg-[#9385FF]/14 border-[#9385FF]/32',
+    dot: 'var(--res-dark-elixir-dot)',
+    text: 'var(--res-dark-elixir-text)',
+    bg: 'var(--res-dark-elixir-bg)',
+    border: 'var(--res-dark-elixir-border)',
   },
   'Shiny Ore': {
-    dot: 'bg-[#56B4E9]',
-    text: 'text-[#A2D9F7]',
-    bg: 'bg-[#56B4E9]/12 border-[#56B4E9]/30',
+    dot: 'var(--res-shiny-dot)',
+    text: 'var(--res-shiny-text)',
+    bg: 'var(--res-shiny-bg)',
+    border: 'var(--res-shiny-border)',
   },
   'Glowy Ore': {
-    dot: 'bg-[#B36BFF]',
-    text: 'text-[#DCBAFF]',
-    bg: 'bg-[#B36BFF]/14 border-[#B36BFF]/32',
+    dot: 'var(--res-glowy-dot)',
+    text: 'var(--res-glowy-text)',
+    bg: 'var(--res-glowy-bg)',
+    border: 'var(--res-glowy-border)',
   },
   'Starry Ore': {
-    dot: 'bg-[#F5C542]',
-    text: 'text-[#FDE497]',
-    bg: 'bg-[#F5C542]/12 border-[#F5C542]/30',
+    dot: 'var(--res-starry-dot)',
+    text: 'var(--res-starry-text)',
+    bg: 'var(--res-starry-bg)',
+    border: 'var(--res-starry-border)',
   },
   'Builder Gold': {
-    dot: 'bg-[#D89B2B]',
-    text: 'text-[#F3CC7E]',
-    bg: 'bg-[#D89B2B]/12 border-[#D89B2B]/30',
+    dot: 'var(--res-bgold-dot)',
+    text: 'var(--res-bgold-text)',
+    bg: 'var(--res-bgold-bg)',
+    border: 'var(--res-bgold-border)',
   },
   'Builder Elixir': {
-    dot: 'bg-[#46C9B0]',
-    text: 'text-[#9BE8D9]',
-    bg: 'bg-[#46C9B0]/12 border-[#46C9B0]/30',
+    dot: 'var(--res-belixir-dot)',
+    text: 'var(--res-belixir-text)',
+    bg: 'var(--res-belixir-bg)',
+    border: 'var(--res-belixir-border)',
   },
 };
 
-const FALLBACK_STYLE = {
-  dot: 'bg-[#C7BCB0]',
-  text: 'text-[#ECE5DC]',
-  bg: 'bg-[var(--bg-surface-raised)] border-[var(--border-subtle)]',
+const FALLBACK_STYLE: ResourceTokenStyle = {
+  dot: 'var(--text-secondary)',
+  text: 'var(--text-primary)',
+  bg: 'var(--bg-surface-raised)',
+  border: 'var(--border-subtle)',
 };
 
 export function sortResourceEntries(cost: Record<string, number>): [string, number][] {
@@ -87,9 +103,13 @@ export function ResourceBadge({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-lg border tabular-nums ${style.bg} ${
+      className={`inline-flex items-center gap-1.5 rounded-lg border tabular-nums ${
         compact ? 'px-2 py-0.5 text-xs' : 'px-2.5 py-1 text-sm'
       }`}
+      style={{
+        backgroundColor: style.bg,
+        borderColor: style.border,
+      }}
       title={`${Math.round(amount).toLocaleString('en-US')} ${resource}`}
       aria-label={`${formatResource(amount)} ${resource}`}
     >
@@ -103,9 +123,15 @@ export function ResourceBadge({
           imgClassName="drop-shadow-none"
         />
       ) : (
-        <span className={`h-2 w-2 shrink-0 rounded-full ${style.dot}`} aria-hidden="true" />
+        <span
+          className="h-2 w-2 shrink-0 rounded-full"
+          style={{ backgroundColor: style.dot }}
+          aria-hidden="true"
+        />
       )}
-      <span className={`font-semibold ${style.text}`}>{formatResource(amount)}</span>
+      <span className="font-semibold" style={{ color: style.text }}>
+        {formatResource(amount)}
+      </span>
       {!compact && <span className="text-xs text-[var(--text-secondary)]">{resource}</span>}
     </span>
   );

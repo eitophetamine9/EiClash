@@ -1,14 +1,33 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0E0A16" />
     <meta
       name="description"
       content="EiClashTracker — track Clash of Clans Town Hall progress, upgrade timers, remaining costs and times with Gold Pass & Season Boost discounts."
     />
     <title>EiClashTracker — Clash of Clans Upgrade Tracker</title>
     <link rel="icon" type="image/webp" href="https://assets.clashk.ing/troops/healer_squad/icon.webp" />
+    <script>
+      (function () {
+        try {
+          var key = 'eiclashtracker:theme';
+          var saved = localStorage.getItem(key);
+          var theme =
+            saved === 'light' || saved === 'dark'
+              ? saved
+              : window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches
+                ? 'light'
+                : 'dark';
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.style.colorScheme = theme;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', theme === 'light' ? '#FAF6EE' : '#0E0A16');
+        } catch (_) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://assets.clashk.ing" crossorigin />
@@ -17,7 +36,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[var(--bg-canvas)] text-[var(--text-primary)] antialiased selection:bg-[#E8AA2C]/30 selection:text-[#F5F0E8]">
+  <body class="bg-[var(--bg-canvas)] text-[var(--text-primary)] antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
