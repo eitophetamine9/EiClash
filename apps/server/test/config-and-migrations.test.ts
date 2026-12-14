@@ -33,10 +33,19 @@ describe('server config loading', () => {
       PORT: '4001',
       COOKIE_SECURE: 'true',
       AUTO_MIGRATE: 'false',
+      COC_API_KEY: 'secret-token',
+      COC_API_MAX_RPS: '5',
     });
     expect(dev.port).toBe(4001);
     expect(dev.cookieSecure).toBe(true);
     expect(dev.autoMigrate).toBe(false);
+    expect(dev.cocApiKey).toBe('secret-token');
+    expect(dev.cocApiMaxRps).toBe(5);
+    expect(dev.cocPollEnabled).toBe(true);
+
+    const noKey = loadConfig({ NODE_ENV: 'development' });
+    expect(noKey.cocApiKey).toBeUndefined();
+    expect(noKey.cocPollEnabled).toBe(false);
   });
 });
 
@@ -76,7 +85,7 @@ describe('SQL migration runner', () => {
     } as unknown as Pool;
 
     const firstRun = await runMigrations(mockPool, dir);
-    expect(firstRun).toEqual(['001_initial.sql']);
+    expect(firstRun).toEqual(['001_initial.sql', '002_api_sync.sql']);
     expect(executed).toContain('BEGIN');
     expect(executed).toContain('COMMIT');
 

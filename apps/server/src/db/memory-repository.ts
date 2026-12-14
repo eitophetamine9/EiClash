@@ -1,10 +1,12 @@
-import type { ActiveUpgrade, DiscountSelection, Village } from '@eiclashtracker/core';
+import type { ActiveUpgrade, Dataset, DiscountSelection, Village } from '@eiclashtracker/core';
 import {
   DuplicateEmailError,
+  computeVillageNextPollAt,
   shouldOverwriteVillage,
   toPublicUser,
   type CreateSessionInput,
   type CreateUserInput,
+  type DuePollTarget,
   type MigrateVillageEntry,
   type MigrateVillagesOptions,
   type MigrateVillagesResult,
@@ -17,8 +19,10 @@ import {
 } from './repository';
 
 interface InternalVillageEntry {
+  userId: string;
   record: VillageRecord;
   activeUpgrades: ActiveUpgrade[];
+  nextPollAt: number | null;
 }
 
 function villageKey(userId: string, villageId: string): string {
@@ -32,6 +36,8 @@ export class MemoryRepository implements StoreRepository {
   private readonly userIdsByEmail = new Map<string, string>();
   private readonly sessions = new Map<string, SessionRecord>();
   private readonly villages = new Map<string, InternalVillageEntry>();
+
+  constructor(private readonly dataset?: Dataset) {}
 
   async healthCheck(): Promise<boolean> {
     return true;
@@ -171,11 +177,15 @@ export class MemoryRepository implements StoreRepository {
       village: clonedVillage,
       discounts: nextDiscounts,
       updatedAt: new Date().toISOString(),
+      lastApiSyncAt: clonedVillage.lastApiSyncAt ?? null,
+      lastApiError: clonedVillage.lastApiError ?? null,
     };
 
     this.villages.set(key, {
+      userId,
       record,
       activeUpgrades: structuredClone(clonedVillage.upgrades),
+      nextPollAt: computeVillageNextPollAt(clonedVillage, this.dataset),
     });
 
     return structuredClone(record);
@@ -224,13 +234,17 @@ export class MemoryRepository implements StoreRepository {
 
       const clonedVillage = structuredClone(entry.village);
       staged.set(key, {
+        userId,
         record: {
           id: villageId,
           village: clonedVillage,
           discounts: nextDiscounts,
           updatedAt: nowIso,
+          lastApiSyncAt: clonedVillage.lastApiSyncAt ?? null,
+          lastApiError: clonedVillage.lastApiError ?? null,
         },
         activeUpgrades: structuredClone(clonedVillage.upgrades),
+        nextPollAt: computeVillageNextPollAt(clonedVillage, this.dataset),
       });
       imported += 1;
     }
@@ -247,5 +261,83 @@ export class MemoryRepository implements StoreRepository {
   async listActiveUpgrades(userId: string, villageId: string): Promise<ActiveUpgrade[]> {
     const entry = this.villages.get(villageKey(userId, villageId));
     return entry ? structuredClone(entry.activeUpgrades) : [];
+  }
+
+  async updateVillageTag(
+    userId: string,
+    villageId: string,
+    tag: string | null,
+  ): Promise<VillageRecord | null> {
+    const key = villageKey(userId, villageId);
+    const entry = this.villages.get(key);
+    if (!entry) return null;
+
+    const nextVillage = structuredClone(entry.record.village);
+    if (tag) {
+      nextVillage.tag = tag;
+    } else {
+      delete nextVillage.tag;
+    }
+
+    const nextRecord: VillageRecord = {
+      ...structuredClone(entry.record),
+      village: nextVillage,
+      updatedAt: new Date().toISOString(),
+    };
+
+    this.villages.set(key, {
+      userId,
+      record: nextRecord,
+      activeUpgrades: structuredClone(nextVillage.upgrades),
+      nextPollAt: computeVillageNextPollAt(nextVillage, this.dataset),
+    });
+
+    return structuredClone(nextRecord);
+  }
+
+  async listDuePollTargets(now: number, limit: number): Promise<DuePollTarget[]> {
+    const due: DuePollTarget[] = [];
+    for (const entry of this.villages.values()) {
+      const tag = entry.record.village.tag;
+      if (!tag) continue;
+      if (entry.nextPollAt !== null && entry.nextPollAt > now) continue;
+      due.push({
+        userId: entry.userId,
+        villageId: entry.record.id,
+        playerTag: tag,
+        nextPollAt: entry.nextPollAt,
+        record: structuredClone(entry.record),
+      });
+    }
+    due.sort((a, b) => (a.nextPollAt ?? 0) - (b.nextPollAt ?? 0));
+    return due.slice(0, Math.max(0, limit));
+  }
+
+  async updatePollSchedule(
+    userId: string,
+    villageId: string,
+    nextPollAt: number | null,
+    lastApiSyncAt?: number | null,
+    lastApiError?: string | null,
+  ): Promise<void> {
+    const entry = this.villages.get(villageKey(userId, villageId));
+    if (!entry) return;
+    entry.nextPollAt = nextPollAt;
+    if (lastApiSyncAt !== undefined) {
+      entry.record.lastApiSyncAt = lastApiSyncAt;
+      if (lastApiSyncAt !== null) {
+        entry.record.village.lastApiSyncAt = lastApiSyncAt;
+      } else {
+        delete entry.record.village.lastApiSyncAt;
+      }
+    }
+    if (lastApiError !== undefined) {
+      entry.record.lastApiError = lastApiError;
+      if (lastApiError !== null) {
+        entry.record.village.lastApiError = lastApiError;
+      } else {
+        delete entry.record.village.lastApiError;
+      }
+    }
   }
 }

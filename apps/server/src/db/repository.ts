@@ -1,4 +1,12 @@
-import type { ActiveUpgrade, DiscountSelection, Village } from '@eiclashtracker/core';
+import {
+  DEFAULT_SAFETY_INTERVAL_MS,
+  computeNextPollAt,
+  normalizeTag,
+  type ActiveUpgrade,
+  type Dataset,
+  type DiscountSelection,
+  type Village,
+} from '@eiclashtracker/core';
 
 export interface PublicUser {
   id: string;
@@ -42,6 +50,36 @@ export interface VillageRecord {
   village: Village;
   discounts: DiscountSelection;
   updatedAt: string;
+  lastApiSyncAt?: number | null;
+  lastApiError?: string | null;
+}
+
+export type StoredVillageRecord = VillageRecord;
+
+export interface DuePollTarget {
+  userId: string;
+  villageId: string;
+  playerTag: string;
+  nextPollAt: number | null;
+  record: VillageRecord;
+}
+
+export function computeVillageNextPollAt(
+  village: Village,
+  dataset?: Dataset,
+  now = Date.now(),
+): number | null {
+  if (!normalizeTag(village.tag)) return null;
+  if (dataset) {
+    return computeNextPollAt(village, dataset, now)?.at ?? null;
+  }
+  const base =
+    typeof village.lastApiSyncAt === 'number' && Number.isFinite(village.lastApiSyncAt)
+      ? village.lastApiSyncAt
+      : Number.isFinite(village.importedAt)
+        ? village.importedAt
+        : now;
+  return base + DEFAULT_SAFETY_INTERVAL_MS;
 }
 
 export interface MigrateVillageEntry {
@@ -148,4 +186,19 @@ export interface StoreRepository {
 
   /** Returns normalized active_upgrades rows for a village (useful for Phase 3/4 & verification). */
   listActiveUpgrades(userId: string, villageId: string): Promise<ActiveUpgrade[]>;
+
+  /** Updates a village's registered player tag (or clears it when null) and recomputes poll schedule. */
+  updateVillageTag(userId: string, villageId: string, tag: string | null): Promise<VillageRecord | null>;
+
+  /** Lists registered-tag villages whose next_poll_at <= now (or IS NULL), oldest due first. */
+  listDuePollTargets(now: number, limit: number): Promise<DuePollTarget[]>;
+
+  /** Updates a village's poll schedule and optional last API sync/error metadata. */
+  updatePollSchedule(
+    userId: string,
+    villageId: string,
+    nextPollAt: number | null,
+    lastApiSyncAt?: number | null,
+    lastApiError?: string | null,
+  ): Promise<void>;
 }

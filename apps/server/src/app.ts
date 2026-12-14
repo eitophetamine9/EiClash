@@ -1,17 +1,21 @@
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { CocApiClient } from './coc/client';
 import { loadConfig, type ServerConfig } from './config';
 import { loadDatasetAssets, type DatasetAssets } from './dataset';
 import type { StoreRepository } from './db/repository';
 import { registerAuthRoutes } from './routes/auth';
 import { registerHealthAndDatasetRoutes } from './routes/health-dataset';
+import { registerSyncRoutes } from './routes/sync';
 import { registerVillageRoutes } from './routes/villages';
 
 export interface BuildAppOptions {
   config?: ServerConfig;
   repo: StoreRepository;
   assets?: DatasetAssets;
+  cocClient?: CocApiClient;
+  nowFn?: () => number;
   closeRepoOnShutdown?: boolean;
 }
 
@@ -38,9 +42,25 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
 
   await app.register(cookie);
 
+  const cocClient =
+    options.cocClient ??
+    new CocApiClient({
+      apiKey: config.cocApiKey,
+      baseUrl: config.cocApiBaseUrl,
+      maxRps: config.cocApiMaxRps,
+      nowFn: options.nowFn,
+    });
+
   registerHealthAndDatasetRoutes(app, { repo: options.repo, assets });
   registerAuthRoutes(app, { repo: options.repo, config });
   registerVillageRoutes(app, { repo: options.repo, config });
+  registerSyncRoutes(app, {
+    repo: options.repo,
+    config,
+    cocClient,
+    dataset: assets.parsedDataset,
+    nowFn: options.nowFn,
+  });
 
   app.setErrorHandler((err, _request, reply) => {
     const fastifyErr = err as { statusCode?: number; code?: string; message?: string };
