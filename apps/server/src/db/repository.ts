@@ -143,6 +143,21 @@ export interface NotificationUserTarget {
   preferences: NotificationPreferencesRecord;
 }
 
+export interface VillageShareRecord {
+  token: string;
+  userId: string;
+  villageId: string;
+  createdAt: string;
+  revokedAt: string | null;
+}
+
+export interface PublicShareRecord {
+  token: string;
+  sharedAt: string;
+  village: Village;
+  discounts: DiscountSelection;
+}
+
 export function defaultNotificationPreferences(userId: string): NotificationPreferencesRecord {
   return {
     userId,
@@ -314,4 +329,13 @@ export interface StoreRepository {
 
   /** Lists users with at least one notification channel enabled. */
   listNotificationUsers(): Promise<NotificationUserTarget[]>;
+
+  /** Creates or returns the active share link for a user's village, or null if the village does not exist. */
+  createOrGetShare(userId: string, villageId: string, token: string): Promise<VillageShareRecord | null>;
+
+  /** Revokes any active share link for a user's village. Returns true if an active share was revoked. */
+  revokeShare(userId: string, villageId: string): Promise<boolean>;
+
+  /** Looks up an active (non-revoked) share link and returns a sanitized public village snapshot. */
+  getShareByToken(token: string): Promise<PublicShareRecord | null>;
 }

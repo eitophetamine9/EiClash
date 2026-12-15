@@ -85,7 +85,12 @@ describe('SQL migration runner', () => {
     } as unknown as Pool;
 
     const firstRun = await runMigrations(mockPool, dir);
-    expect(firstRun).toEqual(['001_initial.sql', '002_api_sync.sql', '003_notifications.sql']);
+    expect(firstRun).toEqual([
+      '001_initial.sql',
+      '002_api_sync.sql',
+      '003_notifications.sql',
+      '004_share_links.sql',
+    ]);
     expect(executed).toContain('BEGIN');
     expect(executed).toContain('COMMIT');
 
