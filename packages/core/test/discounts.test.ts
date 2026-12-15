@@ -45,14 +45,32 @@ describe('discounts', () => {
     expect(troop).toEqual({ cost: 0.8, time: 0.8 });
   });
 
-  it('flags placeholder and unverified discount rules accurately', () => {
+  it('exposes non-placeholder Season Boost variants including Hammer Jam', () => {
     const list = activeDiscounts(discounts, { goldPass: '15', seasonBoost: 'all-10' });
     expect(list).toHaveLength(2);
     const gp = list.find((d) => d.ruleId === 'goldPass');
     const sb = list.find((d) => d.ruleId === 'seasonBoost');
     expect(gp?.verified).toBe(false);
     expect(gp?.placeholder).toBe(false);
-    expect(sb?.placeholder).toBe(true);
+    expect(sb?.placeholder).toBe(false);
+    expect(sb?.tierLabel).not.toContain('placeholder');
+
+    const building = { id: 1000008, category: 'building' as const, village: 'home' as const, queue: 'builder' as const };
+    const troop = { id: 4000000, category: 'troop' as const, village: 'home' as const, queue: 'lab' as const };
+    const pet = { id: 73000000, category: 'pet' as const, village: 'home' as const, queue: 'pet' as const };
+
+    expect(getItemMultipliers(discounts, { seasonBoost: 'builder-20' }, building)).toEqual({ cost: 0.8, time: 0.8 });
+    expect(getItemMultipliers(discounts, { seasonBoost: 'builder-20' }, troop)).toEqual({ cost: 1, time: 1 });
+
+    expect(getItemMultipliers(discounts, { seasonBoost: 'lab-20' }, troop)).toEqual({ cost: 0.8, time: 0.8 });
+    expect(getItemMultipliers(discounts, { seasonBoost: 'lab-20' }, building)).toEqual({ cost: 1, time: 1 });
+
+    expect(getItemMultipliers(discounts, { seasonBoost: 'hammer-jam-cost' }, building)).toEqual({ cost: 0.5, time: 1 });
+    expect(getItemMultipliers(discounts, { seasonBoost: 'hammer-jam-cost' }, pet)).toEqual({ cost: 0.5, time: 1 });
+
+    expect(getItemMultipliers(discounts, { seasonBoost: 'hammer-jam-full' }, building)).toEqual({ cost: 0.5, time: 0.5 });
+    expect(getItemMultipliers(discounts, { seasonBoost: 'hammer-jam-full' }, troop)).toEqual({ cost: 0.5, time: 0.5 });
+    expect(getItemMultipliers(discounts, { seasonBoost: 'hammer-jam-full' }, pet)).toEqual({ cost: 0.5, time: 0.5 });
   });
 
   it('applies rounding rules to costs and times', () => {

@@ -24,17 +24,21 @@
     {
       "id": "seasonBoost",
       "label": "Season Boost",
-      "description": "Seasonal/event upgrade reduction. Amount varies by season — set the real value here each season.",
+      "description": "Seasonal and special event upgrade reductions (Builder/Lab boosts and Hammer Jam events).",
       "verified": false,
-      "placeholder": true,
-      "source": "PLACEHOLDER — no verified source. Replace with the current season's announced values.",
+      "placeholder": false,
+      "source": "Common Clash of Clans seasonal and Hammer Jam event reductions (10%/20% builder/lab boosts, 50% Hammer Jam cost or cost+time). Select the active event tier.",
       "villages": ["home"],
       "excludeCategories": ["wall", "equipment", "helper", "guardian"],
       "defaultTier": "builder-10",
       "tiers": [
-        { "id": "builder-10", "label": "Builder 10% (placeholder)", "placeholder": true, "effects": [{ "queues": ["builder"], "cost": 0.9, "time": 0.9 }] },
-        { "id": "lab-10", "label": "Lab 10% (placeholder)", "placeholder": true, "effects": [{ "queues": ["lab"], "cost": 0.9, "time": 0.9 }] },
-        { "id": "all-10", "label": "Builder + Lab + Pets 10% (placeholder)", "placeholder": true, "effects": [{ "queues": ["builder", "lab", "pet"], "cost": 0.9, "time": 0.9 }] }
+        { "id": "builder-10", "label": "Builder 10%", "effects": [{ "queues": ["builder"], "cost": 0.9, "time": 0.9 }] },
+        { "id": "builder-20", "label": "Builder 20%", "effects": [{ "queues": ["builder"], "cost": 0.8, "time": 0.8 }] },
+        { "id": "lab-10", "label": "Lab 10%", "effects": [{ "queues": ["lab"], "cost": 0.9, "time": 0.9 }] },
+        { "id": "lab-20", "label": "Lab 20%", "effects": [{ "queues": ["lab"], "cost": 0.8, "time": 0.8 }] },
+        { "id": "all-10", "label": "Builder + Lab + Pets 10%", "effects": [{ "queues": ["builder", "lab", "pet"], "cost": 0.9, "time": 0.9 }] },
+        { "id": "hammer-jam-cost", "label": "Hammer Jam — 50% Cost", "effects": [{ "queues": ["builder", "lab", "pet"], "cost": 0.5, "time": 1.0 }] },
+        { "id": "hammer-jam-full", "label": "Hammer Jam — 50% Cost & Time", "effects": [{ "queues": ["builder", "lab", "pet"], "cost": 0.5, "time": 0.5 }] }
       ]
     }
   ]
