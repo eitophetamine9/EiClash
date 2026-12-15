@@ -142,6 +142,25 @@ describe('Phase 3 sync routes and background poller', () => {
       });
       expect(cleared.statusCode).toBe(200);
       expect(cleared.json<{ record: VillageRecord }>().record.village.tag).toBeUndefined();
+
+      // Tag-keyed village (#GUYC2GVQY) accepts path parameter without '#' (proxy-safe)
+      const tagVillage = makeVillage({ id: '#GUYC2GVQY', tag: undefined });
+      const putHash = await app.inject({
+        method: 'PUT',
+        url: '/api/villages/GUYC2GVQY',
+        headers: { cookie },
+        payload: { village: tagVillage },
+      });
+      expect(putHash.statusCode).toBe(200);
+
+      const tagNoHash = await app.inject({
+        method: 'PUT',
+        url: '/api/villages/GUYC2GVQY/tag',
+        headers: { cookie },
+        payload: { tag: '#GUYC2GVQY' },
+      });
+      expect(tagNoHash.statusCode).toBe(200);
+      expect(tagNoHash.json<{ record: VillageRecord }>().record.village.tag).toBe('#GUYC2GVQY');
     } finally {
       await app.close();
     }

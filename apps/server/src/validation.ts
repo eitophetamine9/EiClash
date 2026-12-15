@@ -1,4 +1,5 @@
 import type { DiscountSelection, Village } from '@eiclashtracker/core';
+import type { StoreRepository, VillageRecord } from './db/repository';
 
 export type ValidationResult<T> = { ok: true; value: T } | { ok: false; message: string };
 
@@ -166,4 +167,38 @@ export function validateVillage(raw: unknown): ValidationResult<Village> {
   }
 
   return { ok: true, value: raw as unknown as Village };
+}
+
+/**
+ * Resolve a `:villageId` route parameter that may have had its leading `#` stripped
+ * to avoid `%23` URL-fragment truncation on static-site rewrite proxies (e.g. Render).
+ */
+export function villageIdMatchesParam(paramId: string, bodyId: string): boolean {
+  return paramId === bodyId || (!paramId.startsWith('#') && `#${paramId}` === bodyId);
+}
+
+export async function resolveUserVillageParam(
+  repo: Pick<StoreRepository, 'getVillage'>,
+  userId: string,
+  rawParam: string | undefined,
+): Promise<{ ok: true; villageId: string; record: VillageRecord | null } | { ok: false }> {
+  const trimmed = rawParam?.trim();
+  if (!trimmed || trimmed.length > 128) {
+    return { ok: false };
+  }
+
+  const direct = await repo.getVillage(userId, trimmed);
+  if (direct) {
+    return { ok: true, villageId: trimmed, record: direct };
+  }
+
+  if (!trimmed.startsWith('#') && !trimmed.startsWith('local-')) {
+    const withHash = `#${trimmed}`;
+    const hashRecord = await repo.getVillage(userId, withHash);
+    if (hashRecord) {
+      return { ok: true, villageId: withHash, record: hashRecord };
+    }
+  }
+
+  return { ok: true, villageId: trimmed, record: null };
 }

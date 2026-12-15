@@ -8,7 +8,12 @@ import {
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ServerConfig } from '../config';
 import type { MigrateVillageEntry, PublicUser, StoreRepository } from '../db/repository';
-import { validateDiscounts, validateVillage } from '../validation';
+import {
+  resolveUserVillageParam,
+  validateDiscounts,
+  validateVillage,
+  villageIdMatchesParam,
+} from '../validation';
 import { resolveSession } from './auth';
 
 const MAX_MIGRATE_BATCH_SIZE = 50;
@@ -54,15 +59,15 @@ export function registerVillageRoutes(
       '/api/villages/:villageId/builder-base',
       async (request, reply) => {
         const user = request.authUser!;
-        const villageId = request.params.villageId?.trim();
-        if (!villageId || villageId.length > 128) {
+        const resolved = await resolveUserVillageParam(repo, user.id, request.params.villageId);
+        if (!resolved.ok) {
           return reply.code(400).send({
             error: 'VALIDATION_ERROR',
             message: 'Invalid villageId parameter.',
           });
         }
 
-        const record = await repo.getVillage(user.id, villageId);
+        const record = resolved.record;
         if (!record) {
           return reply.code(404).send({
             error: 'NOT_FOUND',
@@ -104,15 +109,15 @@ export function registerVillageRoutes(
       '/api/villages/:villageId/summary',
       async (request, reply) => {
         const user = request.authUser!;
-        const villageId = request.params.villageId?.trim();
-        if (!villageId || villageId.length > 128) {
+        const resolved = await resolveUserVillageParam(repo, user.id, request.params.villageId);
+        if (!resolved.ok) {
           return reply.code(400).send({
             error: 'VALIDATION_ERROR',
             message: 'Invalid villageId parameter.',
           });
         }
 
-        const record = await repo.getVillage(user.id, villageId);
+        const record = resolved.record;
         if (!record) {
           return reply.code(404).send({
             error: 'NOT_FOUND',
@@ -184,7 +189,7 @@ export function registerVillageRoutes(
           });
         }
 
-        if (villageResult.value.id !== villageId) {
+        if (!villageIdMatchesParam(villageId, villageResult.value.id)) {
           return reply.code(400).send({
             error: 'VALIDATION_ERROR',
             message: 'Path villageId must match village.id.',
@@ -203,7 +208,12 @@ export function registerVillageRoutes(
           discounts = discountsResult.value;
         }
 
-        const record = await repo.upsertVillage(user.id, villageId, villageResult.value, discounts);
+        const record = await repo.upsertVillage(
+          user.id,
+          villageResult.value.id,
+          villageResult.value,
+          discounts,
+        );
         return reply.code(200).send({ record });
       },
     );
@@ -212,15 +222,15 @@ export function registerVillageRoutes(
       '/api/villages/:villageId',
       async (request, reply) => {
         const user = request.authUser!;
-        const villageId = request.params.villageId?.trim();
-        if (!villageId || villageId.length > 128) {
+        const resolved = await resolveUserVillageParam(repo, user.id, request.params.villageId);
+        if (!resolved.ok) {
           return reply.code(400).send({
             error: 'VALIDATION_ERROR',
             message: 'Invalid villageId parameter.',
           });
         }
 
-        await repo.deleteVillage(user.id, villageId);
+        await repo.deleteVillage(user.id, resolved.villageId);
         return reply.code(204).send();
       },
     );
