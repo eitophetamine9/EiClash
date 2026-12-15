@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
- "datasetVersion": "2025-12-01+cocpy.12e8230",
- "source": "https://github.com/mathsman5133/coc.py/blob/12e8230dbdc93afcf65dde937cdf75dcbe11e506/coc/static/static_data.json",
+ "datasetVersion": "2026-11-17+clashking.6da8ce8",
+ "source": "https://github.com/ClashKingInc/ClashKingAssets/blob/6da8ce864a/assets/static_data.json",
  "ids": {
   "1000000": {
    "name": "Army Camp",
@@ -209,7 +209,7 @@
    "village": "builderBase"
   },
   "1000047": {
-   "name": "Master Builder's Hut",
+   "name": "B.O.T.O’s Shack",
    "category": "building",
    "village": "builderBase"
   },
@@ -343,11 +343,6 @@
    "category": "building",
    "village": "builderBase"
   },
-  "1000083": {
-   "name": "Sour Elixir Cauldron",
-   "category": "building",
-   "village": "home"
-  },
   "1000084": {
    "name": "Multi-Archer Tower",
    "category": "building",
@@ -380,6 +375,26 @@
   },
   "1000102": {
    "name": "Super Wizard Tower",
+   "category": "building",
+   "village": "home"
+  },
+  "1000105": {
+   "name": "Guardian Shrine",
+   "category": "building",
+   "village": "home"
+  },
+  "1000106": {
+   "name": "Squad Barracks",
+   "category": "building",
+   "village": "home"
+  },
+  "1000107": {
+   "name": "Spiky Tower",
+   "category": "building",
+   "village": "home"
+  },
+  "1000108": {
+   "name": "Firecracker Tower",
    "category": "building",
    "village": "home"
   },
@@ -753,6 +768,11 @@
    "category": "troop",
    "village": "builderBase"
   },
+  "4000109": {
+   "name": "Ruin Witch",
+   "category": "troop",
+   "village": "home"
+  },
   "4000110": {
    "name": "Root Rider",
    "category": "troop",
@@ -848,16 +868,6 @@
    "category": "troop",
    "village": "home"
   },
-  "4000164": {
-   "name": "YEETer",
-   "category": "troop",
-   "village": "home"
-  },
-  "4000165": {
-   "name": "The Disarmer",
-   "category": "troop",
-   "village": "home"
-  },
   "4000167": {
    "name": "Meteor Golem",
    "category": "troop",
@@ -865,6 +875,86 @@
   },
   "4000177": {
    "name": "Meteor Golem",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000185": {
+   "name": "Elephant Rider",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000188": {
+   "name": "Sky Wagon",
+   "category": "siege",
+   "village": "home"
+  },
+  "4000190": {
+   "name": "Yeti Undertaker",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000194": {
+   "name": "Totem Thrower",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000195": {
+   "name": "Barch Squad",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000196": {
+   "name": "Giant Wizard Squad",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000197": {
+   "name": "Wall Breaker Squad",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000198": {
+   "name": "Minion Squad",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000199": {
+   "name": "Balloon Squad",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000200": {
+   "name": "Golem Witch Squad",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000201": {
+   "name": "Hog Rider Squad",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000202": {
+   "name": "Miner Squad",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000203": {
+   "name": "Healer Squad",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000204": {
+   "name": "P.E.K.K.A Titan Squad",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000205": {
+   "name": "Dragons Squad",
+   "category": "troop",
+   "village": "home"
+  },
+  "4000206": {
+   "name": "Baby Dragon Squad",
    "category": "troop",
    "village": "home"
   },
@@ -1023,6 +1113,16 @@
    "category": "spell",
    "village": "home"
   },
+  "26000123": {
+   "name": "Angry Spell",
+   "category": "spell",
+   "village": "home"
+  },
+  "26000153": {
+   "name": "Heroic Spell",
+   "category": "spell",
+   "village": "home"
+  },
   "28000000": {
    "name": "Barbarian King",
    "category": "hero",
@@ -1055,6 +1155,11 @@
   },
   "28000006": {
    "name": "Minion Prince",
+   "category": "hero",
+   "village": "home"
+  },
+  "28000007": {
+   "name": "Dragon Duke",
    "category": "hero",
    "village": "home"
   },
@@ -1110,6 +1215,11 @@
   },
   "73000016": {
    "name": "Sneezy",
+   "category": "pet",
+   "village": "home"
+  },
+  "73000017": {
+   "name": "Greedy Raven",
    "category": "pet",
    "village": "home"
   },
@@ -1190,6 +1300,11 @@
   },
   "90000015": {
    "name": "Frozen Arrow",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000016": {
+   "name": "Monolith Arrow",
    "category": "equipment",
    "village": "home"
   },
@@ -1288,6 +1403,41 @@
    "category": "equipment",
    "village": "home"
   },
+  "90000052": {
+   "name": "Fire Heart",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000053": {
+   "name": "Rocket Backpack",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000056": {
+   "name": "Stun Blaster",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000057": {
+   "name": "Flame Blower",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000059": {
+   "name": "Electro Fangs",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000060": {
+   "name": "Revenge Deck",
+   "category": "equipment",
+   "village": "home"
+  },
+  "90000061": {
+   "name": "Portal Pendant",
+   "category": "equipment",
+   "village": "home"
+  },
   "93000000": {
    "name": "Builder's Apprentice",
    "category": "helper",
@@ -1303,6 +1453,11 @@
    "category": "helper",
    "village": "home"
   },
+  "93000003": {
+   "name": "Prospector",
+   "category": "helper",
+   "village": "home"
+  },
   "107000000": {
    "name": "Longshot",
    "category": "guardian",
@@ -1310,6 +1465,11 @@
   },
   "107000001": {
    "name": "Smasher",
+   "category": "guardian",
+   "village": "home"
+  },
+  "107000008": {
+   "name": "Logger",
    "category": "guardian",
    "village": "home"
   }

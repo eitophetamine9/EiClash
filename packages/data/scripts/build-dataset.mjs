@@ -26,20 +26,20 @@ const here = dirname(fileURLToPath(import.meta.url));
 const dataDir = resolve(here, '..');
 
 const SOURCE_META = {
-  name: 'coc.py static_data.json',
-  url: 'https://github.com/mathsman5133/coc.py/blob/12e8230dbdc93afcf65dde937cdf75dcbe11e506/coc/static/static_data.json',
-  repository: 'https://github.com/mathsman5133/coc.py',
-  commit: '12e8230dbdc93afcf65dde937cdf75dcbe11e506',
-  commitDate: '2025-12-01',
-  license: 'MIT',
+  name: 'ClashKingAssets static_data.json',
+  url: 'https://github.com/ClashKingInc/ClashKingAssets/blob/6da8ce864a/assets/static_data.json',
+  repository: 'https://github.com/ClashKingInc/ClashKingAssets',
+  commit: '6da8ce864a',
+  commitDate: '2026-11-17',
+  license: 'Community',
   notes:
-    'Community data extracted from the game asset CSVs by coc.py. Supercell does not publish upgrade costs/times. ' +
-    'May lag behind the live game; regenerate after each balance patch.',
+    'Community game-data extract maintained by ClashKingAssets. Supercell does not publish upgrade costs/times. ' +
+    'Regenerate with `npm run dataset:build` after each Clash of Clans balance patch.',
 };
 
 const args = process.argv.slice(2);
 const srcIdx = args.indexOf('--source');
-const sourcePath = srcIdx >= 0 ? resolve(args[srcIdx + 1]) : join(dataDir, 'sources', 'coc-py', 'static_data.json');
+const sourcePath = srcIdx >= 0 ? resolve(args[srcIdx + 1]) : join(dataDir, 'sources', 'clashking', 'static_data.json');
 if (!existsSync(sourcePath)) {
   console.error(`Source file not found: ${sourcePath}`);
   process.exit(1);
@@ -284,7 +284,7 @@ for (const it of Object.values(items)) {
 
 const dataset = {
   schemaVersion: 1,
-  datasetVersion: `${SOURCE_META.commitDate}+cocpy.${SOURCE_META.commit.slice(0, 7)}`,
+  datasetVersion: `${SOURCE_META.commitDate}+clashking.${SOURCE_META.commit.slice(0, 7)}`,
   generatedAt: new Date().toISOString(),
   source: SOURCE_META,
   semantics: {
