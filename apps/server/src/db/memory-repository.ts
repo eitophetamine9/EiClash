@@ -22,6 +22,7 @@ import {
   type NotificationDeliveryRecord,
   type NotificationPreferencesRecord,
   type NotificationUserTarget,
+  type PublicShareRecord,
   type PublicUser,
   type PushSubscriptionRecord,
   type SessionRecord,
@@ -31,6 +32,7 @@ import {
   type UpdateNotificationPreferencesInput,
   type UpsertPushSubscriptionInput,
   type VillageRecord,
+  type VillageShareRecord,
 } from './repository';
 
 interface InternalVillageEntry {
@@ -55,6 +57,7 @@ export class MemoryRepository implements StoreRepository {
   private readonly pushSubscriptions = new Map<string, PushSubscriptionRecord>();
   private readonly deliveriesById = new Map<string, NotificationDeliveryRecord>();
   private readonly deliveryUniqueKeys = new Set<string>();
+  private readonly sharesByToken = new Map<string, VillageShareRecord>();
 
   constructor(private readonly dataset?: Dataset) {}
 
@@ -211,7 +214,15 @@ export class MemoryRepository implements StoreRepository {
   }
 
   async deleteVillage(userId: string, villageId: string): Promise<boolean> {
-    return this.villages.delete(villageKey(userId, villageId));
+    const deleted = this.villages.delete(villageKey(userId, villageId));
+    if (deleted) {
+      for (const [token, share] of this.sharesByToken.entries()) {
+        if (share.userId === userId && share.villageId === villageId) {
+          this.sharesByToken.delete(token);
+        }
+      }
+    }
+    return deleted;
   }
 
   async migrateVillages(
@@ -500,5 +511,61 @@ export class MemoryRepository implements StoreRepository {
       });
     }
     return targets;
+  }
+
+  async createOrGetShare(
+    userId: string,
+    villageId: string,
+    token: string,
+  ): Promise<VillageShareRecord | null> {
+    const key = villageKey(userId, villageId);
+    if (!this.villages.has(key)) {
+      return null;
+    }
+
+    for (const share of this.sharesByToken.values()) {
+      if (share.userId === userId && share.villageId === villageId && share.revokedAt === null) {
+        return { ...share };
+      }
+    }
+
+    const record: VillageShareRecord = {
+      token,
+      userId,
+      villageId,
+      createdAt: new Date().toISOString(),
+      revokedAt: null,
+    };
+    this.sharesByToken.set(token, record);
+    return { ...record };
+  }
+
+  async revokeShare(userId: string, villageId: string): Promise<boolean> {
+    let revoked = false;
+    const nowIso = new Date().toISOString();
+    for (const share of this.sharesByToken.values()) {
+      if (share.userId === userId && share.villageId === villageId && share.revokedAt === null) {
+        share.revokedAt = nowIso;
+        revoked = true;
+      }
+    }
+    return revoked;
+  }
+
+  async getShareByToken(token: string): Promise<PublicShareRecord | null> {
+    const share = this.sharesByToken.get(token);
+    if (!share || share.revokedAt !== null) {
+      return null;
+    }
+    const entry = this.villages.get(villageKey(share.userId, share.villageId));
+    if (!entry) {
+      return null;
+    }
+    return {
+      token: share.token,
+      sharedAt: share.createdAt,
+      village: structuredClone(entry.record.village),
+      discounts: structuredClone(entry.record.discounts),
+    };
   }
 }

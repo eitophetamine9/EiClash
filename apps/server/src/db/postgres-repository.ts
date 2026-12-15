@@ -24,6 +24,7 @@ import {
   type NotificationDeliveryRecord,
   type NotificationPreferencesRecord,
   type NotificationUserTarget,
+  type PublicShareRecord,
   type PublicUser,
   type PushSubscriptionRecord,
   type SessionRecord,
@@ -33,6 +34,7 @@ import {
   type UpdateNotificationPreferencesInput,
   type UpsertPushSubscriptionInput,
   type VillageRecord,
+  type VillageShareRecord,
 } from './repository';
 
 interface UserRow {
@@ -128,6 +130,21 @@ interface NotificationDeliveryRow {
   status: DeliveryStatus;
   error: string | null;
   sent_at: Date | string;
+}
+
+interface VillageShareRow {
+  token: string;
+  user_id: string;
+  village_id: string;
+  created_at: Date | string;
+  revoked_at: Date | string | null;
+}
+
+interface PublicShareJoinRow {
+  token: string;
+  created_at: Date | string;
+  village_json: Village;
+  discounts_json: DiscountSelection;
 }
 
 function mapNotificationPreferencesRow(
@@ -1113,5 +1130,107 @@ export class PostgresRepository implements StoreRepository {
       email: row.email,
       preferences: mapNotificationPreferencesRow(row),
     }));
+  }
+
+  async createOrGetShare(
+    userId: string,
+    villageId: string,
+    token: string,
+  ): Promise<VillageShareRecord | null> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const villageCheck = await client.query(
+        'SELECT 1 FROM villages WHERE user_id = $1 AND village_id = $2 FOR SHARE',
+        [userId, villageId],
+      );
+      if ((villageCheck.rowCount ?? 0) === 0) {
+        await client.query('ROLLBACK');
+        return null;
+      }
+
+      const existing = await client.query<VillageShareRow>(
+        `
+          SELECT token, user_id, village_id, created_at, revoked_at
+          FROM village_shares
+          WHERE user_id = $1 AND village_id = $2 AND revoked_at IS NULL
+          LIMIT 1
+        `,
+        [userId, villageId],
+      );
+      if (existing.rows[0]) {
+        await client.query('COMMIT');
+        const row = existing.rows[0];
+        return {
+          token: row.token,
+          userId: row.user_id,
+          villageId: row.village_id,
+          createdAt: toIso(row.created_at),
+          revokedAt: row.revoked_at ? toIso(row.revoked_at) : null,
+        };
+      }
+
+      const inserted = await client.query<VillageShareRow>(
+        `
+          INSERT INTO village_shares (token, user_id, village_id)
+          VALUES ($1, $2, $3)
+          RETURNING token, user_id, village_id, created_at, revoked_at
+        `,
+        [token, userId, villageId],
+      );
+      await client.query('COMMIT');
+      const row = inserted.rows[0]!;
+      return {
+        token: row.token,
+        userId: row.user_id,
+        villageId: row.village_id,
+        createdAt: toIso(row.created_at),
+        revokedAt: row.revoked_at ? toIso(row.revoked_at) : null,
+      };
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async revokeShare(userId: string, villageId: string): Promise<boolean> {
+    const result = await this.pool.query(
+      `
+        UPDATE village_shares
+        SET revoked_at = NOW()
+        WHERE user_id = $1 AND village_id = $2 AND revoked_at IS NULL
+      `,
+      [userId, villageId],
+    );
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async getShareByToken(token: string): Promise<PublicShareRecord | null> {
+    const result = await this.pool.query<PublicShareJoinRow>(
+      `
+        SELECT
+          s.token,
+          s.created_at,
+          v.village_json,
+          v.discounts_json
+        FROM village_shares s
+        JOIN villages v
+          ON v.user_id = s.user_id AND v.village_id = s.village_id
+        WHERE s.token = $1 AND s.revoked_at IS NULL
+        LIMIT 1
+      `,
+      [token],
+    );
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      token: row.token,
+      sharedAt: toIso(row.created_at),
+      village: row.village_json,
+      discounts: row.discounts_json ?? {},
+    };
   }
 }

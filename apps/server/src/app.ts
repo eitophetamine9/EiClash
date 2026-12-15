@@ -9,6 +9,7 @@ import { NotificationChannels } from './notifications/channels';
 import { registerAuthRoutes } from './routes/auth';
 import { registerHealthAndDatasetRoutes } from './routes/health-dataset';
 import { registerNotificationRoutes } from './routes/notifications';
+import { registerShareRoutes } from './routes/shares';
 import { registerSyncRoutes } from './routes/sync';
 import { registerVillageRoutes } from './routes/villages';
 
@@ -60,6 +61,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   registerHealthAndDatasetRoutes(app, { repo: options.repo, assets });
   registerAuthRoutes(app, { repo: options.repo, config });
   registerVillageRoutes(app, { repo: options.repo, config });
+  registerShareRoutes(app, { repo: options.repo, config });
   registerSyncRoutes(app, {
     repo: options.repo,
     config,
