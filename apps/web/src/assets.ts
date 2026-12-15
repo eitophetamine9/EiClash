@@ -11,6 +11,7 @@ export const BRAND_ICON_URL = HEALER_ICON_URL;
  */
 export const SLUG_OVERRIDES: Record<string, string> = {
   'P.E.K.K.A': 'pekka',
+  'Power P.E.K.K.A': 'power_pekka',
   'L.A.S.S.I': 'lassi',
   'M.E.C.H.A': 'mecha',
   'C.O.O.K.I.E': 'cookie',
@@ -18,6 +19,9 @@ export const SLUG_OVERRIDES: Record<string, string> = {
   'X-Bow': 'x-bow',
   "Builder's Hut": "builder's_hut",
   "B.O.B's Hut": "bob's_hut",
+  'B.O.B Control': 'bob_control',
+  "O.T.T.O's Outpost": "otto's_outpost",
+  "Master Builder's Hut": 'botos_shack',
   'Multi-Archer Tower': 'multi-archer_tower',
   'Multi-Gear Tower': 'multi-gear_tower',
   'Mini-Warden': 'grand_warden',
@@ -92,6 +96,52 @@ export const HOME_TRAP_MAX_LEVEL: Record<string, number> = {
 };
 
 /**
+ * Maximum available level sprites per Builder Base building/trap slug
+ * verified against https://assets.clashk.ing/manifest.json.
+ */
+export const BUILDER_BUILDING_MAX_LEVEL: Record<string, number> = {
+  air_bombs: 10,
+  archer_tower: 10,
+  army_camp: 1,
+  battle_copter: 1,
+  battle_machine: 1,
+  bob_control: 5,
+  botos_shack: 1,
+  builder_barracks: 12,
+  builder_hall: 10,
+  cannon: 10,
+  clock_tower: 10,
+  crusher: 10,
+  double_cannon: 10,
+  elixir_collector: 10,
+  elixir_storage: 10,
+  firecrackers: 10,
+  gem_mine: 10,
+  giant_cannon: 10,
+  gold_mine: 10,
+  gold_storage: 10,
+  guard_post: 10,
+  healing_hut: 6,
+  hidden_tesla: 10,
+  lava_launcher: 10,
+  mega_tesla: 10,
+  multi_mortar: 10,
+  "otto's_outpost": 10,
+  reinforcement_camp: 1,
+  roaster: 10,
+  star_laboratory: 10,
+  wall: 10,
+  'x-bow': 5,
+};
+
+export const BUILDER_TRAP_MAX_LEVEL: Record<string, number> = {
+  mega_mine: 10,
+  mine: 10,
+  push_trap: 10,
+  spring_trap: 5,
+};
+
+/**
  * Resource name -> ClashKing resource WebP filename stem.
  */
 export const RESOURCE_SLUGS: Record<string, string> = {
@@ -120,6 +170,14 @@ export const CATEGORY_ICON_URLS: Partial<Record<Category, string>> = {
   siege: `${ASSETS_BASE_URL}/troops/wall_wrecker/icon.webp`,
   pet: `${ASSETS_BASE_URL}/pets/lassi/icon.webp`,
   equipment: `${ASSETS_BASE_URL}/equipment/giant_gauntlet.webp`,
+};
+
+export const BUILDER_CATEGORY_ICON_URLS: Partial<Record<Category, string>> = {
+  building: `${ASSETS_BASE_URL}/buildings/builder-base/double_cannon/level_10.webp`,
+  trap: `${ASSETS_BASE_URL}/traps/builder-base/mega_mine/level_10.webp`,
+  wall: `${ASSETS_BASE_URL}/buildings/builder-base/wall/level_10.webp`,
+  hero: `${ASSETS_BASE_URL}/heroes/battle_machine/icon.webp`,
+  troop: `${ASSETS_BASE_URL}/troops/night_witch/icon.webp`,
 };
 
 /**
@@ -155,6 +213,14 @@ export function getTownHallAssetUrl(level: number): string {
 }
 
 /**
+ * URL for a Builder Base Builder Hall sprite at the given level.
+ */
+export function getBuilderHallAssetUrl(level: number): string {
+  const clamped = clampAssetLevel(level, BUILDER_BUILDING_MAX_LEVEL.builder_hall ?? 10);
+  return `${ASSETS_BASE_URL}/buildings/builder-base/builder_hall/level_${clamped}.webp`;
+}
+
+/**
  * URL for a Clash of Clans resource icon (Gold, Elixir, Dark Elixir, Ores, etc.).
  */
 export function getResourceAssetUrl(resource: string): string | null {
@@ -182,19 +248,28 @@ export function getItemAssetUrl(
 
   switch (item.category) {
     case 'townhall':
-      return getTownHallAssetUrl(options.level ?? 1);
+      return item.village === 'builderBase'
+        ? getBuilderHallAssetUrl(options.level ?? 1)
+        : getTownHallAssetUrl(options.level ?? 1);
 
     case 'building':
     case 'wall': {
+      if (item.village === 'builderBase' && slug === 'builder_hall') {
+        return getBuilderHallAssetUrl(options.level ?? 1);
+      }
       const maxLvl =
-        item.village === 'home' ? (HOME_BUILDING_MAX_LEVEL[slug] ?? 1) : 10;
+        item.village === 'home'
+          ? (HOME_BUILDING_MAX_LEVEL[slug] ?? 1)
+          : (BUILDER_BUILDING_MAX_LEVEL[slug] ?? 10);
       const lvl = clampAssetLevel(options.level, maxLvl);
       return `${ASSETS_BASE_URL}/buildings/${villageDir}/${slug}/level_${lvl}.webp`;
     }
 
     case 'trap': {
       const maxLvl =
-        item.village === 'home' ? (HOME_TRAP_MAX_LEVEL[slug] ?? 1) : 10;
+        item.village === 'home'
+          ? (HOME_TRAP_MAX_LEVEL[slug] ?? 1)
+          : (BUILDER_TRAP_MAX_LEVEL[slug] ?? 10);
       const lvl = clampAssetLevel(options.level, maxLvl);
       return `${ASSETS_BASE_URL}/traps/${villageDir}/${slug}/level_${lvl}.webp`;
     }

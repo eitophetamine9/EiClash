@@ -114,6 +114,54 @@ export function buildSampleExportJson(nowMs = Date.now()): string {
       { data: 90000004, lvl: 15 }, // Eternal Tome
       { data: 90000010, lvl: 18 }, // Giant Gauntlet
     ],
+
+    // Builder Base (Builder Hall 7) with active upgrade timer
+    buildings2: [
+      { data: 1000034, lvl: 7 }, // Builder Hall
+      { data: 1000047, lvl: 1 }, // Master Builder's Hut
+      { data: 1000078, lvl: 6 }, // O.T.T.O's Outpost
+      { data: 1000046, lvl: 7 }, // Star Laboratory
+      { data: 1000040, lvl: 9 }, // Builder Barracks
+      { data: 1000039, lvl: 6 }, // Clock Tower
+      { data: 1000058, lvl: 6 }, // Gem Mine
+      { data: 1000035, lvl: 7, cnt: 2 }, // Elixir Collectors
+      { data: 1000036, lvl: 7, cnt: 2 }, // Elixir Storages
+      { data: 1000037, lvl: 7, cnt: 2 }, // Gold Mines
+      { data: 1000038, lvl: 7, cnt: 2 }, // Gold Storages
+      { data: 1000044, lvl: 6, cnt: 2 }, // Cannons
+      { data: 1000041, lvl: 6, cnt: 3 }, // Double Cannons
+      { data: 1000048, lvl: 6, cnt: 3 }, // Archer Towers
+      { data: 1000043, lvl: 6, cnt: 3 }, // Hidden Teslas
+      { data: 1000050, lvl: 6, cnt: 3 }, // Firecrackers
+      { data: 1000055, lvl: 6, cnt: 2 }, // Crushers
+      { data: 1000051, lvl: 6, cnt: 1 }, // Guard Post
+      { data: 1000054, lvl: 6, cnt: 1 }, // Air Bombs
+      { data: 1000045, lvl: 6, timer: 24_600 }, // Multi Mortar upgrading (~6h 40m)
+      { data: 1000056, lvl: 6, cnt: 1 }, // Roaster
+      { data: 1000057, lvl: 5, cnt: 1 }, // Giant Cannon
+      { data: 1000033, lvl: 6, cnt: 60 }, // Walls Lv 6
+      { data: 1000033, lvl: 5, cnt: 80 }, // Walls Lv 5
+    ],
+    traps2: [
+      { data: 12000010, lvl: 3, cnt: 4 }, // Spring Traps
+      { data: 12000011, lvl: 6, cnt: 4 }, // Push Traps
+      { data: 12000013, lvl: 6, cnt: 5 }, // Mines
+      { data: 12000014, lvl: 5, cnt: 3 }, // Mega Mines
+    ],
+    heroes2: [
+      { data: 28000003, lvl: 16 }, // Battle Machine
+    ],
+    units2: [
+      { data: 4000031, lvl: 12 }, // Raged Barbarian
+      { data: 4000032, lvl: 12 }, // Sneaky Archer
+      { data: 4000033, lvl: 12 }, // Beta Minion
+      { data: 4000034, lvl: 12 }, // Boxer Giant
+      { data: 4000035, lvl: 12 }, // Bomber
+      { data: 4000041, lvl: 13 }, // Baby Dragon
+      { data: 4000037, lvl: 13 }, // Cannon Cart
+      { data: 4000042, lvl: 13, timer: 51_000 }, // Night Witch researching (~14h)
+      { data: 4000038, lvl: 10 }, // Drop Ship
+    ],
   };
 
   return JSON.stringify(sample, null, 2);

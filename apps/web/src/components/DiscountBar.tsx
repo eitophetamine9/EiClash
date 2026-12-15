@@ -1,15 +1,47 @@
 import { useState } from 'react';
-import { Info, Percent, Tag } from 'lucide-react';
-import type { DiscountConfig, DiscountSelection } from '@eiclashtracker/core';
+import { Info, Percent } from 'lucide-react';
+import type {
+  DiscountConfig,
+  DiscountSelection,
+  DiscountTier,
+  VillageType,
+} from '@eiclashtracker/core';
 
 interface DiscountBarProps {
   config: DiscountConfig;
   selection: DiscountSelection;
+  villageType?: VillageType;
   onChange: (next: DiscountSelection) => void;
 }
 
-export function DiscountBar({ config, selection, onChange }: DiscountBarProps) {
+function cleanTierLabel(label: string): string {
+  return label.replace(/\s*\(placeholder\)\s*/gi, '').trim();
+}
+
+function formatTierSummary(tier: DiscountTier): string | null {
+  const first = tier.effects[0];
+  if (!first) return null;
+  const costOff = Math.round((1 - first.cost) * 100);
+  const timeOff = Math.round((1 - first.time) * 100);
+  if (costOff === 0 && timeOff === 0) return null;
+  if (costOff === timeOff) return `-${costOff}% cost & time`;
+  const parts: string[] = [];
+  if (costOff > 0) parts.push(`-${costOff}% cost`);
+  if (timeOff > 0) parts.push(`-${timeOff}% time`);
+  return parts.join(' · ');
+}
+
+export function DiscountBar({
+  config,
+  selection,
+  villageType,
+  onChange,
+}: DiscountBarProps) {
   const [showNotes, setShowNotes] = useState(false);
+
+  const visibleRules = villageType
+    ? config.rules.filter((r) => r.villages.length === 0 || r.villages.includes(villageType))
+    : config.rules;
 
   const toggleRule = (ruleId: string, defaultTier: string) => {
     const current = selection[ruleId];
@@ -50,9 +82,15 @@ export function DiscountBar({ config, selection, onChange }: DiscountBarProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {config.rules.map((rule) => {
+          {visibleRules.map((rule) => {
             const activeTierId = selection[rule.id] ?? null;
             const enabled = Boolean(activeTierId);
+            const activeTier = enabled
+              ? (rule.tiers.find((t) => t.id === activeTierId) ?? rule.tiers[0])
+              : null;
+            const summary = activeTier ? formatTierSummary(activeTier) : null;
+            const useDropdown = rule.tiers.length > 3;
+
             return (
               <div
                 key={rule.id}
@@ -83,44 +121,53 @@ export function DiscountBar({ config, selection, onChange }: DiscountBarProps) {
                   <span>{rule.label}</span>
                 </button>
 
-                {rule.placeholder && (
-                  <span
-                    className="inline-flex items-center gap-1 rounded bg-[var(--status-warning)]/15 px-1.5 py-0.5 text-[11px] font-medium text-[var(--status-warning-text)]"
-                    title={rule.source}
-                  >
-                    <Tag className="h-3 w-3" aria-hidden="true" />
-                    Placeholder
-                  </span>
-                )}
-                {!rule.placeholder && !rule.verified && (
-                  <span
-                    className="rounded bg-[var(--bg-surface-raised)] px-1.5 py-0.5 text-[11px] text-[var(--text-secondary)]"
-                    title={rule.source}
-                  >
-                    Unverified
-                  </span>
-                )}
-
                 {enabled && (
-                  <div className="flex items-center gap-1 border-l border-[var(--border-subtle)] pl-2">
-                    {rule.tiers.map((tier) => {
-                      const selected = activeTierId === tier.id;
-                      return (
-                        <button
-                          key={tier.id}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => setTier(rule.id, tier.id)}
-                          className={`min-h-[34px] min-w-[40px] cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors duration-150 ${
-                            selected
-                              ? 'bg-[var(--accent-gold)] text-[var(--text-on-accent)]'
-                              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-raised)] hover:text-[var(--text-primary)]'
-                          }`}
-                        >
-                          {tier.label.replace(' (placeholder)', '')}
-                        </button>
-                      );
-                    })}
+                  <div className="flex flex-wrap items-center gap-1.5 border-l border-[var(--border-subtle)] pl-2">
+                    {useDropdown ? (
+                      <select
+                        aria-label={`${rule.label} tier`}
+                        value={activeTier?.id ?? rule.defaultTier}
+                        onChange={(e) => setTier(rule.id, e.target.value)}
+                        className="min-h-[34px] max-w-[200px] cursor-pointer rounded-lg border border-[var(--border-gold)]/60 bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] focus:border-[var(--accent-gold)] focus:outline-none"
+                      >
+                        {rule.tiers.map((tier) => (
+                          <option
+                            key={tier.id}
+                            value={tier.id}
+                            className="bg-[var(--bg-surface)] text-[var(--text-primary)]"
+                          >
+                            {cleanTierLabel(tier.label)}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-1">
+                        {rule.tiers.map((tier) => {
+                          const selected = activeTierId === tier.id;
+                          return (
+                            <button
+                              key={tier.id}
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() => setTier(rule.id, tier.id)}
+                              className={`min-h-[34px] min-w-[40px] cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors duration-150 ${
+                                selected
+                                  ? 'bg-[var(--accent-gold)] text-[var(--text-on-accent)]'
+                                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-raised)] hover:text-[var(--text-primary)]'
+                              }`}
+                            >
+                              {cleanTierLabel(tier.label)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {summary && (
+                      <span className="rounded-md bg-[var(--bg-surface)]/80 px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-gold-text)] tabular-nums">
+                        {summary}
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
@@ -132,16 +179,14 @@ export function DiscountBar({ config, selection, onChange }: DiscountBarProps) {
       {showNotes && (
         <div className="mt-3 space-y-1.5 border-t border-[var(--border-subtle)] pt-3 text-xs text-[var(--text-secondary)]">
           <p>
-            Discounts are loaded from{' '}
-            <code className="text-[var(--text-primary)]">packages/data/discounts.json</code> (v
-            {config.version}, stacking:{' '}
+            Active discount presets (v{config.version}, stacking:{' '}
             <code className="text-[var(--text-primary)]">{config.stacking}</code>). Walls and hero
             equipment are excluded by default.
           </p>
-          {config.rules.map((r) => (
+          {visibleRules.map((r) => (
             <p key={r.id}>
               <span className="font-semibold text-[var(--text-primary)]">{r.label}:</span>{' '}
-              {r.source ?? r.description}
+              {r.description ?? r.source}
             </p>
           ))}
         </div>

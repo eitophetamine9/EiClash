@@ -1,5 +1,3 @@
-import { HEALER_ICON_URL, NIGHT_WITCH_ICON_URL } from './assets';
-
 export type ThemeMode = 'light' | 'dark';
 
 export const THEME_STORAGE_KEY = 'eiclashtracker:theme';
@@ -7,8 +5,6 @@ export const THEME_STORAGE_KEY = 'eiclashtracker:theme';
 export interface ThemeDescriptor {
   id: ThemeMode;
   name: string;
-  troopName: string;
-  spriteUrl: string;
   themeColor: string;
   switchAriaLabel: string;
 }
@@ -17,16 +13,12 @@ export const THEME_DESCRIPTORS: Record<ThemeMode, ThemeDescriptor> = {
   light: {
     id: 'light',
     name: 'Light',
-    troopName: 'Healer Squad',
-    spriteUrl: HEALER_ICON_URL,
     themeColor: '#FAF6EE',
     switchAriaLabel: 'Switch to dark mode',
   },
   dark: {
     id: 'dark',
     name: 'Dark',
-    troopName: 'Night Witch',
-    spriteUrl: NIGHT_WITCH_ICON_URL,
     themeColor: '#0E0A16',
     switchAriaLabel: 'Switch to light mode',
   },
