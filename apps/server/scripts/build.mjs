@@ -26,6 +26,7 @@ const sharedOptions = {
     'pg-native',
     'web-push',
     'nodemailer',
+    'undici',
   ],
 };
 

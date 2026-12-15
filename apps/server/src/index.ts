@@ -44,6 +44,7 @@ async function start(): Promise<void> {
 
   const cocClient = new CocApiClient({
     apiKey: config.cocApiKey,
+    proxyUrl: config.cocProxyUrl,
     baseUrl: config.cocApiBaseUrl,
     maxRps: config.cocApiMaxRps,
   });
@@ -86,6 +87,7 @@ async function start(): Promise<void> {
   app.addHook('onClose', async () => {
     poller.stop();
     notificationDispatcher.stop();
+    await cocClient.close();
   });
 
   const shutdown = async (signal: string): Promise<void> => {
