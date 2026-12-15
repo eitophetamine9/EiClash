@@ -642,3 +642,133 @@ export async function fetchNotificationHistory(
   );
   return Array.isArray(data?.deliveries) ? data.deliveries : [];
 }
+
+// ------------------------------------------------ Phase 5: shareable links ---
+
+export interface ShareLinkResponse {
+  token: string;
+  urlPath: string;
+  createdAt: string;
+}
+
+export interface SharedVillageResponse {
+  token: string;
+  sharedAt: string;
+  village: Village;
+  discounts: DiscountSelection;
+}
+
+export async function createShareLink(
+  villageId: string,
+  fetchImpl?: FetchLike,
+): Promise<ShareLinkResponse> {
+  const encodedId = encodeURIComponent(villageId);
+  return apiRequest<ShareLinkResponse>(`/api/villages/${encodedId}/share`, {
+    method: 'POST',
+    fetchImpl,
+  });
+}
+
+export async function revokeShareLink(
+  villageId: string,
+  fetchImpl?: FetchLike,
+): Promise<void> {
+  const encodedId = encodeURIComponent(villageId);
+  await apiRequest<void>(`/api/villages/${encodedId}/share`, {
+    method: 'DELETE',
+    fetchImpl,
+  });
+}
+
+export async function fetchSharedVillage(
+  token: string,
+  fetchImpl?: FetchLike,
+): Promise<SharedVillageResponse> {
+  const encodedToken = encodeURIComponent(token.trim());
+  return apiRequest<SharedVillageResponse>(`/api/share/${encodedToken}`, {
+    fetchImpl,
+  });
+}
+
+export interface ClientShareSnapshot {
+  v: 1;
+  sharedAt: number;
+  village: Village;
+  discounts: DiscountSelection;
+}
+
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]!);
+  }
+  return globalThis.btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function base64UrlToBytes(input: string): Uint8Array {
+  const cleaned = input.trim();
+  const padding = '='.repeat((4 - (cleaned.length % 4)) % 4);
+  const base64 = (cleaned + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const binary = globalThis.atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+/**
+ * Encode a compact, read-only village snapshot into a URL-safe base64url token
+ * so guest/offline users can share progress links without an account.
+ */
+export function encodeShareSnapshot(
+  village: Village,
+  discounts: DiscountSelection,
+  now = Date.now(),
+): string {
+  const compactVillage: Village = {
+    ...village,
+    history: [],
+    warnings: [],
+    unknownIds: [],
+  };
+  const payload: ClientShareSnapshot = {
+    v: 1,
+    sharedAt: now,
+    village: compactVillage,
+    discounts,
+  };
+  const bytes = new TextEncoder().encode(JSON.stringify(payload));
+  return bytesToBase64Url(bytes);
+}
+
+/**
+ * Decode a client-side `#share=...` snapshot token. Returns null if malformed.
+ */
+export function decodeShareSnapshot(encoded: string): ClientShareSnapshot | null {
+  try {
+    const bytes = base64UrlToBytes(encoded);
+    const parsed = JSON.parse(new TextDecoder().decode(bytes)) as Partial<ClientShareSnapshot>;
+    if (
+      !parsed ||
+      parsed.v !== 1 ||
+      !parsed.village ||
+      typeof parsed.village !== 'object' ||
+      !parsed.village.id ||
+      !parsed.village.townHall ||
+      !Array.isArray(parsed.village.groups) ||
+      !Array.isArray(parsed.village.upgrades)
+    ) {
+      return null;
+    }
+    return {
+      v: 1,
+      sharedAt: typeof parsed.sharedAt === 'number' ? parsed.sharedAt : Date.now(),
+      village: parsed.village,
+      discounts:
+        parsed.discounts && typeof parsed.discounts === 'object' ? parsed.discounts : {},
+    };
+  } catch {
+    return null;
+  }
+}
