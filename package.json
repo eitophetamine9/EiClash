@@ -21,5 +21,9 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.22",
+    "@neon/env": "^2.1.25"
   }
 }
