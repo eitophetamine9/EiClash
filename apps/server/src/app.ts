@@ -60,7 +60,13 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
 
   registerHealthAndDatasetRoutes(app, { repo: options.repo, assets });
   registerAuthRoutes(app, { repo: options.repo, config });
-  registerVillageRoutes(app, { repo: options.repo, config });
+  registerVillageRoutes(app, {
+    repo: options.repo,
+    config,
+    dataset: assets.parsedDataset,
+    discounts: assets.parsedDiscounts,
+    nowFn: options.nowFn,
+  });
   registerShareRoutes(app, { repo: options.repo, config });
   registerSyncRoutes(app, {
     repo: options.repo,
