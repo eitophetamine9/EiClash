@@ -5,7 +5,12 @@ import {
   type Category,
   type VillageProgress,
 } from '@eiclashtracker/core';
-import { CATEGORY_ICON_URLS, getTownHallAssetUrl } from '../assets';
+import {
+  BUILDER_CATEGORY_ICON_URLS,
+  CATEGORY_ICON_URLS,
+  getBuilderHallAssetUrl,
+  getTownHallAssetUrl,
+} from '../assets';
 import { GameAsset } from './GameAsset';
 import { ResourceBadge, sortResourceEntries } from './ResourceBadge';
 
@@ -52,21 +57,31 @@ export function ProgressOverview({
 }: ProgressOverviewProps) {
   const resources = sortResourceEntries(progress.remainingCost);
   const halls = Array.from({ length: maxHall }, (_, i) => i + 1);
+  const isBuilderBase = progress.villageType === 'builderBase';
+  const hallTitle = isBuilderBase ? 'Builder Hall' : 'Town Hall';
+  const hallShort = isBuilderBase ? 'BH' : 'TH';
+  const hallAssetUrl = isBuilderBase
+    ? getBuilderHallAssetUrl(progress.currentHall)
+    : getTownHallAssetUrl(progress.currentHall);
+  const selectedHallAssetUrl = isBuilderBase
+    ? getBuilderHallAssetUrl(selectedHall)
+    : getTownHallAssetUrl(selectedHall);
+  const categoryIcons = isBuilderBase ? BUILDER_CATEGORY_ICON_URLS : CATEGORY_ICON_URLS;
 
   return (
     <section
       id="section-progress"
       data-tour="progress"
-      aria-label="Town Hall progress overview"
+      aria-label={`${hallTitle} progress overview`}
       className="animate-panel-enter rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)] sm:p-6"
     >
-      {/* Top row: Town Hall hero artwork + overall progress + target TH selector */}
+      {/* Top row: Hall hero artwork + overall progress + target hall selector */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
           <div className="relative shrink-0">
             <GameAsset
-              src={getTownHallAssetUrl(progress.currentHall)}
-              alt={`Town Hall level ${progress.currentHall}`}
+              src={hallAssetUrl}
+              alt={`${hallTitle} level ${progress.currentHall}`}
               width={68}
               height={68}
               category="townhall"
@@ -74,14 +89,15 @@ export function ProgressOverview({
               priority
             />
             <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-md border border-[var(--border-gold)] bg-[var(--bg-surface)] px-2 py-0.5 font-display text-[11px] font-bold leading-none text-[var(--accent-gold-text)] shadow-md tabular-nums">
-              TH{progress.currentHall}
+              {hallShort}
+              {progress.currentHall}
             </span>
           </div>
 
           <div className="min-w-0">
             <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
               <h2 className="font-display text-xl font-bold text-[var(--text-primary)] sm:text-2xl">
-                Town Hall {progress.targetHall} progress
+                {hallTitle} {progress.targetHall} progress
               </h2>
               <span className="font-display text-lg font-bold text-[var(--accent-gold-text)] tabular-nums">
                 {formatPercent(progress.percent)}
@@ -104,11 +120,11 @@ export function ProgressOverview({
           </div>
         </div>
 
-        {/* Target Town Hall selector */}
+        {/* Target Hall selector */}
         <label className="inline-flex min-h-[44px] items-center gap-2.5 self-start rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-sunken)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] sm:self-auto">
           <GameAsset
-            src={getTownHallAssetUrl(selectedHall)}
-            alt={`Target Town Hall ${selectedHall}`}
+            src={selectedHallAssetUrl}
+            alt={`Target ${hallTitle} ${selectedHall}`}
             width={26}
             height={26}
             category="townhall"
@@ -116,14 +132,14 @@ export function ProgressOverview({
           />
           <span>Target</span>
           <select
-            aria-label="Target Town Hall level"
+            aria-label={`Target ${hallTitle} level`}
             value={selectedHall}
             onChange={(e) => onSelectHall(Number(e.target.value))}
             className="cursor-pointer bg-transparent font-display text-sm font-semibold text-[var(--text-primary)] focus:outline-none"
           >
             {halls.map((h) => (
               <option key={h} value={h} className="bg-[var(--bg-surface)] text-[var(--text-primary)]">
-                TH {h}
+                {hallShort} {h}
                 {h === progress.currentHall ? ' (Current)' : ''}
               </option>
             ))}
@@ -135,7 +151,7 @@ export function ProgressOverview({
       <div
         className="mt-5 h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-surface-sunken)] ring-1 ring-inset ring-[var(--border-subtle)]/70"
         role="progressbar"
-        aria-label={`Town Hall ${progress.targetHall} completion`}
+        aria-label={`${hallTitle} ${progress.targetHall} completion`}
         aria-valuenow={Math.round(progress.percent)}
         aria-valuemin={0}
         aria-valuemax={100}
@@ -158,7 +174,7 @@ export function ProgressOverview({
           </div>
           {resources.length === 0 ? (
             <p className="mt-2.5 text-sm font-medium text-[var(--status-success-text)]">
-              All tracked upgrades for TH {progress.targetHall} are maxed!
+              All tracked upgrades for {hallShort} {progress.targetHall} are maxed!
             </p>
           ) : (
             <div className="mt-3 flex flex-wrap gap-2">
@@ -183,7 +199,7 @@ export function ProgressOverview({
             <div>
               <div className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
                 <Hammer className="h-3.5 w-3.5 text-[var(--accent-gold)]" aria-hidden="true" />
-                Builders (est.)
+                {isBuilderBase ? 'Master Builder' : 'Builders (est.)'}
               </div>
               <div className="mt-1 font-display text-base font-bold text-[var(--text-primary)] tabular-nums">
                 {formatDuration(progress.times.builderEstimatedSec, {
@@ -203,7 +219,7 @@ export function ProgressOverview({
                   className="h-3.5 w-3.5 text-[var(--accent-elixir)]"
                   aria-hidden="true"
                 />
-                Laboratory
+                {isBuilderBase ? 'Star Laboratory' : 'Laboratory'}
               </div>
               <div className="mt-1 font-display text-base font-bold text-[var(--text-primary)] tabular-nums">
                 {formatDuration(progress.times.labSec, { maxParts: 2, showSeconds: false })}
@@ -253,7 +269,7 @@ export function ProgressOverview({
               <div className="flex items-center justify-between gap-1.5">
                 <div className="flex min-w-0 items-center gap-1.5">
                   <GameAsset
-                    src={CATEGORY_ICON_URLS[cat] ?? null}
+                    src={categoryIcons[cat] ?? CATEGORY_ICON_URLS[cat] ?? null}
                     alt={label}
                     width={22}
                     height={22}
