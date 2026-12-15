@@ -113,4 +113,112 @@ describe('calculateProgress', () => {
     const bob = getItem(dataset, 1000064)!;
     expect(maxLevelAt(dataset, bob, 12)).toBe(0);
   });
+
+  it('calculates Builder Base progress including Master Builder / O.T.T.O counts', () => {
+    const raw = JSON.stringify({
+      buildings: [{ data: 1000001, lvl: 10 }],
+      buildings2: [
+        { data: 1000034, lvl: 6 }, // Builder Hall 6
+        { data: 1000035, lvl: 4, cnt: 2 }, // Builder Base Elixir Collector
+        { data: 1000047, lvl: 1, cnt: 1 }, // Master Builder's Hut
+        { data: 1000078, lvl: 1, cnt: 1 }, // O.T.T.O's Outpost
+      ],
+    });
+    const parsed = parseExport(raw, { dataset, idMap, now: NOW });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    const bb = calculateProgress(parsed.village, {
+      dataset,
+      discounts,
+      discountSelection: {},
+      now: NOW,
+      villageType: 'builderBase',
+    });
+
+    expect(bb.villageType).toBe('builderBase');
+    expect(bb.currentHall).toBe(6);
+    expect(bb.targetHall).toBe(6);
+    expect(bb.times.builderCount).toBe(2);
+    expect(bb.remainingUpgrades).toBeGreaterThan(0);
+    expect(bb.items.every((i) => i.item.village === 'builderBase')).toBe(true);
+
+    const collector = bb.items.find((i) => i.item.id === 1000035);
+    expect(collector).toBeDefined();
+    expect(collector!.ownedCount).toBe(2);
+    expect(collector!.remainingUpgrades).toBeGreaterThan(0);
+  });
+
+  it('computes supercharge progress, respects active supercharge timers, discounts, and includeSupercharges toggle', () => {
+    const collectorItem = getItem(dataset, 1000002)!;
+    const sc = collectorItem.supercharge!;
+    const scLvl2 = sc.levels.find((l) => l.level === 2)!;
+    const scLvl3 = sc.levels.find((l) => l.level === 3)!;
+
+    const raw = JSON.stringify({
+      buildings: [
+        { data: 1000001, lvl: 16 },
+        { data: 1000015, lvl: 1, cnt: 5 },
+        // One collector at baseLevel 17 with supercharge 1 -> 2 running (600s left)
+        { data: 1000002, lvl: sc.baseLevel, supercharge: 1, timer: 600 },
+        // One collector below baseLevel (not yet eligible for supercharge)
+        { data: 1000002, lvl: sc.baseLevel - 1, cnt: 1 },
+      ],
+    });
+    const parsed = parseExport(raw, { dataset, idMap, now: NOW });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    const withSc = calculateProgress(parsed.village, {
+      dataset,
+      discounts,
+      discountSelection: {},
+      now: NOW,
+      includeSupercharges: true,
+    });
+    const withoutSc = calculateProgress(parsed.village, {
+      dataset,
+      discounts,
+      discountSelection: {},
+      now: NOW,
+      includeSupercharges: false,
+    });
+    const discountedSc = calculateProgress(parsed.village, {
+      dataset,
+      discounts,
+      discountSelection: { goldPass: '20' },
+      now: NOW,
+      includeSupercharges: true,
+    });
+
+    const itemWith = withSc.items.find((i) => i.item.id === 1000002)!;
+    const itemWithout = withoutSc.items.find((i) => i.item.id === 1000002)!;
+    const itemDiscounted = discountedSc.items.find((i) => i.item.id === 1000002)!;
+
+    const scGroup = itemWith.groups.find((g) => g.level === sc.baseLevel)!;
+    expect(scGroup.supercharge).toBeDefined();
+    expect(scGroup.supercharge!.current).toBe(1);
+    expect(scGroup.supercharge!.max).toBe(3);
+    expect(scGroup.supercharge!.upgradingTo).toBe(2);
+    expect(scGroup.supercharge!.remainingUpgrades).toBe(2);
+    // Level 2 is already paid (active timer 600s), so only level 3 cost remains
+    expect(scGroup.supercharge!.remainingCost.Gold).toBe(scLvl3.cost.Gold);
+    expect(scGroup.supercharge!.remainingTimeSec).toBe(600 + scLvl3.time);
+
+    // Non-baseLevel group should not have supercharge progress yet
+    const lowerGroup = itemWith.groups.find((g) => g.level === sc.baseLevel - 1)!;
+    expect(lowerGroup.supercharge).toBeUndefined();
+
+    // Item-level supercharge summary matches the eligible group
+    expect(itemWith.supercharge).toEqual(scGroup.supercharge);
+    expect(itemWith.remainingUpgrades).toBe(itemWithout.remainingUpgrades + 2);
+    expect(itemWith.remainingTimeSec).toBe(itemWithout.remainingTimeSec + 600 + scLvl3.time);
+    expect(itemWith.inProgressCount).toBe(1);
+    expect(itemWithout.inProgressCount).toBe(0);
+
+    // Gold Pass 20% discounts remaining supercharge level 3 (not the already-running timer)
+    expect(itemDiscounted.supercharge!.remainingCost.Gold).toBe(Math.round((scLvl3.cost.Gold ?? 0) * 0.8));
+    expect(itemDiscounted.supercharge!.remainingTimeSec).toBe(600 + Math.round(scLvl3.time * 0.8));
+    expect(scLvl2.time).toBeGreaterThan(0);
+  });
 });
