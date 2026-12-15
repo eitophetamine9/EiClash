@@ -9,13 +9,16 @@ import {
   Cloud,
   CloudOff,
   Compass,
+  LayoutDashboard,
   Loader2,
   LogIn,
   LogOut,
+  Menu,
   Plus,
   RefreshCw,
   Share2,
   Trash2,
+  X,
 } from 'lucide-react';
 import {
   calculateProgress,
@@ -628,6 +631,27 @@ export default function App() {
     setNotice(`Removed ${label}.`);
   };
 
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [menuOpen]);
+
   const userInitial = (user?.displayName || user?.email || '?').charAt(0).toUpperCase();
 
   // Read-only shared village route (/share/:token or /#share=...)
@@ -661,231 +685,310 @@ export default function App() {
         Skip to main content
       </a>
 
-      {/* Top navigation bar */}
+      {/* Top navigation bar — clean single row: Brand, Dashboard, Resync, Burger Menu */}
       <header className="pt-safe sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-header)] backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:gap-2.5 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => activeVillage && setShowLanding((v) => !v)}
-              className="flex cursor-pointer items-center gap-2.5 rounded-xl text-left focus-visible:outline-none"
-              aria-label={activeVillage ? 'Toggle home guide' : 'EiClashTracker home'}
-            >
-              <GameAsset
-                src={BRAND_ICON_URL}
-                alt="EiClashTracker Healer Squad icon"
-                width={40}
-                height={40}
-                category="troop"
-                pedestal
-                priority
-                decorative
-              />
-              <div>
-                <h1 className="font-display text-base font-bold leading-tight text-[var(--text-primary)] sm:text-lg">
-                  EiClashTracker
-                </h1>
-                <p className="text-[11px] text-[var(--text-muted)]">
-                  Clash of Clans upgrade tracker
-                </p>
-              </div>
-            </button>
-          </div>
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6">
+          <button
+            type="button"
+            onClick={() => {
+              setMenuOpen(false);
+              if (activeVillage) setShowLanding((v) => !v);
+            }}
+            className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl text-left focus-visible:outline-none"
+            aria-label={activeVillage ? 'Toggle home guide' : 'EiClashTracker home'}
+          >
+            <GameAsset
+              src={BRAND_ICON_URL}
+              alt="EiClashTracker Healer Squad icon"
+              width={40}
+              height={40}
+              category="troop"
+              pedestal
+              priority
+              decorative
+            />
+            <div className="min-w-0">
+              <h1 className="truncate font-display text-base font-bold leading-tight text-[var(--text-primary)] sm:text-lg">
+                EiClashTracker
+              </h1>
+              <p className="hidden truncate text-[11px] text-[var(--text-muted)] sm:block">
+                Clash of Clans upgrade tracker
+              </p>
+            </div>
+          </button>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {activeVillage && (
-              <div data-tour="import" className="flex flex-wrap items-center gap-2">
-                {/* Multi-village switcher */}
-                <div className="flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 sm:min-h-[38px]">
-                  <select
-                    aria-label="Select village"
-                    value={activeVillage.id}
-                    onChange={(e) => {
-                      setStore((prev) => ({ ...prev, activeVillageId: e.target.value }));
-                      setTargetHallOverride(null);
-                      setApiSyncError(null);
-                      setShowLanding(false);
-                    }}
-                    className="max-w-[140px] cursor-pointer truncate bg-transparent text-xs font-semibold text-[var(--text-primary)] focus:outline-none sm:max-w-[200px]"
-                  >
-                    {villagesList.map((v) => (
-                      <option
-                        key={v.id}
-                        value={v.id}
-                        className="bg-[var(--bg-surface)] text-[var(--text-primary)]"
-                      >
-                        {v.name ?? v.tag ?? v.id} (TH{v.townHall.value})
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    onClick={() => setModalMode('add')}
-                    className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-surface-raised)] hover:text-[var(--accent-gold-text)] sm:h-7 sm:w-7"
-                    title="Add another village"
-                    aria-label="Add another village"
-                  >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleDeleteVillage()}
-                    className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-raised)] hover:text-[var(--status-danger-text)] sm:h-7 sm:w-7"
-                    title="Remove current village"
-                    aria-label="Remove current village"
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
-
-                {/* Last synced indicator + re-import prompt */}
-                <div
-                  className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-2.5 py-1 text-xs sm:min-h-[38px] ${
-                    isSyncStale || hasProbablyFinished
-                      ? 'border-[var(--status-warning)]/55 bg-[var(--status-warning)]/12 text-[var(--status-warning-text)]'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
-                  }`}
-                >
-                  <span className="hidden tabular-nums md:inline">
-                    Synced {formatRelativeTime(activeVillage.importedAt, now)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setModalMode('reimport')}
-                    className="press-scale inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-lg bg-[var(--accent-gold)] px-2.5 py-1 text-xs font-semibold text-[var(--text-on-accent)] transition-colors hover:bg-[var(--accent-gold-hover)]"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                    Re-import
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Share read-only link button */}
+          <div className="flex shrink-0 items-center gap-2">
+            {/* Dashboard shortcut */}
             {activeVillage && (
               <button
                 type="button"
-                onClick={() => setShareModalOpen(true)}
-                className="press-scale inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--border-gold)] hover:text-[var(--accent-gold-text)] sm:min-h-[38px]"
-                title="Share read-only progress link"
-              >
-                <Share2 className="h-3.5 w-3.5 text-[var(--accent-gold)]" aria-hidden="true" />
-                <span className="hidden sm:inline">Share</span>
-              </button>
-            )}
-
-            {/* Guide / Home toggle (when a village is loaded) */}
-            {activeVillage && (
-              <button
-                type="button"
-                onClick={() => setShowLanding((v) => !v)}
-                aria-pressed={showLanding}
+                onClick={() => {
+                  setMenuOpen(false);
+                  setShowLanding(false);
+                }}
+                aria-current={!showLanding ? 'page' : undefined}
                 className={`press-scale inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors sm:min-h-[38px] ${
-                  showLanding
+                  !showLanding
                     ? 'border-[var(--border-gold)] bg-[var(--accent-gold-soft)] text-[var(--accent-gold-text)]'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
                 }`}
-                title="Open home guide"
               >
-                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">{showLanding ? 'Dashboard' : 'Guide'}</span>
+                <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Dashboard</span>
               </button>
             )}
 
-            {/* Compact Tour replay button */}
-            <button
-              type="button"
-              onClick={handleStartTour}
-              className="press-scale inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--border-gold)] hover:text-[var(--accent-gold-text)] sm:min-h-[38px]"
-              title="Start interactive tour"
-            >
-              <Compass className="h-3.5 w-3.5 text-[var(--accent-gold)]" aria-hidden="true" />
-              <span className="hidden sm:inline">Tour</span>
-            </button>
-
-            {/* Upgrade Alerts bell button */}
-            <button
-              type="button"
-              onClick={() => setNotificationsOpen(true)}
-              aria-label="Open upgrade alerts settings"
-              className="press-scale relative inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--border-accent)] hover:text-[var(--text-primary)] sm:min-h-[38px]"
-              title="Upgrade alerts (Web Push, Discord, Email)"
-            >
-              <span className="relative inline-flex">
-                <Bell className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-                {alertsActive && (
-                  <span
-                    className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-[var(--accent-api)] ring-2 ring-[var(--bg-surface)]"
-                    aria-hidden="true"
-                  />
-                )}
-              </span>
-              <span className="hidden sm:inline">Alerts</span>
-            </button>
-
-            {/* Dual Theme Switcher (Healer Light <-> Night Witch Dark) */}
-            <ThemeToggle theme={theme} onToggle={handleToggleTheme} />
-
-            {/* Account pill (Sign in / Signed-in status + Sign out) */}
-            {user ? (
-              <div className="flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-1 pr-1.5 pl-2 text-xs sm:min-h-[38px]">
-                <span
-                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent-gold-soft)] font-display text-xs font-bold text-[var(--accent-gold-text)] ring-1 ring-[var(--border-gold)]"
-                  aria-hidden="true"
-                >
-                  {userInitial}
-                </span>
-                <span className="max-w-[110px] truncate font-semibold text-[var(--text-primary)] sm:max-w-[140px]">
-                  {user.displayName || user.email}
-                </span>
-                <span
-                  className="inline-flex items-center"
-                  title={
-                    syncState === 'saving'
-                      ? 'Saving to account...'
-                      : syncState === 'error'
-                        ? 'Sync error'
-                        : 'Synced to account'
-                  }
-                >
-                  {syncState === 'saving' ? (
-                    <Loader2
-                      className="h-3.5 w-3.5 animate-spin text-[var(--accent-gold)]"
-                      aria-label="Saving"
-                    />
-                  ) : syncState === 'error' ? (
-                    <CloudOff
-                      className="h-3.5 w-3.5 text-[var(--status-danger-text)]"
-                      aria-label="Sync error"
-                    />
-                  ) : (
-                    <Cloud
-                      className="h-3.5 w-3.5 text-[var(--status-success-text)]"
-                      aria-label="Synced"
-                    />
-                  )}
+            {/* Resync / Re-import pill */}
+            {activeVillage && (
+              <div
+                data-tour="import"
+                className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-2 py-1 text-xs sm:min-h-[38px] sm:px-2.5 ${
+                  isSyncStale || hasProbablyFinished
+                    ? 'border-[var(--status-warning)]/55 bg-[var(--status-warning)]/12 text-[var(--status-warning-text)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                }`}
+              >
+                <span className="hidden tabular-nums md:inline">
+                  Synced {formatRelativeTime(activeVillage.importedAt, now)}
                 </span>
                 <button
                   type="button"
-                  onClick={() => void handleSignOut()}
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-surface-raised)] hover:text-[var(--status-danger-text)]"
-                  aria-label="Sign out"
-                  title="Sign out"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setModalMode('reimport');
+                  }}
+                  className="press-scale inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-lg bg-[var(--accent-gold)] px-2.5 py-1 text-xs font-semibold text-[var(--text-on-accent)] transition-colors hover:bg-[var(--accent-gold-hover)]"
                 >
-                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Resync</span>
                 </button>
               </div>
-            ) : (
+            )}
+
+            {/* Burger menu containing village switcher, share, guide, tour, alerts, theme & account */}
+            <div ref={menuRef} className="relative">
               <button
                 type="button"
-                onClick={() => setAuthModalOpen(true)}
-                disabled={!authChecked && false}
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-gold)] bg-[var(--accent-gold-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-gold-text)] transition-colors hover:bg-[var(--accent-gold)] hover:text-[var(--text-on-accent)] sm:min-h-[38px]"
+                onClick={() => setMenuOpen((o) => !o)}
+                aria-expanded={menuOpen}
+                aria-haspopup="menu"
+                aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+                className="press-scale relative inline-flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] transition-colors hover:border-[var(--border-accent)] hover:bg-[var(--bg-surface-raised)] sm:h-[38px] sm:w-[38px]"
               >
-                <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Sign in</span>
+                {menuOpen ? (
+                  <X className="h-4.5 w-4.5" aria-hidden="true" />
+                ) : (
+                  <Menu className="h-4.5 w-4.5" aria-hidden="true" />
+                )}
+                {!menuOpen && (alertsActive || syncState === 'error') && (
+                  <span
+                    className={`absolute top-1.5 right-1.5 h-2 w-2 rounded-full ring-2 ring-[var(--bg-surface)] ${
+                      syncState === 'error' ? 'bg-[var(--status-danger)]' : 'bg-[var(--accent-api)]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                )}
               </button>
-            )}
+
+              {menuOpen && (
+                <div
+                  role="menu"
+                  className="panel-enter absolute right-0 mt-2 w-72 max-w-[calc(100vw-1.5rem)] origin-top-right divide-y divide-[var(--border-subtle)] rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl shadow-black/40"
+                >
+                  {/* Village switcher section */}
+                  {activeVillage && (
+                    <div className="p-3">
+                      <div className="mb-1.5 text-[11px] font-medium text-[var(--text-muted)]">
+                        Active village
+                      </div>
+                      <div className="flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-well)] px-2.5 py-1.5">
+                        <select
+                          aria-label="Select village"
+                          value={activeVillage.id}
+                          onChange={(e) => {
+                            setStore((prev) => ({ ...prev, activeVillageId: e.target.value }));
+                            setTargetHallOverride(null);
+                            setApiSyncError(null);
+                            setShowLanding(false);
+                            setMenuOpen(false);
+                          }}
+                          className="min-w-0 flex-1 cursor-pointer truncate bg-transparent text-xs font-semibold text-[var(--text-primary)] focus:outline-none"
+                        >
+                          {villagesList.map((v) => (
+                            <option
+                              key={v.id}
+                              value={v.id}
+                              className="bg-[var(--bg-surface)] text-[var(--text-primary)]"
+                            >
+                              {v.name ?? v.tag ?? v.id} (TH{v.townHall.value})
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            setModalMode('add');
+                          }}
+                          className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-surface-raised)] hover:text-[var(--accent-gold-text)]"
+                          title="Add another village"
+                          aria-label="Add another village"
+                        >
+                          <Plus className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            void handleDeleteVillage();
+                          }}
+                          className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-raised)] hover:text-[var(--status-danger-text)]"
+                          title="Remove current village"
+                          aria-label="Remove current village"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Quick navigation & tools */}
+                  <div className="space-y-0.5 p-2">
+                    {activeVillage && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setShowLanding((v) => !v);
+                        }}
+                        className="flex min-h-[40px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-raised)]"
+                      >
+                        <BookOpen className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
+                        <span>{showLanding ? 'Back to dashboard' : 'Home guide'}</span>
+                      </button>
+                    )}
+
+                    {activeVillage && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setShareModalOpen(true);
+                        }}
+                        className="flex min-h-[40px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-raised)]"
+                      >
+                        <Share2 className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
+                        <span>Share progress link</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setNotificationsOpen(true);
+                      }}
+                      className="flex min-h-[40px] w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-raised)]"
+                    >
+                      <span className="inline-flex items-center gap-2.5">
+                        <Bell className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+                        <span>Upgrade alerts</span>
+                      </span>
+                      {alertsActive && (
+                        <span className="rounded-full bg-[var(--accent-api-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-api-text)]">
+                          On
+                        </span>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        handleStartTour();
+                      }}
+                      className="flex min-h-[40px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-raised)]"
+                    >
+                      <Compass className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
+                      <span>Interactive tour</span>
+                    </button>
+                  </div>
+
+                  {/* Appearance */}
+                  <div className="flex items-center justify-between px-3 py-2.5">
+                    <span className="text-xs font-medium text-[var(--text-secondary)]">Theme</span>
+                    <ThemeToggle theme={theme} onToggle={handleToggleTheme} />
+                  </div>
+
+                  {/* Account section */}
+                  <div className="p-3">
+                    {user ? (
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span
+                            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--accent-gold-soft)] font-display text-xs font-bold text-[var(--accent-gold-text)] ring-1 ring-[var(--border-gold)]"
+                            aria-hidden="true"
+                          >
+                            {userInitial}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                              {user.displayName || user.email}
+                            </div>
+                            <div className="flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
+                              {syncState === 'saving' ? (
+                                <>
+                                  <Loader2 className="h-3 w-3 animate-spin text-[var(--accent-gold)]" />
+                                  <span>Saving…</span>
+                                </>
+                              ) : syncState === 'error' ? (
+                                <>
+                                  <CloudOff className="h-3 w-3 text-[var(--status-danger-text)]" />
+                                  <span>Sync error</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Cloud className="h-3 w-3 text-[var(--status-success-text)]" />
+                                  <span>Account synced</span>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            void handleSignOut();
+                          }}
+                          className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-well)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--status-danger)]/50 hover:text-[var(--status-danger-text)]"
+                        >
+                          <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Sign out</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setAuthModalOpen(true);
+                        }}
+                        disabled={!authChecked && false}
+                        className="flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-gold)] bg-[var(--accent-gold-soft)] px-3 py-2 text-xs font-semibold text-[var(--accent-gold-text)] transition-colors hover:bg-[var(--accent-gold)] hover:text-[var(--text-on-accent)]"
+                      >
+                        <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Sign in / Create account</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </header>
