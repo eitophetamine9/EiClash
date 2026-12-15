@@ -38,6 +38,8 @@ services:
         sync: false
       - key: COC_API_KEY
         sync: false
+      - key: COC_PROXY_URL
+        sync: false
       - key: COC_POLL_ENABLED
         value: "true"
       - key: VAPID_PUBLIC_KEY
