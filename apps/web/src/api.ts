@@ -772,3 +772,46 @@ export function decodeShareSnapshot(encoded: string): ClientShareSnapshot | null
     return null;
   }
 }
+
+// ------------------------------------------------- Builder Base & Summary ---
+
+export interface BuilderBaseSectionResponse {
+  villageId: string;
+  builderHall: number | null;
+  hasBuilderBase: boolean;
+  builders: number;
+  progress: unknown;
+  activeUpgrades: Village['upgrades'];
+  groups: Village['groups'];
+  updatedAt: string;
+}
+
+export interface VillageSummaryResponse {
+  villageId: string;
+  townHall: number;
+  builderHall: number | null;
+  hasBuilderBase: boolean;
+  home: unknown;
+  builderBase: unknown;
+  updatedAt: string;
+}
+
+export async function fetchBuilderBaseSection(
+  villageId: string,
+  fetchImpl?: FetchLike,
+): Promise<BuilderBaseSectionResponse> {
+  const encodedId = encodeURIComponent(villageId);
+  return apiRequest<BuilderBaseSectionResponse>(`/api/villages/${encodedId}/builder-base`, {
+    fetchImpl,
+  });
+}
+
+export async function fetchVillageSummary(
+  villageId: string,
+  fetchImpl?: FetchLike,
+): Promise<VillageSummaryResponse> {
+  const encodedId = encodeURIComponent(villageId);
+  return apiRequest<VillageSummaryResponse>(`/api/villages/${encodedId}/summary`, {
+    fetchImpl,
+  });
+}

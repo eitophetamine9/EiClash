@@ -25,10 +25,10 @@ import {
   cancelUpgrade,
   completeUpgrade,
   dismissUpgrade,
+  formatPercent,
   formatRelativeTime,
   getItem,
   getItemMultipliers,
-  parseExport,
   reconcileReimport,
   startUpgrade,
   type Category,
@@ -67,7 +67,6 @@ import {
   idMap as bundledIdMap,
 } from './data';
 import { useScrollProgress } from './hooks/useScrollReveal';
-import { buildSampleExportJson } from './sampleExport';
 import {
   dismissStaleNudgeFor24h,
   evaluateStaleStatus,
@@ -301,15 +300,24 @@ export default function App() {
       : (activeVillage?.townHall.value ?? 1);
   const selectedHall = targetHallOverride ?? currentHallForMode;
 
-  const progress = useMemo(() => {
+  const hasBuilderBase = useMemo(() => {
+    if (!activeVillage) return false;
+    return (
+      activeVillage.builderHall !== undefined ||
+      activeVillage.groups.some((g) => g.village === 'builderBase') ||
+      activeVillage.upgrades.some((u) => u.village === 'builderBase')
+    );
+  }, [activeVillage]);
+
+  const homeProgress = useMemo(() => {
     if (!activeVillage) return null;
     return calculateProgress(activeVillage, {
       dataset: gameData.dataset,
       discounts: gameData.discountConfig,
       discountSelection: activeDiscounts,
       now,
-      villageType,
-      targetHall: selectedHall,
+      villageType: 'home',
+      targetHall: villageType === 'home' ? selectedHall : activeVillage.townHall.value,
     });
   }, [
     activeVillage,
@@ -320,6 +328,30 @@ export default function App() {
     villageType,
     selectedHall,
   ]);
+
+  const builderBaseProgress = useMemo(() => {
+    if (!activeVillage || !hasBuilderBase) return null;
+    return calculateProgress(activeVillage, {
+      dataset: gameData.dataset,
+      discounts: gameData.discountConfig,
+      discountSelection: activeDiscounts,
+      now,
+      villageType: 'builderBase',
+      targetHall:
+        villageType === 'builderBase' ? selectedHall : (activeVillage.builderHall?.value ?? 1),
+    });
+  }, [
+    activeVillage,
+    hasBuilderBase,
+    activeDiscounts,
+    gameData.dataset,
+    gameData.discountConfig,
+    now,
+    villageType,
+    selectedHall,
+  ]);
+
+  const progress = villageType === 'builderBase' ? builderBaseProgress : homeProgress;
 
   const staleEval = useMemo(
     () => (activeVillage ? evaluateStaleStatus(activeVillage, now) : null),
@@ -438,20 +470,14 @@ export default function App() {
     setNotice(`Imported ${incoming.name ?? incoming.id} (TH${incoming.townHall.value})`);
   };
 
-  const handleLoadSample = () => {
-    const sample = buildSampleExportJson(Date.now());
-    const parsed = parseExport(sample, {
-      dataset: gameData.dataset,
-      idMap: gameData.idMap,
-      now: Date.now(),
-    });
-    if (!parsed.ok) return;
-    handleImport({ ...parsed.village, name: 'Sample TH12 Village' }, 'onboarding');
-  };
-
   const handleStartTour = () => {
     if (!activeVillage) {
-      handleLoadSample();
+      setShowLanding(true);
+      setNotice('Import your village JSON export first to start the interactive tour.');
+      window.setTimeout(() => {
+        document.getElementById('import-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+      return;
     }
     setShowLanding(false);
     setTourOpen(true);
@@ -875,6 +901,36 @@ export default function App() {
                         role="menuitem"
                         onClick={() => {
                           setMenuOpen(false);
+                          setShowLanding(false);
+                          handleSwitchVillageType('builderBase');
+                        }}
+                        className="flex min-h-[40px] w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-raised)]"
+                      >
+                        <span className="inline-flex items-center gap-2.5">
+                          <GameAsset
+                            src={getBuilderHallAssetUrl(activeVillage.builderHall?.value ?? 1)}
+                            alt=""
+                            width={18}
+                            height={18}
+                            category="townhall"
+                            decorative
+                          />
+                          <span>Builder Base</span>
+                        </span>
+                        <span className="text-[11px] font-medium text-[var(--text-muted)] tabular-nums">
+                          {hasBuilderBase && activeVillage.builderHall
+                            ? `BH${activeVillage.builderHall.value}`
+                            : 'Setup'}
+                        </span>
+                      </button>
+                    )}
+
+                    {activeVillage && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMenuOpen(false);
                           setShowLanding((v) => !v);
                         }}
                         className="flex min-h-[40px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-raised)]"
@@ -1042,16 +1098,21 @@ export default function App() {
           </div>
         )}
 
-        {!activeVillage || !progress || showLanding ? (
+        {!activeVillage || !homeProgress || showLanding ? (
           <LandingPage
             dataset={gameData.dataset}
             idMap={gameData.idMap}
             isSignedIn={Boolean(user)}
-            hasActiveVillage={Boolean(activeVillage && progress)}
+            activeVillage={activeVillage}
+            homeProgress={homeProgress}
+            builderBaseProgress={builderBaseProgress}
+            hasBuilderBase={hasBuilderBase}
             onImport={handleImport}
-            onLoadSample={handleLoadSample}
             onStartTour={handleStartTour}
-            onReturnToDashboard={() => setShowLanding(false)}
+            onOpenDashboard={(vt) => {
+              if (vt) handleSwitchVillageType(vt);
+              setShowLanding(false);
+            }}
           />
         ) : (
           <div className="space-y-6">
@@ -1133,7 +1194,9 @@ export default function App() {
                     decorative
                   />
                   <span>Home Village</span>
-                  <span className="opacity-85 tabular-nums">TH{activeVillage.townHall.value}</span>
+                  <span className="opacity-85 tabular-nums">
+                    TH{activeVillage.townHall.value} · {formatPercent(homeProgress.percent)}
+                  </span>
                   {homeActiveTimers > 0 && (
                     <span
                       className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none font-bold tabular-nums ${
@@ -1168,7 +1231,9 @@ export default function App() {
                   />
                   <span>Builder Base</span>
                   <span className="opacity-85 tabular-nums">
-                    BH{activeVillage.builderHall?.value ?? 1}
+                    {hasBuilderBase && builderBaseProgress
+                      ? `BH${activeVillage.builderHall?.value ?? 1} · ${formatPercent(builderBaseProgress.percent)}`
+                      : 'Not unlocked'}
                   </span>
                   {builderActiveTimers > 0 && (
                     <span
@@ -1185,70 +1250,107 @@ export default function App() {
               </div>
             </div>
 
-            <ProgressOverview
-              progress={progress}
-              maxHall={
-                villageType === 'builderBase'
-                  ? gameData.dataset.maxHall.builderBase
-                  : gameData.dataset.maxHall.home
-              }
-              selectedHall={selectedHall}
-              onSelectHall={setTargetHallOverride}
-              selectedCategory={selectedCategory}
-              onSelectCategory={(cat) => setSelectedCategory(cat)}
-            />
+            {villageType === 'builderBase' && (!hasBuilderBase || !progress) ? (
+              <section
+                aria-label="Builder Base section"
+                className="flex flex-col items-center gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-10 text-center shadow-[var(--shadow-card)]"
+              >
+                <GameAsset
+                  src={getBuilderHallAssetUrl(1)}
+                  alt="Builder Hall"
+                  width={72}
+                  height={72}
+                  category="townhall"
+                  heroPedestal
+                />
+                <div className="max-w-md space-y-1.5">
+                  <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
+                    No Builder Base data in this export yet
+                  </h2>
+                  <p className="text-xs text-[var(--text-secondary)] sm:text-sm">
+                    Builder Base unlocks at Town Hall 4 and is included automatically in your
+                    in-game JSON export (<code>buildings2</code>, <code>units2</code>,{' '}
+                    <code>heroes2</code>). Re-import once unlocked to track Builder Hall, Star Lab,
+                    Battle Machine, Battle Copter, and Builder Base timers.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setModalMode('reimport')}
+                  className="press-scale inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl bg-[var(--accent-gold)] px-4 py-2 text-xs font-semibold text-[var(--text-on-accent)] hover:bg-[var(--accent-gold-hover)]"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Re-import village export
+                </button>
+              </section>
+            ) : progress ? (
+              <>
+                <ProgressOverview
+                  progress={progress}
+                  maxHall={
+                    villageType === 'builderBase'
+                      ? gameData.dataset.maxHall.builderBase
+                      : gameData.dataset.maxHall.home
+                  }
+                  selectedHall={selectedHall}
+                  onSelectHall={setTargetHallOverride}
+                  selectedCategory={selectedCategory}
+                  onSelectCategory={(cat) => setSelectedCategory(cat)}
+                />
 
-            <ApiSyncBar
-              village={activeVillage as ApiSyncedVillage}
-              now={now}
-              isSignedIn={Boolean(user)}
-              syncStatus={syncStatus}
-              serverOffline={serverOffline}
-              syncing={apiSyncing}
-              savingTag={savingTag}
-              cacheExpiresAt={syncCacheUntil[activeVillage.id] ?? null}
-              syncError={apiSyncError}
-              onSaveTag={handleSaveTag}
-              onSyncFromApi={() => void handleSyncFromApi()}
-              onReimport={() => setModalMode('reimport')}
-              onOpenAuth={() => setAuthModalOpen(true)}
-            />
+                <ApiSyncBar
+                  village={activeVillage as ApiSyncedVillage}
+                  now={now}
+                  isSignedIn={Boolean(user)}
+                  syncStatus={syncStatus}
+                  serverOffline={serverOffline}
+                  syncing={apiSyncing}
+                  savingTag={savingTag}
+                  cacheExpiresAt={syncCacheUntil[activeVillage.id] ?? null}
+                  syncError={apiSyncError}
+                  onSaveTag={handleSaveTag}
+                  onSyncFromApi={() => void handleSyncFromApi()}
+                  onReimport={() => setModalMode('reimport')}
+                  onOpenAuth={() => setAuthModalOpen(true)}
+                />
 
-            <DiscountBar
-              config={gameData.discountConfig}
-              selection={activeDiscounts}
-              villageType={villageType}
-              onChange={handleDiscountChange}
-            />
+                <DiscountBar
+                  config={gameData.discountConfig}
+                  selection={activeDiscounts}
+                  villageType={villageType}
+                  onChange={handleDiscountChange}
+                />
 
-            <ActiveTimers
-              upgrades={activeVillage.upgrades}
-              dataset={gameData.dataset}
-              now={now}
-              villageType={villageType}
-              onComplete={handleCompleteUpgrade}
-              onCancel={handleCancelUpgrade}
-              onDismiss={handleDismissUpgrade}
-            />
+                <ActiveTimers
+                  upgrades={activeVillage.upgrades}
+                  dataset={gameData.dataset}
+                  now={now}
+                  villageType={villageType}
+                  onComplete={handleCompleteUpgrade}
+                  onCancel={handleCancelUpgrade}
+                  onDismiss={handleDismissUpgrade}
+                />
 
-            <TimelinePlanner
-              village={activeVillage}
-              progress={progress}
-              dataset={gameData.dataset}
-              discounts={gameData.discountConfig}
-              discountSelection={activeDiscounts}
-              villageType={villageType}
-              now={now}
-            />
+                <TimelinePlanner
+                  village={activeVillage}
+                  progress={progress}
+                  dataset={gameData.dataset}
+                  discounts={gameData.discountConfig}
+                  discountSelection={activeDiscounts}
+                  villageType={villageType}
+                  now={now}
+                />
 
-            <UpgradeBrowser
-              items={progress.items}
-              selectedCategory={selectedCategory}
-              onSelectCategory={setSelectedCategory}
-              onStartUpgrade={handleStartUpgrade}
-              villageGroups={activeVillage.groups}
-              activeUpgrades={activeVillage.upgrades}
-            />
+                <UpgradeBrowser
+                  items={progress.items}
+                  selectedCategory={selectedCategory}
+                  onSelectCategory={setSelectedCategory}
+                  onStartUpgrade={handleStartUpgrade}
+                  villageGroups={activeVillage.groups}
+                  activeUpgrades={activeVillage.upgrades}
+                />
+              </>
+            ) : null}
 
             <UnknownIdsPanel
               unknownIds={activeVillage.unknownIds}
