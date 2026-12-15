@@ -4,6 +4,7 @@ import {
   parseApiPlayer,
   type ApiPlayerPayload,
 } from '@eiclashtracker/core';
+import { ProxyAgent, fetch as undiciFetch, type RequestInit as UndiciRequestInit } from 'undici';
 
 export type CocApiErrorCode =
   | 'API_NOT_CONFIGURED'
@@ -45,6 +46,8 @@ export interface FetchPlayerResult {
 
 export interface CocApiClientOptions {
   apiKey?: string;
+  /** Optional HTTP/HTTPS static-IP proxy URL (e.g. Webshare/Fixie) for platforms with dynamic egress IPs. */
+  proxyUrl?: string;
   baseUrl?: string;
   maxRps?: number;
   fetchFn?: typeof fetch;
@@ -102,6 +105,7 @@ export class CocApiClient {
   private readonly baseUrl: string;
   private readonly maxRps: number;
   private readonly fetchFn: typeof fetch;
+  private readonly proxyAgent: ProxyAgent | undefined;
   private readonly nowFn: () => number;
   private readonly sleepFn: (ms: number) => Promise<void>;
   private readonly maxRetries: number;
@@ -133,7 +137,18 @@ export class CocApiClient {
       typeof options.maxRps === 'number' && Number.isFinite(options.maxRps) && options.maxRps > 0
         ? options.maxRps
         : DEFAULT_MAX_RPS;
-    this.fetchFn = options.fetchFn ?? globalThis.fetch.bind(globalThis);
+    const trimmedProxy = options.proxyUrl?.trim();
+    if (trimmedProxy && !options.fetchFn) {
+      this.proxyAgent = new ProxyAgent(trimmedProxy);
+      const agent = this.proxyAgent;
+      this.fetchFn = (input, init) =>
+        undiciFetch(input as string | URL, {
+          ...(init as UndiciRequestInit),
+          dispatcher: agent,
+        }) as unknown as Promise<Response>;
+    } else {
+      this.fetchFn = options.fetchFn ?? globalThis.fetch.bind(globalThis);
+    }
     this.nowFn = options.nowFn ?? (() => Date.now());
     this.sleepFn =
       options.sleepFn ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
@@ -174,6 +189,12 @@ export class CocApiClient {
 
   clearCache(): void {
     this.cache.clear();
+  }
+
+  async close(): Promise<void> {
+    if (this.proxyAgent) {
+      await this.proxyAgent.close();
+    }
   }
 
   private acquireToken(): Promise<void> {

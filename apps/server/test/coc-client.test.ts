@@ -216,4 +216,13 @@ describe('CocApiClient', () => {
     expect(client.getStatus().healthy).toBe(true);
     expect(client.getStatus().circuitOpenUntil).toBeNull();
   });
+
+  it('accepts proxyUrl to build an undici ProxyAgent and closes cleanly', async () => {
+    const client = new CocApiClient({
+      apiKey: 'secret',
+      proxyUrl: 'http://user:pass@23.26.71.145:8080',
+    });
+    expect(client.isConfigured()).toBe(true);
+    await client.close();
+  });
 });

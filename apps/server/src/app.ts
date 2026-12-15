@@ -50,6 +50,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     options.cocClient ??
     new CocApiClient({
       apiKey: config.cocApiKey,
+      proxyUrl: config.cocProxyUrl,
       baseUrl: config.cocApiBaseUrl,
       maxRps: config.cocApiMaxRps,
       nowFn: options.nowFn,
