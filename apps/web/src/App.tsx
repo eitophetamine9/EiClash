@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   Bell,
   BookOpen,
   Check,
+  Clock,
   Cloud,
   CloudOff,
   Compass,
@@ -12,6 +14,7 @@ import {
   LogOut,
   Plus,
   RefreshCw,
+  Share2,
   Trash2,
 } from 'lucide-react';
 import {
@@ -25,10 +28,11 @@ import {
   parseExport,
   reconcileReimport,
   startUpgrade,
-  upgradeStatus,
   type Category,
   type DiscountSelection,
+  type UpgradeKind,
   type Village,
+  type VillageType,
 } from '@eiclashtracker/core';
 import {
   ApiError,
@@ -53,7 +57,7 @@ import {
   type MigratePayloadItem,
   type SyncStatus,
 } from './api';
-import { BRAND_ICON_URL } from './assets';
+import { BRAND_ICON_URL, getBuilderHallAssetUrl, getTownHallAssetUrl } from './assets';
 import {
   dataset as bundledDataset,
   discountConfig as bundledDiscountConfig,
@@ -61,6 +65,11 @@ import {
 } from './data';
 import { useScrollProgress } from './hooks/useScrollReveal';
 import { buildSampleExportJson } from './sampleExport';
+import {
+  dismissStaleNudgeFor24h,
+  evaluateStaleStatus,
+  isStaleNudgeDismissed,
+} from './stale';
 import {
   loadStore,
   removeVillage,
@@ -84,25 +93,32 @@ import { MigrationBanner } from './components/MigrationBanner';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { NotificationsModal } from './components/NotificationsModal';
 import { ProgressOverview } from './components/ProgressOverview';
+import { ShareModal } from './components/ShareModal';
+import { detectShareRoute, SharedVillageView, type ShareRoute } from './components/SharedVillageView';
 import { ThemeToggle } from './components/ThemeToggle';
+import { TimelinePlanner } from './components/TimelinePlanner';
 import { UnknownIdsPanel } from './components/UnknownIdsPanel';
 import { UpgradeBrowser } from './components/UpgradeBrowser';
-
-const STALE_SYNC_THRESHOLD_MS = 24 * 60 * 60 * 1000;
 
 type SyncState = 'idle' | 'saving' | 'saved' | 'error';
 
 export default function App() {
+  const [shareRoute, setShareRoute] = useState<ShareRoute | null>(() =>
+    typeof window !== 'undefined' ? detectShareRoute(window.location) : null,
+  );
   const [boot] = useState(() => loadStore());
   const [store, setStore] = useState<LocalStoreState>(boot.state);
   const [now, setNow] = useState(() => Date.now());
   const [modalMode, setModalMode] = useState<'reimport' | 'add' | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
   const [alertsActive, setAlertsActive] = useState(false);
   const [theme, setTheme] = useState<ThemeMode>(() => resolveInitialTheme());
+  const [villageType, setVillageType] = useState<VillageType>('home');
   const [selectedCategory, setSelectedCategory] = useState<Category | 'all'>('all');
   const [targetHallOverride, setTargetHallOverride] = useState<number | null>(null);
+  const [staleDismissTick, setStaleDismissTick] = useState(0);
   const [notice, setNotice] = useState<string | null>(boot.recoveredFromError ?? null);
   const [showLanding, setShowLanding] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
@@ -276,7 +292,11 @@ export default function App() {
     ? (store.discounts[activeVillage.id] ?? {})
     : {};
 
-  const selectedHall = targetHallOverride ?? activeVillage?.townHall.value ?? 1;
+  const currentHallForMode =
+    villageType === 'builderBase'
+      ? (activeVillage?.builderHall?.value ?? 1)
+      : (activeVillage?.townHall.value ?? 1);
+  const selectedHall = targetHallOverride ?? currentHallForMode;
 
   const progress = useMemo(() => {
     if (!activeVillage) return null;
@@ -285,19 +305,51 @@ export default function App() {
       discounts: gameData.discountConfig,
       discountSelection: activeDiscounts,
       now,
-      villageType: 'home',
+      villageType,
       targetHall: selectedHall,
     });
-  }, [activeVillage, activeDiscounts, gameData.dataset, gameData.discountConfig, now, selectedHall]);
+  }, [
+    activeVillage,
+    activeDiscounts,
+    gameData.dataset,
+    gameData.discountConfig,
+    now,
+    villageType,
+    selectedHall,
+  ]);
 
-  const hasProbablyFinished = useMemo(() => {
-    if (!activeVillage) return false;
-    return activeVillage.upgrades.some((u) => upgradeStatus(u, now) === 'probably_finished');
-  }, [activeVillage, now]);
+  const staleEval = useMemo(
+    () => (activeVillage ? evaluateStaleStatus(activeVillage, now) : null),
+    [activeVillage, now],
+  );
 
-  const isSyncStale = activeVillage
-    ? now - activeVillage.importedAt > STALE_SYNC_THRESHOLD_MS
-    : false;
+  const staleNudgeVisible = useMemo(() => {
+    if (!activeVillage || !staleEval || !staleEval.shouldNudge) return false;
+    void staleDismissTick;
+    return !isStaleNudgeDismissed(activeVillage.id, now);
+  }, [activeVillage, staleEval, staleDismissTick, now]);
+
+  const isSyncStale = Boolean(staleEval && staleEval.severity !== 'fresh');
+  const hasProbablyFinished = Boolean(staleEval && staleEval.probablyFinishedCount > 0);
+
+  const handleSwitchVillageType = (next: VillageType) => {
+    setVillageType(next);
+    setTargetHallOverride(null);
+    setSelectedCategory('all');
+  };
+
+  const handleDismissStaleNudge = () => {
+    if (!activeVillage) return;
+    dismissStaleNudgeFor24h(activeVillage.id, Date.now());
+    setStaleDismissTick((t) => t + 1);
+  };
+
+  const handleExitShareView = () => {
+    if (typeof window !== 'undefined') {
+      window.history.pushState(null, '', '/');
+    }
+    setShareRoute(null);
+  };
 
   const handleAuthSuccess = async (authenticatedUser: ApiUser, mode: 'login' | 'register') => {
     setAuthModalOpen(false);
@@ -479,7 +531,12 @@ export default function App() {
     void syncVillageToServer(activeVillage, sel);
   };
 
-  const handleStartUpgrade = (groupUid: string, itemId: number, instant: boolean) => {
+  const handleStartUpgrade = (
+    groupUid: string,
+    itemId: number,
+    instant: boolean,
+    kind: UpgradeKind = 'level',
+  ) => {
     if (!activeVillage) return;
     const item = getItem(gameData.dataset, itemId);
     const mult = item
@@ -491,6 +548,7 @@ export default function App() {
     const started = startUpgrade(activeVillage, gameData.dataset, {
       groupUid,
       now: ts,
+      kind,
       timeMultiplier: mult.time,
     });
     if (!started.ok || !started.upgrade) {
@@ -498,19 +556,22 @@ export default function App() {
       return;
     }
 
+    const stepLabel =
+      started.upgrade.kind === 'supercharge'
+        ? `Supercharge ${started.upgrade.fromLevel} → ${started.upgrade.toLevel}`
+        : `Lv ${started.upgrade.fromLevel} → ${started.upgrade.toLevel}`;
+
     if (instant) {
       const done = completeUpgrade(started.village, started.upgrade.id, ts, 'manual');
       if (done.ok) {
         updateActiveVillage(done.village);
-        setNotice(`Upgraded ${item?.name ?? 'item'} to Lv ${started.upgrade.toLevel}`);
+        setNotice(`Upgraded ${item?.name ?? 'item'} (${stepLabel})`);
         return;
       }
     }
 
     updateActiveVillage(started.village);
-    setNotice(
-      `Started ${item?.name ?? 'item'} Lv ${started.upgrade.fromLevel} → ${started.upgrade.toLevel}`,
-    );
+    setNotice(`Started ${item?.name ?? 'item'} ${stepLabel}`);
   };
 
   const handleCompleteUpgrade = (upgradeId: string) => {
@@ -568,6 +629,30 @@ export default function App() {
   };
 
   const userInitial = (user?.displayName || user?.email || '?').charAt(0).toUpperCase();
+
+  // Read-only shared village route (/share/:token or /#share=...)
+  if (shareRoute) {
+    return (
+      <SharedVillageView
+        route={shareRoute}
+        dataset={gameData.dataset}
+        discountConfig={gameData.discountConfig}
+        datasetSource={gameData.source}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
+        onTrackOwn={handleExitShareView}
+      />
+    );
+  }
+
+  const homeActiveTimers = activeVillage
+    ? activeVillage.upgrades.filter((u) => u.village === 'home' && u.status === 'in_progress').length
+    : 0;
+  const builderActiveTimers = activeVillage
+    ? activeVillage.upgrades.filter(
+        (u) => u.village === 'builderBase' && u.status === 'in_progress',
+      ).length
+    : 0;
 
   return (
     <div className="hearth-backdrop flex min-h-dvh flex-col">
@@ -674,6 +759,19 @@ export default function App() {
                   </button>
                 </div>
               </div>
+            )}
+
+            {/* Share read-only link button */}
+            {activeVillage && (
+              <button
+                type="button"
+                onClick={() => setShareModalOpen(true)}
+                className="press-scale inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--border-gold)] hover:text-[var(--accent-gold-text)] sm:min-h-[38px]"
+                title="Share read-only progress link"
+              >
+                <Share2 className="h-3.5 w-3.5 text-[var(--accent-gold)]" aria-hidden="true" />
+                <span className="hidden sm:inline">Share</span>
+              </button>
             )}
 
             {/* Guide / Home toggle (when a village is loaded) */}
@@ -839,34 +937,143 @@ export default function App() {
           />
         ) : (
           <div className="space-y-6">
-            {/* Re-import nudge banner when export is old or timers finished */}
-            {(isSyncStale || hasProbablyFinished) && (
-              <div className="flex flex-col gap-3 rounded-2xl border border-[var(--status-warning)]/45 bg-[var(--status-warning)]/12 px-4 py-3.5 text-sm text-[var(--status-warning-text)] sm:flex-row sm:items-center sm:justify-between">
+            {/* Stale-data inactivity & finished-timer nudge banner */}
+            {staleNudgeVisible && staleEval && (
+              <div
+                className={`flex flex-col gap-3 rounded-2xl border px-4 py-3.5 text-sm sm:flex-row sm:items-center sm:justify-between ${
+                  staleEval.severity === 'stale'
+                    ? 'border-[var(--status-danger)]/50 bg-[var(--status-danger)]/10 text-[var(--status-danger-text)]'
+                    : 'border-[var(--status-warning)]/45 bg-[var(--status-warning)]/12 text-[var(--status-warning-text)]'
+                }`}
+              >
                 <div className="flex items-start gap-2.5">
-                  <AlertCircle
-                    className="mt-0.5 h-4 w-4 shrink-0 text-[var(--status-warning)]"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    {hasProbablyFinished
-                      ? 'One or more timers have passed their end time. Confirm them below or paste a fresh export to sync.'
-                      : `Your village export was imported ${formatRelativeTime(activeVillage.importedAt, now)}. Re-import from the game to keep building levels and timers accurate.`}
-                  </span>
+                  {staleEval.severity === 'stale' ? (
+                    <AlertTriangle
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[var(--status-danger)]"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <AlertCircle
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[var(--status-warning)]"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <div>
+                    <div className="font-display font-bold">{staleEval.headline}</div>
+                    <p className="mt-0.5 text-xs opacity-90">{staleEval.detail}</p>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setModalMode('reimport')}
-                  className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 self-start rounded-xl bg-[var(--status-warning)] px-3.5 py-2 text-xs font-semibold text-[var(--text-on-accent)] transition-colors hover:bg-[var(--status-warning-hover)] sm:min-h-[36px] sm:self-auto"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  Paste new export
-                </button>
+                <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={handleDismissStaleNudge}
+                    className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-current/25 bg-[var(--bg-surface)]/70 px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-[var(--bg-surface)] sm:min-h-[36px]"
+                  >
+                    <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                    Remind me tomorrow
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModalMode('reimport')}
+                    className={`inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-[var(--text-on-accent)] transition-colors sm:min-h-[36px] ${
+                      staleEval.severity === 'stale'
+                        ? 'bg-[var(--status-danger)] hover:opacity-90'
+                        : 'bg-[var(--status-warning)] hover:bg-[var(--status-warning-hover)]'
+                    }`}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    Re-import now
+                  </button>
+                </div>
               </div>
             )}
 
+            {/* Home Village <-> Builder Base segmented toggle */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div
+                role="tablist"
+                aria-label="Switch between Home Village and Builder Base"
+                className="inline-flex rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 shadow-[var(--shadow-card)]"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={villageType === 'home'}
+                  onClick={() => handleSwitchVillageType('home')}
+                  className={`inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors sm:min-h-[38px] ${
+                    villageType === 'home'
+                      ? 'bg-[var(--accent-gold)] text-[var(--text-on-accent)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <GameAsset
+                    src={getTownHallAssetUrl(activeVillage.townHall.value)}
+                    alt=""
+                    width={24}
+                    height={24}
+                    category="townhall"
+                    decorative
+                  />
+                  <span>Home Village</span>
+                  <span className="opacity-85 tabular-nums">TH{activeVillage.townHall.value}</span>
+                  {homeActiveTimers > 0 && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none font-bold tabular-nums ${
+                        villageType === 'home'
+                          ? 'bg-black/20 text-[var(--text-on-accent)]'
+                          : 'bg-[var(--accent-gold-soft)] text-[var(--accent-gold-text)]'
+                      }`}
+                    >
+                      {homeActiveTimers}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={villageType === 'builderBase'}
+                  onClick={() => handleSwitchVillageType('builderBase')}
+                  className={`inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors sm:min-h-[38px] ${
+                    villageType === 'builderBase'
+                      ? 'bg-[var(--accent-gold)] text-[var(--text-on-accent)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <GameAsset
+                    src={getBuilderHallAssetUrl(activeVillage.builderHall?.value ?? 1)}
+                    alt=""
+                    width={24}
+                    height={24}
+                    category="townhall"
+                    decorative
+                  />
+                  <span>Builder Base</span>
+                  <span className="opacity-85 tabular-nums">
+                    BH{activeVillage.builderHall?.value ?? 1}
+                  </span>
+                  {builderActiveTimers > 0 && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none font-bold tabular-nums ${
+                        villageType === 'builderBase'
+                          ? 'bg-black/20 text-[var(--text-on-accent)]'
+                          : 'bg-[var(--accent-gold-soft)] text-[var(--accent-gold-text)]'
+                      }`}
+                    >
+                      {builderActiveTimers}
+                    </span>
+                  )}
+                </button>
+              </div>
+            </div>
+
             <ProgressOverview
               progress={progress}
-              maxHall={gameData.dataset.maxHall.home}
+              maxHall={
+                villageType === 'builderBase'
+                  ? gameData.dataset.maxHall.builderBase
+                  : gameData.dataset.maxHall.home
+              }
               selectedHall={selectedHall}
               onSelectHall={setTargetHallOverride}
               selectedCategory={selectedCategory}
@@ -892,6 +1099,7 @@ export default function App() {
             <DiscountBar
               config={gameData.discountConfig}
               selection={activeDiscounts}
+              villageType={villageType}
               onChange={handleDiscountChange}
             />
 
@@ -899,9 +1107,20 @@ export default function App() {
               upgrades={activeVillage.upgrades}
               dataset={gameData.dataset}
               now={now}
+              villageType={villageType}
               onComplete={handleCompleteUpgrade}
               onCancel={handleCancelUpgrade}
               onDismiss={handleDismissUpgrade}
+            />
+
+            <TimelinePlanner
+              village={activeVillage}
+              progress={progress}
+              dataset={gameData.dataset}
+              discounts={gameData.discountConfig}
+              discountSelection={activeDiscounts}
+              villageType={villageType}
+              now={now}
             />
 
             <UpgradeBrowser
@@ -909,6 +1128,8 @@ export default function App() {
               selectedCategory={selectedCategory}
               onSelectCategory={setSelectedCategory}
               onStartUpgrade={handleStartUpgrade}
+              villageGroups={activeVillage.groups}
+              activeUpgrades={activeVillage.upgrades}
             />
 
             <UnknownIdsPanel
@@ -928,7 +1149,9 @@ export default function App() {
 
       {activeVillage && progress && !showLanding && (
         <MobileBottomNav
-          activeTimersCount={activeVillage.upgrades.filter((u) => u.status === 'in_progress').length}
+          activeTimersCount={
+            villageType === 'builderBase' ? builderActiveTimers : homeActiveTimers
+          }
           alertsActive={alertsActive}
           onOpenAlerts={() => setNotificationsOpen(true)}
         />
@@ -961,6 +1184,15 @@ export default function App() {
           onClose={() => setNotificationsOpen(false)}
           onOpenAuth={() => setAuthModalOpen(true)}
           onActiveChange={setAlertsActive}
+        />
+      )}
+
+      {shareModalOpen && activeVillage && (
+        <ShareModal
+          village={activeVillage}
+          discounts={activeDiscounts}
+          isSignedIn={Boolean(user)}
+          onClose={() => setShareModalOpen(false)}
         />
       )}
 
