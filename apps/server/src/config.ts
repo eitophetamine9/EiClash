@@ -9,6 +9,8 @@ export interface ServerConfig {
   host: string;
   nodeEnv: string;
   databaseUrl: string | undefined;
+  /** Optional direct (non-pooler) Neon connection string used for running SQL migrations. */
+  databaseUrlUnpooled: string | undefined;
   sessionSecret: string;
   sessionTtlMs: number;
   corsOrigin: string | string[] | boolean;
@@ -63,6 +65,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   }
 
   const databaseUrl = env.DATABASE_URL?.trim() || undefined;
+  const databaseUrlUnpooled =
+    env.DATABASE_URL_UNPOOLED?.trim() || env.DIRECT_URL?.trim() || undefined;
   if (isProd && !databaseUrl) {
     throw new Error('DATABASE_URL must be set in production.');
   }
@@ -113,6 +117,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     host: env.HOST?.trim() || '0.0.0.0',
     nodeEnv,
     databaseUrl,
+    databaseUrlUnpooled,
     sessionSecret: rawSecret || DEFAULT_DEV_SESSION_SECRET,
     sessionTtlMs,
     corsOrigin: parseCorsOrigin(env.CORS_ORIGIN),

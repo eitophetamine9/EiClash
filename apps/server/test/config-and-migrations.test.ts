@@ -4,6 +4,7 @@ import type { Pool, PoolClient, QueryResult } from 'pg';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config';
 import { resolveMigrationsDir, runMigrations } from '../src/db/migrate';
+import { buildPoolConfig, isNeonConnectionString } from '../src/db/pool';
 
 describe('server config loading', () => {
   it('enforces required production secrets and enables secure cookies', () => {
@@ -97,5 +98,24 @@ describe('SQL migration runner', () => {
     // Second run is a no-op because 001_initial.sql is already recorded
     const secondRun = await runMigrations(mockPool, dir);
     expect(secondRun).toEqual([]);
+  });
+});
+
+describe('Neon PostgreSQL pool configuration', () => {
+  it('enables TLS and Neon-tuned timeouts automatically for neon.tech URLs', () => {
+    const neonUrl =
+      'postgresql://neondb_owner:secret@ep-cool-rain-123456-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require';
+    expect(isNeonConnectionString(neonUrl)).toBe(true);
+
+    const cfg = buildPoolConfig(neonUrl, {});
+    expect(cfg.ssl).toEqual({ rejectUnauthorized: true });
+    expect(cfg.max).toBe(10);
+    expect(cfg.connectionTimeoutMillis).toBe(15_000);
+    expect(cfg.idleTimeoutMillis).toBe(20_000);
+
+    const localUrl = 'postgres://user:pass@localhost:5432/eiclashtracker';
+    expect(isNeonConnectionString(localUrl)).toBe(false);
+    const localCfg = buildPoolConfig(localUrl, {});
+    expect(localCfg.ssl).toBeUndefined();
   });
 });
