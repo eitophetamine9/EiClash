@@ -79,10 +79,9 @@ export function Footer({ dataset, discounts, datasetSource, hasMobileNav = false
         </p>
 
         <p className="text-[var(--text-muted)]">
-          Upgrade costs and times are sourced from community game-data extracts and may lag behind
-          recent balance patches. Game sprites are loaded via ClashKing Assets CDN. Season Boost
-          values are placeholders configurable in{' '}
-          <code className="text-[var(--text-secondary)]">packages/data/discounts.json</code>.
+          Upgrade costs, times, and seasonal discount presets are sourced from community game-data
+          extracts and may lag behind recent balance patches. Game sprites are loaded via ClashKing
+          Assets CDN.
         </p>
       </div>
     </footer>

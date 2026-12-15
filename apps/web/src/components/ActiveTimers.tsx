@@ -13,6 +13,7 @@ import {
   Sparkles,
   Trash2,
   X,
+  Zap,
 } from 'lucide-react';
 import {
   formatCountdown,
@@ -23,6 +24,7 @@ import {
   upgradeStatus,
   type ActiveUpgrade,
   type Dataset,
+  type VillageType,
 } from '@eiclashtracker/core';
 import { getItemAssetUrl } from '../assets';
 import { GameAsset } from './GameAsset';
@@ -31,17 +33,20 @@ interface ActiveTimersProps {
   upgrades: ActiveUpgrade[];
   dataset: Dataset;
   now: number;
-  onComplete: (upgradeId: string) => void;
-  onCancel: (upgradeId: string) => void;
-  onDismiss: (upgradeId: string) => void;
+  villageType?: VillageType;
+  readOnly?: boolean;
+  onComplete?: (upgradeId: string) => void;
+  onCancel?: (upgradeId: string) => void;
+  onDismiss?: (upgradeId: string) => void;
 }
 
-function queueBadge(queue: string) {
+function queueBadge(queue: string, villageType?: VillageType) {
+  const isBB = villageType === 'builderBase';
   if (queue === 'lab') {
     return (
       <span className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-elixir-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-elixir-text)]">
         <FlaskConical className="h-3 w-3" aria-hidden="true" />
-        Lab
+        {isBB ? 'Star Lab' : 'Lab'}
       </span>
     );
   }
@@ -56,7 +61,7 @@ function queueBadge(queue: string) {
   return (
     <span className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-gold-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-gold-text)]">
       <Hammer className="h-3 w-3" aria-hidden="true" />
-      Builder
+      {isBB ? 'Master Builder' : 'Builder'}
     </span>
   );
 }
@@ -71,13 +76,19 @@ export function ActiveTimers({
   upgrades,
   dataset,
   now,
+  villageType,
+  readOnly = false,
   onComplete,
   onCancel,
   onDismiss,
 }: ActiveTimersProps) {
   const [showHistory, setShowHistory] = useState(false);
 
-  const running = upgrades
+  const scopedUpgrades = villageType
+    ? upgrades.filter((u) => u.village === villageType)
+    : upgrades;
+
+  const running = scopedUpgrades
     .filter((u) => u.status === 'in_progress')
     .sort((a, b) => {
       const sa = upgradeStatus(a, now) === 'probably_finished' ? 0 : 1;
@@ -86,7 +97,7 @@ export function ActiveTimers({
       return a.endsAt - b.endsAt;
     });
 
-  const finishedOrStale = upgrades
+  const finishedOrStale = scopedUpgrades
     .filter((u) => u.status !== 'in_progress')
     .sort((a, b) => (b.statusAt ?? b.createdAt) - (a.statusAt ?? a.createdAt));
 
@@ -200,10 +211,17 @@ export function ActiveTimers({
                         )}
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs font-medium text-[var(--text-secondary)] tabular-nums">
-                          {kindLabel(u)}
-                        </span>
-                        {queueBadge(item?.queue ?? 'builder')}
+                        {u.kind === 'supercharge' ? (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-[var(--accent-helper-text)]/40 bg-[var(--accent-helper-bg)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--accent-helper-text)] tabular-nums">
+                            <Zap className="h-3 w-3" aria-hidden="true" />
+                            {kindLabel(u)}
+                          </span>
+                        ) : (
+                          <span className="text-xs font-medium text-[var(--text-secondary)] tabular-nums">
+                            {kindLabel(u)}
+                          </span>
+                        )}
+                        {queueBadge(item?.queue ?? 'builder', u.village)}
                       </div>
                     </div>
                   </div>
@@ -281,28 +299,30 @@ export function ActiveTimers({
                 </div>
 
                 {/* Action buttons — >=44px mobile touch targets */}
-                <div className="mt-4 flex items-center gap-2 border-t border-[var(--border-subtle)]/80 pt-3">
-                  <button
-                    type="button"
-                    onClick={() => onComplete(u.id)}
-                    className={`inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors duration-150 sm:min-h-[38px] ${
-                      isProbablyDone
-                        ? 'bg-[var(--status-success)] text-[var(--text-on-success)] hover:bg-[var(--status-success-hover)]'
-                        : 'border border-[var(--status-success)]/45 bg-[var(--status-success)]/12 text-[var(--status-success-text)] hover:bg-[var(--status-success)]/22'
-                    }`}
-                  >
-                    <Check className="h-4 w-4" aria-hidden="true" />
-                    {isProbablyDone ? 'Confirm finished' : 'Complete'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onCancel(u.id)}
-                    className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-sunken)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:border-[var(--status-danger)]/55 hover:text-[var(--status-danger-text)] sm:min-h-[38px]"
-                  >
-                    <X className="h-4 w-4" aria-hidden="true" />
-                    Cancel
-                  </button>
-                </div>
+                {!readOnly && onComplete && onCancel && (
+                  <div className="mt-4 flex items-center gap-2 border-t border-[var(--border-subtle)]/80 pt-3">
+                    <button
+                      type="button"
+                      onClick={() => onComplete(u.id)}
+                      className={`inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors duration-150 sm:min-h-[38px] ${
+                        isProbablyDone
+                          ? 'bg-[var(--status-success)] text-[var(--text-on-success)] hover:bg-[var(--status-success-hover)]'
+                          : 'border border-[var(--status-success)]/45 bg-[var(--status-success)]/12 text-[var(--status-success-text)] hover:bg-[var(--status-success)]/22'
+                      }`}
+                    >
+                      <Check className="h-4 w-4" aria-hidden="true" />
+                      {isProbablyDone ? 'Confirm finished' : 'Complete'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onCancel(u.id)}
+                      className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-sunken)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:border-[var(--status-danger)]/55 hover:text-[var(--status-danger-text)] sm:min-h-[38px]"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                      Cancel
+                    </button>
+                  </div>
+                )}
               </article>
             );
           })}
@@ -360,15 +380,17 @@ export function ActiveTimers({
                       </span>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onDismiss(u.id)}
-                    className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-raised)] hover:text-[var(--text-primary)]"
-                    aria-label={`Dismiss ${name}`}
-                    title="Dismiss"
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  </button>
+                  {!readOnly && onDismiss && (
+                    <button
+                      type="button"
+                      onClick={() => onDismiss(u.id)}
+                      className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-raised)] hover:text-[var(--text-primary)]"
+                      aria-label={`Dismiss ${name}`}
+                      title="Dismiss"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  )}
                 </li>
               );
             })}

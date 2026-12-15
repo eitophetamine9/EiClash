@@ -3,6 +3,7 @@ import {
   ASSETS_BASE_URL,
   clampAssetLevel,
   getAssetUrlByName,
+  getBuilderHallAssetUrl,
   getItemAssetUrl,
   getResourceAssetUrl,
   getTownHallAssetUrl,
@@ -106,6 +107,49 @@ describe('ClashKing game assets resolver', () => {
       const maxLvl = item.levels.length > 0 ? item.levels[item.levels.length - 1]!.level : 1;
       const url = getItemAssetUrl(item, { level: maxLvl });
       expect(url, `Missing URL for ${item.category}: ${item.name}`).not.toBeNull();
+      expect(url).toMatch(/^https:\/\/assets\.clashk\.ing\/.+\.webp$/);
+    }
+  });
+
+  it('resolves Builder Hall sprites, Builder Base overrides, and every Builder Base dataset item', () => {
+    expect(getBuilderHallAssetUrl(7)).toBe(
+      `${ASSETS_BASE_URL}/buildings/builder-base/builder_hall/level_7.webp`,
+    );
+    expect(getBuilderHallAssetUrl(0)).toBe(
+      `${ASSETS_BASE_URL}/buildings/builder-base/builder_hall/level_1.webp`,
+    );
+    expect(getBuilderHallAssetUrl(99)).toBe(
+      `${ASSETS_BASE_URL}/buildings/builder-base/builder_hall/level_10.webp`,
+    );
+
+    expect(
+      getAssetUrlByName('building', "O.T.T.O's Outpost", { village: 'builderBase', level: 8 }),
+    ).toBe(`${ASSETS_BASE_URL}/buildings/builder-base/otto's_outpost/level_8.webp`);
+    expect(
+      getAssetUrlByName('building', 'B.O.B Control', { village: 'builderBase', level: 5 }),
+    ).toBe(`${ASSETS_BASE_URL}/buildings/builder-base/bob_control/level_5.webp`);
+    expect(
+      getAssetUrlByName('building', "Master Builder's Hut", { village: 'builderBase', level: 1 }),
+    ).toBe(`${ASSETS_BASE_URL}/buildings/builder-base/botos_shack/level_1.webp`);
+    expect(
+      getAssetUrlByName('building', 'Builder Barracks', { village: 'builderBase', level: 12 }),
+    ).toBe(`${ASSETS_BASE_URL}/buildings/builder-base/builder_barracks/level_12.webp`);
+    expect(
+      getAssetUrlByName('trap', 'Spring Trap', { village: 'builderBase', level: 8 }),
+    ).toBe(`${ASSETS_BASE_URL}/traps/builder-base/spring_trap/level_5.webp`);
+    expect(
+      getAssetUrlByName('hero', 'Battle Machine', { village: 'builderBase' }),
+    ).toBe(`${ASSETS_BASE_URL}/heroes/battle_machine/icon.webp`);
+    expect(
+      getAssetUrlByName('troop', 'Power P.E.K.K.A', { village: 'builderBase' }),
+    ).toBe(`${ASSETS_BASE_URL}/troops/power_pekka/icon.webp`);
+
+    const bbItems = Object.values(dataset.items).filter((item) => item.village === 'builderBase');
+    expect(bbItems.length).toBeGreaterThan(40);
+    for (const item of bbItems) {
+      const maxLvl = item.levels.length > 0 ? item.levels[item.levels.length - 1]!.level : 1;
+      const url = getItemAssetUrl(item, { level: maxLvl });
+      expect(url, `Missing BB URL for ${item.category}: ${item.name}`).not.toBeNull();
       expect(url).toMatch(/^https:\/\/assets\.clashk\.ing\/.+\.webp$/);
     }
   });

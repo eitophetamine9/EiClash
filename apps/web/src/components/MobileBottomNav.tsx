@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Bell, Clock, CloudDownload, LayoutDashboard, ListChecks } from 'lucide-react';
+import { Bell, CalendarClock, Clock, LayoutDashboard, ListChecks } from 'lucide-react';
 
-export type MobileNavSection = 'progress' | 'timers' | 'upgrades' | 'sync';
+export type MobileNavSection = 'progress' | 'timers' | 'planner' | 'upgrades';
 
 interface MobileBottomNavProps {
   activeTimersCount: number;
@@ -12,8 +12,8 @@ interface MobileBottomNavProps {
 const SECTION_IDS: Record<MobileNavSection, string> = {
   progress: 'section-progress',
   timers: 'section-timers',
+  planner: 'section-planner',
   upgrades: 'section-upgrades',
-  sync: 'section-sync',
 };
 
 export function MobileBottomNav({
@@ -72,8 +72,8 @@ export function MobileBottomNav({
   }[] = [
     { id: 'progress', label: 'Progress', icon: LayoutDashboard },
     { id: 'timers', label: 'Timers', icon: Clock, badge: activeTimersCount > 0 ? activeTimersCount : undefined },
+    { id: 'planner', label: 'Planner', icon: CalendarClock },
     { id: 'upgrades', label: 'Upgrades', icon: ListChecks },
-    { id: 'sync', label: 'Sync', icon: CloudDownload },
   ];
 
   return (
