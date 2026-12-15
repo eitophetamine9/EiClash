@@ -5,6 +5,8 @@ export * from './export/parse';
 export * from './upgrades';
 export * from './discounts';
 export * from './progress';
+export * from './planner';
+export * from './stale';
 export * from './format';
 export * from './api/types';
 export * from './api/scheduler';

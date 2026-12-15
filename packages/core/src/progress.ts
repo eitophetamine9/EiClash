@@ -25,6 +25,15 @@ import { applyCostDiscount, applyTimeDiscount, getItemMultipliers, getQueueMulti
 import { activeUpgrades, remainingMs } from './upgrades';
 import { addCost } from './util';
 
+export interface SuperchargeProgress {
+  current: number;
+  max: number;
+  remainingUpgrades: number;
+  remainingCost: Cost;
+  remainingTimeSec: number;
+  upgradingTo?: number;
+}
+
 export interface ItemGroupProgress {
   groupUid?: string;
   /** True when the player owns fewer instances than unlocked at targetHall (level 0). */
@@ -38,6 +47,7 @@ export interface ItemGroupProgress {
   remainingUpgrades: number;
   remainingCost: Cost;
   remainingTimeSec: number;
+  supercharge?: SuperchargeProgress;
 }
 
 export interface ItemProgress {
@@ -52,6 +62,7 @@ export interface ItemProgress {
   inProgressCount: number;
   remainingCost: Cost;
   remainingTimeSec: number;
+  supercharge?: SuperchargeProgress;
   groups: ItemGroupProgress[];
 }
 
@@ -99,6 +110,8 @@ export interface ProgressOptions {
   villageType?: VillageType;
   /** Defaults to the village's current Town Hall (or Builder Hall). */
   targetHall?: number;
+  /** Whether to include supercharge levels/cost/time in totals (defaults to true). */
+  includeSupercharges?: boolean;
 }
 
 const ALL_CATEGORIES: Category[] = [
@@ -162,6 +175,7 @@ function addTimeToQueue(times: { builder: number; lab: number; pet: number }, qu
  */
 export function calculateProgress(village: Village, opts: ProgressOptions): VillageProgress {
   const { dataset, discounts, discountSelection, now } = opts;
+  const includeSupercharges = opts.includeSupercharges ?? true;
   const villageType: VillageType = opts.villageType ?? 'home';
   const currentHall = villageType === 'home' ? village.townHall.value : (village.builderHall?.value ?? 1);
   const targetHall = Math.max(1, Math.min(dataset.maxHall[villageType], opts.targetHall ?? currentHall));
@@ -222,12 +236,26 @@ export function calculateProgress(village: Village, opts: ProgressOptions): Vill
     let itemInProgress = 0;
     const itemCost: Cost = {};
     let itemTimeSec = 0;
+    let itemScCurrent = 0;
+    let itemScMax = 0;
+    let itemScRemaining = 0;
+    const itemScCost: Cost = {};
+    let itemScTimeSec = 0;
+    let itemScUpgradingTo: number | undefined;
+    let hasItemSupercharge = false;
+
+    const scSpec =
+      item.superchargeable && item.supercharge && targetHall >= (item.supercharge.hall ?? 0)
+        ? item.supercharge
+        : undefined;
+    const scMax = scSpec ? scSpec.levels.reduce((m, l) => Math.max(m, l.level), 0) : 0;
 
     // 1. Owned groups
     for (const g of ownedGroups) {
       const currentLvl = g.level.value;
       const active = runningByGroup.get(g.uid);
       const isLevelUpgrade = active && active.kind === 'level';
+      const isSuperchargeUpgrade = active && active.kind === 'supercharge';
       const cappedCurrent = Math.min(currentLvl, targetMax);
 
       itemCompleted += cappedCurrent * g.count;
@@ -252,6 +280,57 @@ export function calculateProgress(village: Village, opts: ProgressOptions): Vill
         const stepTime = applyTimeDiscount(row.time, mult.time, discounts);
         addCost(gCost, stepCost, g.count);
         gTime += stepTime * g.count;
+      }
+
+      // Supercharge levels when group is at baseLevel (or targetMax)
+      let groupSupercharge: SuperchargeProgress | undefined;
+      if (scSpec && scMax > 0 && (currentLvl >= scSpec.baseLevel || currentLvl >= targetMax)) {
+        const curSc = Math.min(g.supercharge?.value ?? 0, scMax);
+        const scCost: Cost = {};
+        let scTime = 0;
+        let scRem = 0;
+        let scActiveMatch = false;
+
+        for (let sl = curSc + 1; sl <= scMax; sl++) {
+          scRem += g.count;
+          if (isSuperchargeUpgrade && active.toLevel === sl && g.count === 1) {
+            scTime += Math.ceil(remainingMs(active, now) / 1000);
+            scActiveMatch = true;
+            continue;
+          }
+          const sRow = scSpec.levels.find((l) => l.level === sl);
+          if (!sRow) continue;
+          addCost(scCost, applyCostDiscount(sRow.cost, mult.cost, discounts), g.count);
+          scTime += applyTimeDiscount(sRow.time, mult.time, discounts) * g.count;
+        }
+
+        groupSupercharge = {
+          current: curSc,
+          max: scMax,
+          remainingUpgrades: scRem,
+          remainingCost: scCost,
+          remainingTimeSec: scTime,
+          upgradingTo: isSuperchargeUpgrade ? active.toLevel : undefined,
+        };
+
+        hasItemSupercharge = true;
+        itemScCurrent += curSc * g.count;
+        itemScMax += scMax * g.count;
+        itemScRemaining += scRem;
+        addCost(itemScCost, scCost);
+        itemScTimeSec += scTime;
+        if (isSuperchargeUpgrade && itemScUpgradingTo === undefined) {
+          itemScUpgradingTo = active.toLevel;
+        }
+
+        if (includeSupercharges) {
+          itemCompleted += curSc * g.count;
+          itemTotal += scMax * g.count;
+          gRemaining += scRem;
+          addCost(gCost, scCost);
+          gTime += scTime;
+          if (scActiveMatch) itemInProgress += 1;
+        }
       }
 
       // Town Hall weapon upgrades (e.g., TH17 Inferno Artillery) when at that TH
@@ -294,6 +373,7 @@ export function calculateProgress(village: Village, opts: ProgressOptions): Vill
         remainingUpgrades: gRemaining,
         remainingCost: gCost,
         remainingTimeSec: gTime,
+        ...(groupSupercharge ? { supercharge: groupSupercharge } : {}),
       });
     }
 
@@ -359,6 +439,18 @@ export function calculateProgress(village: Village, opts: ProgressOptions): Vill
       inProgressCount: itemInProgress,
       remainingCost: itemCost,
       remainingTimeSec: itemTimeSec,
+      ...(hasItemSupercharge
+        ? {
+            supercharge: {
+              current: itemScCurrent,
+              max: itemScMax,
+              remainingUpgrades: itemScRemaining,
+              remainingCost: itemScCost,
+              remainingTimeSec: itemScTimeSec,
+              upgradingTo: itemScUpgradingTo,
+            },
+          }
+        : {}),
       groups: groupResults,
     });
   }
