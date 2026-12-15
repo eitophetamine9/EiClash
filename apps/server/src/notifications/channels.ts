@@ -1,8 +1,11 @@
 import type { NotificationEventKind } from '@eiclashtracker/core';
 import nodemailer, { type Transporter } from 'nodemailer';
-import webpush from 'web-push';
+import * as webpushModule from 'web-push';
 import type { ServerConfig } from '../config';
 import type { PushSubscriptionRecord } from '../db/repository';
+
+const webpush =
+  (webpushModule as unknown as { default?: typeof webpushModule }).default ?? webpushModule;
 
 const DISCORD_WEBHOOK_HOSTS = new Set(['discord.com', 'discordapp.com']);
 const DISCORD_WEBHOOK_PATH_RE = /^\/api\/webhooks\/\d+\/[A-Za-z0-9._-]+$/;
