@@ -7,20 +7,57 @@ import {
   suggestQuickQueue,
   type PlannedUpgradeStep,
 } from '../src/planner';
-import { buildSampleExportJson } from '../src/sampleExport';
 import { AGING_THRESHOLD_MS, evaluateStaleStatus, STALE_THRESHOLD_MS } from '../src/stale';
 
 const BASE_NOW = 1_765_800_000_000;
 
-function loadSampleVillage(now = BASE_NOW) {
-  const parsed = parseExport(buildSampleExportJson(now), { dataset, idMap, now });
-  if (!parsed.ok) throw new Error('Expected valid sample export');
+function loadFixtureVillage(now = BASE_NOW) {
+  const exportTimestampSec = Math.floor((now - 10 * 60 * 1000) / 1000);
+  const fixture = JSON.stringify({
+    tag: '#2PP8YQ9V',
+    timestamp: exportTimestampSec,
+    buildings: [
+      { data: 1000001, lvl: 12 },
+      { data: 1000015, lvl: 1, cnt: 5 },
+      { data: 1000008, lvl: 15, cnt: 6 },
+      { data: 1000008, lvl: 15, timer: 300 },
+      { data: 1000009, lvl: 15, timer: 645 },
+      { data: 1000012, lvl: 9, timer: 18_420 },
+      { data: 1000013, lvl: 10, cnt: 4 },
+      { data: 1000011, lvl: 10, cnt: 5 },
+      { data: 1000019, lvl: 9, cnt: 5 },
+      { data: 1000021, lvl: 5, cnt: 4 },
+    ],
+    units: [
+      { data: 4000000, lvl: 8 },
+      { data: 4000001, lvl: 8 },
+    ],
+    heroes: [
+      { data: 28000000, lvl: 56 },
+      { data: 28000001, lvl: 59, timer: 98_200 },
+    ],
+    spells: [
+      { data: 26000000, lvl: 8 },
+      { data: 26000002, lvl: 5, timer: 46_800 },
+    ],
+    buildings2: [
+      { data: 1000034, lvl: 7 },
+      { data: 1000047, lvl: 1 },
+      { data: 1000078, lvl: 6 },
+      { data: 1000041, lvl: 6, cnt: 2 },
+      { data: 1000044, lvl: 6, timer: 7200 },
+    ],
+    heroes2: [{ data: 28000003, lvl: 15 }],
+    units2: [{ data: 4000031, lvl: 12 }],
+  });
+  const parsed = parseExport(fixture, { dataset, idMap, now });
+  if (!parsed.ok) throw new Error('Expected valid test fixture export');
   return parsed.village;
 }
 
 describe('Phase 5 Timeline Planner', () => {
   it('seeds active timers into builder & lab lanes and schedules queued steps onto earliest free lane', () => {
-    const village = loadSampleVillage(BASE_NOW);
+    const village = loadFixtureVillage(BASE_NOW);
     expect(resolveBuilderCount(village, 'home')).toBe(5);
     expect(resolveBuilderCount(village, 'builderBase')).toBe(2); // Master Builder + O.T.T.O's Outpost
 
@@ -86,7 +123,7 @@ describe('Phase 5 Timeline Planner', () => {
   });
 
   it('applies Gold Pass discounts to planned upgrade durations and costs', () => {
-    const village = loadSampleVillage(BASE_NOW);
+    const village = loadFixtureVillage(BASE_NOW);
     const steps: PlannedUpgradeStep[] = [
       {
         id: 'step-1',
@@ -121,7 +158,7 @@ describe('Phase 5 Timeline Planner', () => {
   });
 
   it('suggests a balanced quick queue of up to 6 upgrades for both Home Village and Builder Base', () => {
-    const village = loadSampleVillage(BASE_NOW);
+    const village = loadFixtureVillage(BASE_NOW);
 
     const homeProgress = calculateProgress(village, {
       dataset,
@@ -178,7 +215,7 @@ describe('Phase 5 Stale-Data Evaluation', () => {
     expect(stale.headline).toContain('3+ days old');
 
     // Aging via unconfirmed probably_finished timer even when imported < 24h ago
-    const sampleWithExpiredTimer = loadSampleVillage(BASE_NOW);
+    const sampleWithExpiredTimer = loadFixtureVillage(BASE_NOW);
     const withTimer = evaluateStaleStatus(sampleWithExpiredTimer, BASE_NOW);
     expect(withTimer.severity).toBe('aging');
     expect(withTimer.probablyFinishedCount).toBeGreaterThanOrEqual(1);

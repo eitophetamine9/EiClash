@@ -1,8 +1,16 @@
-import { ArrowDown, ArrowLeft, Clock, Compass, Sparkles, Upload } from 'lucide-react';
-import type { Dataset, IdMap, Village } from '@eiclashtracker/core';
+import { ArrowDown, ArrowLeft, ArrowRight, Clock, Compass, Upload } from 'lucide-react';
+import {
+  formatPercent,
+  type Dataset,
+  type IdMap,
+  type Village,
+  type VillageProgress,
+  type VillageType,
+} from '@eiclashtracker/core';
 import {
   ASSETS_BASE_URL,
   BRAND_ICON_URL,
+  getBuilderHallAssetUrl,
   getResourceAssetUrl,
   getTownHallAssetUrl,
 } from '../assets';
@@ -14,11 +22,13 @@ interface LandingPageProps {
   dataset: Dataset;
   idMap: IdMap;
   isSignedIn: boolean;
-  hasActiveVillage: boolean;
+  activeVillage: Village | null;
+  homeProgress: VillageProgress | null;
+  builderBaseProgress: VillageProgress | null;
+  hasBuilderBase: boolean;
   onImport: (village: Village, rawMode: 'onboarding' | 'reimport' | 'add') => void;
-  onLoadSample: () => void;
   onStartTour: () => void;
-  onReturnToDashboard?: () => void;
+  onOpenDashboard?: (villageType?: VillageType) => void;
 }
 
 const GUIDE_STEPS = [
@@ -52,14 +62,20 @@ export function LandingPage({
   dataset,
   idMap,
   isSignedIn,
-  hasActiveVillage,
+  activeVillage,
+  homeProgress,
+  builderBaseProgress,
+  hasBuilderBase,
   onImport,
-  onLoadSample,
   onStartTour,
-  onReturnToDashboard,
+  onOpenDashboard,
 }: LandingPageProps) {
   const stepsReveal = useScrollReveal<HTMLElement>();
   const importReveal = useScrollReveal<HTMLElement>();
+  const hasActiveVillage = Boolean(activeVillage && homeProgress);
+  const activeTimersCount = activeVillage
+    ? activeVillage.upgrades.filter((u) => u.status === 'in_progress').length
+    : 0;
 
   const scrollToImport = () => {
     const el = document.getElementById('import-section');
@@ -69,16 +85,23 @@ export function LandingPage({
   return (
     <div className="space-y-12 pb-6 sm:space-y-16">
       {/* Return banner when viewing guide with an existing village */}
-      {hasActiveVillage && onReturnToDashboard && (
+      {hasActiveVillage && onOpenDashboard && (
         <div className="flex items-center justify-between rounded-2xl border border-[var(--border-gold)]/50 bg-[var(--accent-gold-soft)] px-4 py-2.5 text-xs text-[var(--accent-gold-text)]">
-          <span className="font-medium">Viewing the EiClash home guide</span>
+          <span className="font-medium">
+            Loaded: {activeVillage?.name ?? activeVillage?.tag ?? 'Your village'} (TH
+            {activeVillage?.townHall.value}
+            {hasBuilderBase && activeVillage?.builderHall
+              ? ` · BH${activeVillage.builderHall.value}`
+              : ''}
+            )
+          </span>
           <button
             type="button"
-            onClick={onReturnToDashboard}
+            onClick={() => onOpenDashboard('home')}
             className="press-scale inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--accent-gold)] px-3 py-1.5 font-semibold text-[var(--text-on-accent)] transition-colors hover:bg-[var(--accent-gold-hover)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            Back to village
+            Open dashboard
           </button>
         </div>
       )}
@@ -125,26 +148,39 @@ export function LandingPage({
               </p>
             </div>
 
-            {/* 3 Primary CTAs */}
+            {/* Primary CTAs */}
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={scrollToImport}
-                className="shimmer press-scale inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent-gold)] px-5 py-2.5 text-sm font-bold text-[var(--text-on-accent)] shadow-[var(--shadow-accent)] transition-colors hover:bg-[var(--accent-gold-hover)]"
-              >
-                <Upload className="h-4 w-4" aria-hidden="true" />
-                Import village
-                <ArrowDown className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
-              </button>
+              {hasActiveVillage && onOpenDashboard ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenDashboard('home')}
+                  className="shimmer press-scale inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent-gold)] px-5 py-2.5 text-sm font-bold text-[var(--text-on-accent)] shadow-[var(--shadow-accent)] transition-colors hover:bg-[var(--accent-gold-hover)]"
+                >
+                  Open dashboard
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={scrollToImport}
+                  className="shimmer press-scale inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent-gold)] px-5 py-2.5 text-sm font-bold text-[var(--text-on-accent)] shadow-[var(--shadow-accent)] transition-colors hover:bg-[var(--accent-gold-hover)]"
+                >
+                  <Upload className="h-4 w-4" aria-hidden="true" />
+                  Import village
+                  <ArrowDown className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
+                </button>
+              )}
 
-              <button
-                type="button"
-                onClick={onLoadSample}
-                className="press-scale inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--border-gold)]/70 bg-[var(--bg-surface-raised)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-gold)] hover:bg-[var(--bg-well)]"
-              >
-                <Sparkles className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
-                Try sample TH12
-              </button>
+              {hasActiveVillage && (
+                <button
+                  type="button"
+                  onClick={scrollToImport}
+                  className="press-scale inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--border-gold)]/70 bg-[var(--bg-surface-raised)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-gold)] hover:bg-[var(--bg-well)]"
+                >
+                  <Upload className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
+                  Import another village
+                </button>
+              )}
 
               <button
                 type="button"
@@ -177,21 +213,108 @@ export function LandingPage({
             </div>
           </div>
 
-          {/* Right column: floating game-sprite visual showcase */}
+          {/* Right column: real imported village preview OR clean capability cards (zero fake stats) */}
           <div className="relative lg:col-span-5">
-            <div className="grid grid-cols-2 gap-3 sm:gap-4">
-              {/* Primary Town Hall card */}
-              <div
-                className="hover-lift col-span-2 flex items-center justify-between gap-4 rounded-2xl border border-[var(--border-gold)]/65 p-4 shadow-[var(--shadow-card)]"
-                style={{ backgroundImage: 'var(--hero-card-bg)' }}
-              >
-                <div className="flex items-center gap-3.5">
+            {hasActiveVillage && activeVillage && homeProgress ? (
+              <div className="grid grid-cols-2 gap-3 sm:gap-4">
+                {/* Real Home Village card */}
+                <button
+                  type="button"
+                  onClick={() => onOpenDashboard?.('home')}
+                  className="hover-lift col-span-2 flex cursor-pointer items-center justify-between gap-4 rounded-2xl border border-[var(--border-gold)]/65 p-4 text-left shadow-[var(--shadow-card)]"
+                  style={{ backgroundImage: 'var(--hero-card-bg)' }}
+                >
+                  <div className="flex items-center gap-3.5">
+                    <div className="animate-float">
+                      <GameAsset
+                        src={getTownHallAssetUrl(activeVillage.townHall.value)}
+                        alt={`Town Hall ${activeVillage.townHall.value}`}
+                        width={72}
+                        height={72}
+                        category="townhall"
+                        heroPedestal
+                        priority
+                      />
+                    </div>
+                    <div>
+                      <div className="font-display text-base font-bold text-[var(--text-primary)]">
+                        Town Hall {activeVillage.townHall.value}
+                      </div>
+                      <div className="mt-0.5 text-xs text-[var(--text-secondary)] tabular-nums">
+                        {formatPercent(homeProgress.percent)} complete ·{' '}
+                        {homeProgress.remainingUpgrades.toLocaleString('en-US')} left
+                      </div>
+                      <div className="mt-2 h-1.5 w-36 overflow-hidden rounded-full bg-[var(--bg-surface-sunken)]">
+                        <div
+                          className="h-full rounded-full"
+                          style={{
+                            width: `${Math.min(100, Math.max(0, homeProgress.percent))}%`,
+                            backgroundImage: 'var(--progress-gradient)',
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-[var(--accent-gold-text)]" />
+                </button>
+
+                {/* Real Builder Base card */}
+                <button
+                  type="button"
+                  onClick={() => onOpenDashboard?.('builderBase')}
+                  className="hover-lift col-span-2 flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-raised)]/90 p-3.5 text-left shadow-lg shadow-black/25"
+                >
+                  <div className="flex items-center gap-3">
+                    <GameAsset
+                      src={getBuilderHallAssetUrl(activeVillage.builderHall?.value ?? 1)}
+                      alt={`Builder Hall ${activeVillage.builderHall?.value ?? 1}`}
+                      width={48}
+                      height={48}
+                      category="townhall"
+                      pedestal
+                      priority
+                    />
+                    <div>
+                      <div className="font-display text-sm font-bold text-[var(--text-primary)]">
+                        Builder Base
+                        {hasBuilderBase && activeVillage.builderHall
+                          ? ` · BH${activeVillage.builderHall.value}`
+                          : ''}
+                      </div>
+                      <div className="mt-0.5 text-xs text-[var(--text-secondary)] tabular-nums">
+                        {hasBuilderBase && builderBaseProgress
+                          ? `${formatPercent(builderBaseProgress.percent)} complete · ${builderBaseProgress.remainingUpgrades.toLocaleString('en-US')} left`
+                          : 'Import an export with Builder Base data to track'}
+                      </div>
+                    </div>
+                  </div>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                </button>
+
+                {/* Real Active Timers status */}
+                <div className="col-span-2 flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-sunken)]/95 px-3.5 py-2.5 text-xs">
+                  <span className="inline-flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+                    <Clock className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
+                    Active timers tracked
+                  </span>
+                  <span className="rounded-lg border border-[var(--border-gold)]/55 bg-[var(--accent-gold-soft)] px-2.5 py-1 font-display font-bold text-[var(--accent-gold-text)] tabular-nums">
+                    {activeTimersCount} running
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-3 sm:gap-4">
+                {/* Home Village capability card */}
+                <div
+                  className="hover-lift col-span-2 flex items-center gap-3.5 rounded-2xl border border-[var(--border-gold)]/65 p-4 shadow-[var(--shadow-card)]"
+                  style={{ backgroundImage: 'var(--hero-card-bg)' }}
+                >
                   <div className="animate-float">
                     <GameAsset
-                      src={getTownHallAssetUrl(16)}
-                      alt="Town Hall 16"
-                      width={76}
-                      height={76}
+                      src={getTownHallAssetUrl(17)}
+                      alt="Home Village Town Hall"
+                      width={68}
+                      height={68}
                       category="townhall"
                       heroPedestal
                       priority
@@ -199,96 +322,65 @@ export function LandingPage({
                   </div>
                   <div>
                     <div className="font-display text-base font-bold text-[var(--text-primary)]">
-                      Town Hall 16
+                      Home Village
                     </div>
-                    <div className="mt-0.5 text-xs text-[var(--text-secondary)] tabular-nums">
-                      78% maxed · -20% Gold Pass
-                    </div>
-                    <div className="mt-2 h-1.5 w-32 overflow-hidden rounded-full bg-[var(--bg-surface-sunken)]">
-                      <div
-                        className="h-full w-[78%] rounded-full"
-                        style={{ backgroundImage: 'var(--progress-gradient)' }}
-                      />
-                    </div>
+                    <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                      Defenses, walls, traps, supercharges, heroes &amp; lab timers from your export.
+                    </p>
                   </div>
                 </div>
-              </div>
 
-              {/* Hero card: Archer Queen */}
-              <div
-                className="hover-lift flex items-center gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-raised)]/90 p-3 shadow-lg shadow-black/30"
-                style={{ ['--float-delay' as string]: '0.8s' }}
-              >
-                <div className="animate-float" style={{ ['--float-delay' as string]: '0.8s' }}>
+                {/* Builder Base capability card */}
+                <div className="hover-lift flex items-center gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-raised)]/90 p-3 shadow-lg shadow-black/25">
                   <GameAsset
-                    src={`${ASSETS_BASE_URL}/heroes/archer_queen/portrait.webp`}
-                    alt="Archer Queen"
-                    width={48}
-                    height={48}
-                    category="hero"
-                    heroPedestal
-                    priority
-                  />
-                </div>
-                <div className="min-w-0">
-                  <div className="truncate font-display text-xs font-bold text-[var(--text-primary)]">
-                    Archer Queen
-                  </div>
-                  <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-[var(--accent-api-border)] bg-[var(--accent-api-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-api-text)]">
-                    <span className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--accent-api)]" />
-                    API synced
-                  </span>
-                </div>
-              </div>
-
-              {/* Hero card: Barbarian King */}
-              <div className="hover-lift flex items-center gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-raised)]/90 p-3 shadow-lg shadow-black/30">
-                <div className="animate-float" style={{ ['--float-delay' as string]: '1.6s' }}>
-                  <GameAsset
-                    src={`${ASSETS_BASE_URL}/heroes/barbarian_king/portrait.webp`}
-                    alt="Barbarian King"
-                    width={48}
-                    height={48}
-                    category="hero"
-                    heroPedestal
-                    priority
-                  />
-                </div>
-                <div className="min-w-0">
-                  <div className="truncate font-display text-xs font-bold text-[var(--text-primary)]">
-                    Barbarian King
-                  </div>
-                  <div className="mt-1 text-[11px] font-medium text-[var(--accent-gold-text)] tabular-nums">
-                    Lv 92 / 95
-                  </div>
-                </div>
-              </div>
-
-              {/* Live preview timer pill */}
-              <div className="hover-lift col-span-2 flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-sunken)]/95 px-3.5 py-2.5">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <GameAsset
-                    src={`${ASSETS_BASE_URL}/buildings/home-village/inferno_tower/level_10.webp`}
-                    alt="Inferno Tower"
-                    width={36}
-                    height={36}
-                    category="building"
+                    src={getBuilderHallAssetUrl(10)}
+                    alt="Builder Hall"
+                    width={46}
+                    height={46}
+                    category="townhall"
                     pedestal
                     priority
                   />
                   <div className="min-w-0">
-                    <div className="truncate text-xs font-semibold text-[var(--text-primary)]">
-                      Inferno Tower · Lv 9 → 10
+                    <div className="truncate font-display text-xs font-bold text-[var(--text-primary)]">
+                      Builder Base
                     </div>
-                    <div className="text-[11px] text-[var(--text-muted)]">Builder timer active</div>
+                    <div className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+                      BH 1–10 &amp; Star Lab
+                    </div>
                   </div>
                 </div>
-                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border-gold)]/55 bg-[var(--accent-gold-soft)] px-2.5 py-1 font-display text-xs font-bold text-[var(--accent-gold-text)] tabular-nums">
-                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                  4d 11h
-                </span>
+
+                {/* Official API Sync capability card */}
+                <div className="hover-lift flex items-center gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-raised)]/90 p-3 shadow-lg shadow-black/25">
+                  <GameAsset
+                    src={`${ASSETS_BASE_URL}/heroes/archer_queen/portrait.webp`}
+                    alt="Archer Queen"
+                    width={46}
+                    height={46}
+                    category="hero"
+                    pedestal
+                    priority
+                  />
+                  <div className="min-w-0">
+                    <div className="truncate font-display text-xs font-bold text-[var(--text-primary)]">
+                      Official API Sync
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-[var(--accent-api-text)]">
+                      Heroes, lab &amp; gear
+                    </div>
+                  </div>
+                </div>
+
+                {/* Live countdown & alerts capability card */}
+                <div className="col-span-2 flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-sunken)]/95 px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
+                  <span className="inline-flex items-center gap-2 font-medium text-[var(--text-primary)]">
+                    <Clock className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
+                    Import your village JSON below to see live stats
+                  </span>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       </section>

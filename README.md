@@ -136,7 +136,6 @@ EiClashTracker/
         │   ├── assets.ts                    # ClashKingAssets WebP sprite resolver
         │   ├── data.ts                      # Bundled dataset fallback
         │   ├── planner.ts                   # Client timeline queue & localStorage store
-        │   ├── sampleExport.ts              # Sample TH12 + BH7 export
         │   ├── stale.ts                     # Stale nudge & 24h dismiss helpers
         │   ├── storage.ts                   # Multi-village localStorage persistence
         │   ├── theme.ts                     # Light/Dark theme persistence & detection

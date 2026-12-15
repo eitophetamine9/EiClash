@@ -48,7 +48,11 @@ export function loadStore(storage: StorageLike | null = defaultStorage()): {
         recoveredFromError: 'Saved browser data had an unexpected format and was reset.',
       };
     }
-    const villages = parsed.villages;
+    const villages: Record<string, Village> = {};
+    for (const [id, v] of Object.entries(parsed.villages)) {
+      if (id === '#2PP8YQ9V' && v?.name === 'Sample TH12 Village') continue;
+      villages[id] = v;
+    }
     const ids = Object.keys(villages);
     const activeVillageId =
       parsed.activeVillageId && villages[parsed.activeVillageId]

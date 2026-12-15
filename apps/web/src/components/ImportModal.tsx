@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, FileUp, Sparkles, Upload, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, FileUp, Upload, X } from 'lucide-react';
 import {
   parseExport,
   type Dataset,
@@ -9,7 +9,6 @@ import {
 } from '@eiclashtracker/core';
 import { getTownHallAssetUrl } from '../assets';
 import { dataset as bundledDataset, idMap as bundledIdMap } from '../data';
-import { buildSampleExportJson } from '../sampleExport';
 import { GameAsset } from './GameAsset';
 
 interface ImportPanelProps {
@@ -80,13 +79,6 @@ export function ImportPanel({
     const content = await file.text();
     setText(content);
     setErrors([]);
-  };
-
-  const handleLoadSample = () => {
-    const sample = buildSampleExportJson(Date.now());
-    setText(sample);
-    setFileName('sample-th12-village.json');
-    handleSubmit(sample, 'Sample TH12 Village');
   };
 
   const heading =
@@ -260,20 +252,11 @@ export function ImportPanel({
       )}
 
       {/* Actions */}
-      <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <button
-          type="button"
-          onClick={handleLoadSample}
-          className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-transparent px-4 py-2.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-gold)] hover:bg-[var(--bg-surface-raised)] hover:text-[var(--text-primary)]"
-        >
-          <Sparkles className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
-          Load sample TH12 village
-        </button>
-
+      <div className="flex items-center justify-end">
         <button
           type="button"
           onClick={() => handleSubmit(text)}
-          className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent-gold)] px-5 py-2.5 text-sm font-semibold text-[var(--text-on-accent)] transition-colors hover:bg-[var(--accent-gold-hover)]"
+          className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent-gold)] px-5 py-2.5 text-sm font-semibold text-[var(--text-on-accent)] transition-colors hover:bg-[var(--accent-gold-hover)] sm:w-auto"
         >
           {mode === 'reimport' ? (
             <>
