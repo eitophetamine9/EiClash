@@ -71,7 +71,7 @@ export function LandingPage({
       {/* Return banner when viewing guide with an existing village */}
       {hasActiveVillage && onReturnToDashboard && (
         <div className="flex items-center justify-between rounded-2xl border border-[var(--border-gold)]/50 bg-[var(--accent-gold-soft)] px-4 py-2.5 text-xs text-[var(--accent-gold-text)]">
-          <span className="font-medium">Viewing the EiClashTracker home guide</span>
+          <span className="font-medium">Viewing the EiClash home guide</span>
           <button
             type="button"
             onClick={onReturnToDashboard}
@@ -85,7 +85,7 @@ export function LandingPage({
 
       {/* Hero section */}
       <section
-        aria-label="EiClashTracker overview"
+        aria-label="EiClash overview"
         className="animate-panel-enter relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] p-6 shadow-[var(--shadow-card)] sm:p-10"
         style={{ backgroundImage: 'var(--hero-section-bg)' }}
       >
@@ -297,7 +297,7 @@ export function LandingPage({
       <section
         ref={stepsReveal.ref}
         data-revealed={stepsReveal.revealed ? 'true' : 'false'}
-        aria-label="How EiClashTracker works"
+        aria-label="How EiClash works"
         className="reveal space-y-4"
       >
         <div className="flex items-baseline justify-between gap-2">

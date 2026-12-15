@@ -20,7 +20,7 @@ export function Footer({ dataset, discounts, datasetSource, hasMobileNav = false
         <div className="flex flex-wrap items-center justify-between gap-2 text-[var(--text-secondary)]">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-display font-bold text-[var(--text-primary)]">
-              EiClashTracker
+              EiClash
             </span>
             <span
               className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${

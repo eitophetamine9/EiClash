@@ -1,7 +1,15 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Supercell-Magic";
+  src: url("https://assets.clashk.ing/fonts/SCmagic.ttf") format("truetype");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 @theme {
-  --font-display: "Space Grotesk", system-ui, -apple-system, sans-serif;
+  --font-display: "Supercell-Magic", "Space Grotesk", system-ui, -apple-system, sans-serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
 }
 

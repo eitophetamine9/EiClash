@@ -468,7 +468,7 @@ export function NotificationsModal({
               {!pushSupported && (
                 <p className="mt-2.5 text-xs text-[var(--status-warning-text)]">
                   This browser does not support Web Push notifications (on iOS Safari, add
-                  EiClashTracker to your Home Screen first).
+                  EiClash to your Home Screen first).
                 </p>
               )}
               {pushSupported && status && !status.webPushConfigured && (

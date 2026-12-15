@@ -1,4 +1,4 @@
-/* EiClashTracker Web Push Service Worker */
+/* EiClash Web Push Service Worker */
 
 const DEFAULT_ICON = 'https://assets.clashk.ing/troops/healer_squad/icon.webp';
 const DEFAULT_BADGE = 'https://assets.clashk.ing/troops/healer_squad/icon.webp';
@@ -13,7 +13,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('push', (event) => {
   let payload = {
-    title: 'EiClashTracker',
+    title: 'EiClash',
     body: 'An upgrade timer update is ready.',
     tag: 'eiclashtracker-upgrade',
     url: '/',

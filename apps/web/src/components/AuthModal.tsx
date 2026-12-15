@@ -157,7 +157,7 @@ export function AuthModal({ initialTab = 'login', onSuccess, onClose }: AuthModa
                 id="auth-modal-title"
                 className="font-display text-lg font-bold text-[var(--text-primary)] sm:text-xl"
               >
-                {tab === 'login' ? 'Sign in to EiClashTracker' : 'Create your account'}
+                {tab === 'login' ? 'Sign in to EiClash' : 'Create your account'}
               </h2>
               <p className="text-xs text-[var(--text-secondary)]">
                 Sync villages, timers, and discounts across devices.
@@ -394,7 +394,7 @@ export function AuthModal({ initialTab = 'login', onSuccess, onClose }: AuthModa
           </button>
 
           <p className="text-center text-xs text-[var(--text-muted)]">
-            No account required — you can always keep using EiClashTracker locally in this browser.
+            No account required — you can always keep using EiClash locally in this browser.
           </p>
         </form>
       </div>
