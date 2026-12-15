@@ -328,4 +328,114 @@ describe('villages and Phase 1 migration routes', () => {
     });
     expect(listRes.json<{ villages: VillageRecord[] }>().villages).toEqual([]);
   });
+
+  it('serves dedicated Builder Base section and Home+Builder Base summary endpoints', async () => {
+    const { app } = await createTestServer();
+    apps.push(app);
+
+    const { cookie } = await registerAndGetCookie(app, 'builder@example.com');
+    const now = Date.now();
+    const village = makeVillage({
+      id: '#BB123',
+      townHall: { value: 12, source: 'export', at: now },
+      builderHall: { value: 7, source: 'export', at: now },
+      groups: [
+        {
+          uid: 'g-th',
+          itemId: 1000001,
+          village: 'home',
+          level: { value: 12, source: 'export', at: now },
+          count: 1,
+        },
+        {
+          uid: 'g-bh',
+          itemId: 1000034,
+          village: 'builderBase',
+          level: { value: 7, source: 'export', at: now },
+          count: 1,
+        },
+        {
+          uid: 'g-mbh',
+          itemId: 1000047,
+          village: 'builderBase',
+          level: { value: 1, source: 'export', at: now },
+          count: 1,
+        },
+        {
+          uid: 'g-bm',
+          itemId: 28000003,
+          village: 'builderBase',
+          level: { value: 15, source: 'export', at: now },
+          count: 1,
+        },
+      ],
+      upgrades: [
+        {
+          id: 'u-bb-1',
+          groupUid: 'g-bm',
+          itemId: 28000003,
+          village: 'builderBase',
+          kind: 'level',
+          fromLevel: 15,
+          toLevel: 16,
+          endsAt: now + 3600_000,
+          source: 'export',
+          createdAt: now,
+          status: 'in_progress',
+        },
+      ],
+    });
+
+    const putRes = await app.inject({
+      method: 'PUT',
+      url: `/api/villages/${encodeURIComponent('#BB123')}`,
+      headers: { cookie },
+      payload: { village, discounts: { goldPass: '20' } },
+    });
+    expect(putRes.statusCode).toBe(200);
+
+    const bbRes = await app.inject({
+      method: 'GET',
+      url: `/api/villages/${encodeURIComponent('#BB123')}/builder-base`,
+      headers: { cookie },
+    });
+    expect(bbRes.statusCode).toBe(200);
+    const bbBody = bbRes.json<{
+      villageId: string;
+      builderHall: number | null;
+      hasBuilderBase: boolean;
+      builders: number;
+      progress: { currentHall: number; villageType: string; remainingUpgrades: number } | null;
+      activeUpgrades: { id: string }[];
+      groups: { uid: string }[];
+    }>();
+    expect(bbBody.villageId).toBe('#BB123');
+    expect(bbBody.hasBuilderBase).toBe(true);
+    expect(bbBody.builderHall).toBe(7);
+    expect(bbBody.builders).toBe(1);
+    expect(bbBody.progress?.villageType).toBe('builderBase');
+    expect(bbBody.progress?.currentHall).toBe(7);
+    expect(bbBody.progress?.remainingUpgrades).toBeGreaterThan(0);
+    expect(bbBody.activeUpgrades).toHaveLength(1);
+    expect(bbBody.groups).toHaveLength(3);
+
+    const sumRes = await app.inject({
+      method: 'GET',
+      url: `/api/villages/${encodeURIComponent('#BB123')}/summary`,
+      headers: { cookie },
+    });
+    expect(sumRes.statusCode).toBe(200);
+    const sumBody = sumRes.json<{
+      townHall: number;
+      builderHall: number | null;
+      hasBuilderBase: boolean;
+      home: { currentHall: number } | null;
+      builderBase: { currentHall: number } | null;
+    }>();
+    expect(sumBody.townHall).toBe(12);
+    expect(sumBody.builderHall).toBe(7);
+    expect(sumBody.hasBuilderBase).toBe(true);
+    expect(sumBody.home?.currentHall).toBe(12);
+    expect(sumBody.builderBase?.currentHall).toBe(7);
+  });
 });

@@ -1,4 +1,10 @@
-import type { DiscountSelection } from '@eiclashtracker/core';
+import {
+  calculateProgress,
+  countBuilders,
+  type Dataset,
+  type DiscountConfig,
+  type DiscountSelection,
+} from '@eiclashtracker/core';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ServerConfig } from '../config';
 import type { MigrateVillageEntry, PublicUser, StoreRepository } from '../db/repository';
@@ -15,9 +21,16 @@ declare module 'fastify' {
 
 export function registerVillageRoutes(
   app: FastifyInstance,
-  deps: { repo: StoreRepository; config: ServerConfig },
+  deps: {
+    repo: StoreRepository;
+    config: ServerConfig;
+    dataset?: Dataset;
+    discounts?: DiscountConfig;
+    nowFn?: () => number;
+  },
 ): void {
-  const { repo, config } = deps;
+  const { repo, config, dataset, discounts } = deps;
+  const nowFn = deps.nowFn ?? Date.now;
 
   app.register(async (protectedScope) => {
     protectedScope.addHook('preHandler', async (request: FastifyRequest, reply: FastifyReply) => {
@@ -36,6 +49,115 @@ export function registerVillageRoutes(
       const villages = await repo.listVillages(user.id);
       return reply.code(200).send({ villages });
     });
+
+    protectedScope.get<{ Params: { villageId: string } }>(
+      '/api/villages/:villageId/builder-base',
+      async (request, reply) => {
+        const user = request.authUser!;
+        const villageId = request.params.villageId?.trim();
+        if (!villageId || villageId.length > 128) {
+          return reply.code(400).send({
+            error: 'VALIDATION_ERROR',
+            message: 'Invalid villageId parameter.',
+          });
+        }
+
+        const record = await repo.getVillage(user.id, villageId);
+        if (!record) {
+          return reply.code(404).send({
+            error: 'NOT_FOUND',
+            message: 'Village not found.',
+          });
+        }
+
+        const groups = record.village.groups.filter((g) => g.village === 'builderBase');
+        const activeUpgrades = record.village.upgrades.filter((u) => u.village === 'builderBase');
+        const builderHall = record.village.builderHall?.value ?? null;
+        const hasBuilderBase = builderHall !== null || groups.length > 0 || activeUpgrades.length > 0;
+        const now = nowFn();
+
+        const progress =
+          hasBuilderBase && dataset && discounts
+            ? calculateProgress(record.village, {
+                dataset,
+                discounts,
+                discountSelection: record.discounts,
+                now,
+                villageType: 'builderBase',
+              })
+            : null;
+
+        return reply.code(200).send({
+          villageId: record.id,
+          builderHall,
+          hasBuilderBase,
+          builders: hasBuilderBase ? countBuilders(record.village, 'builderBase') : 0,
+          progress,
+          activeUpgrades,
+          groups,
+          updatedAt: record.updatedAt,
+        });
+      },
+    );
+
+    protectedScope.get<{ Params: { villageId: string } }>(
+      '/api/villages/:villageId/summary',
+      async (request, reply) => {
+        const user = request.authUser!;
+        const villageId = request.params.villageId?.trim();
+        if (!villageId || villageId.length > 128) {
+          return reply.code(400).send({
+            error: 'VALIDATION_ERROR',
+            message: 'Invalid villageId parameter.',
+          });
+        }
+
+        const record = await repo.getVillage(user.id, villageId);
+        if (!record) {
+          return reply.code(404).send({
+            error: 'NOT_FOUND',
+            message: 'Village not found.',
+          });
+        }
+
+        const hasBuilderBase =
+          record.village.builderHall !== undefined ||
+          record.village.groups.some((g) => g.village === 'builderBase');
+        const now = nowFn();
+
+        const home =
+          dataset && discounts
+            ? calculateProgress(record.village, {
+                dataset,
+                discounts,
+                discountSelection: record.discounts,
+                now,
+                villageType: 'home',
+              })
+            : null;
+
+        const builderBase =
+          hasBuilderBase && dataset && discounts
+            ? calculateProgress(record.village, {
+                dataset,
+                discounts,
+                discountSelection: record.discounts,
+                now,
+                villageType: 'builderBase',
+              })
+            : null;
+
+        return reply.code(200).send({
+          villageId: record.id,
+          townHall: record.village.townHall.value,
+          builderHall: record.village.builderHall?.value ?? null,
+          hasBuilderBase,
+          home,
+          builderBase,
+          updatedAt: record.updatedAt,
+        });
+      },
+    );
 
     protectedScope.put<{ Params: { villageId: string } }>(
       '/api/villages/:villageId',
