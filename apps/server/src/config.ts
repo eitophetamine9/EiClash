@@ -19,6 +19,7 @@ export interface ServerConfig {
   logLevel: string;
   trustProxy: boolean;
   cocApiKey: string | undefined;
+  cocProxyUrl: string | undefined;
   cocApiBaseUrl: string;
   cocApiMaxRps: number;
   cocPollEnabled: boolean;
@@ -81,6 +82,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
       : DEFAULT_SESSION_TTL_MS;
 
   const cocApiKey = env.COC_API_KEY?.trim() || undefined;
+  const cocProxyUrl = env.COC_PROXY_URL?.trim() || undefined;
   const cocApiBaseUrl = (env.COC_API_BASE_URL?.trim() || 'https://api.clashofclans.com/v1').replace(/\/+$/, '');
   const rawMaxRps = env.COC_API_MAX_RPS?.trim();
   const parsedMaxRps = rawMaxRps ? Number(rawMaxRps) : NaN;
@@ -126,6 +128,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     logLevel: env.LOG_LEVEL?.trim() || (nodeEnv === 'test' ? 'silent' : 'info'),
     trustProxy: env.TRUST_PROXY?.trim().toLowerCase() === 'true',
     cocApiKey,
+    cocProxyUrl,
     cocApiBaseUrl,
     cocApiMaxRps,
     cocPollEnabled,
