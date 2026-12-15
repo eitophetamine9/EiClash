@@ -1,16 +1,34 @@
-# EiClash
+<div align="center">
 
-[![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=0B1120)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vite.dev/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![Fastify](https://img.shields.io/badge/Fastify-5-000000?style=for-the-badge&logo=fastify&logoColor=white)](https://fastify.dev/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
-[![Node.js](https://img.shields.io/badge/Node.js-20+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
-[![Vitest](https://img.shields.io/badge/Vitest-5-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)](https://vitest.dev/)
-[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
+  <img src="docs/assets/healer.gif" alt="EiClash Animated Healer" width="112" />
 
-A Clash of Clans upgrade tracker for monitoring Home Village and Builder Base progression, active upgrade timers, discounted remaining costs and times, builder/lab upgrade queues, official API sync, and completion alerts.
+  <h1>EiClash</h1>
+
+  <p>
+    A Clash of Clans companion and upgrade tracker for Home Village &amp; Builder Base progression, live timers, discounted costs, upgrade queues, official API sync, and completion alerts.
+  </p>
+
+  <p>
+    <a href="https://eiclash-web.onrender.com">
+      <img src="https://img.shields.io/badge/Live_App-eiclash--web.onrender.com-E8AA2C?style=for-the-badge&logo=render&logoColor=161311" alt="Live App" />
+    </a>
+  </p>
+
+  <p>
+    <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=0B1120" alt="React 19" /></a>
+    <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 5" /></a>
+    <a href="https://vite.dev/"><img src="https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite 8" /></a>
+    <a href="https://tailwindcss.com/"><img src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4" /></a>
+    <a href="https://fastify.dev/"><img src="https://img.shields.io/badge/Fastify-5-000000?style=for-the-badge&logo=fastify&logoColor=white" alt="Fastify 5" /></a>
+    <a href="https://neon.tech/"><img src="https://img.shields.io/badge/Neon_PostgreSQL-16-00E599?style=for-the-badge&logo=postgresql&logoColor=0B1120" alt="Neon PostgreSQL 16" /></a>
+    <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-20+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js 20+" /></a>
+    <a href="https://vitest.dev/"><img src="https://img.shields.io/badge/Vitest-5-6E9F18?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest 5" /></a>
+    <a href="https://www.docker.com/"><img src="https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Compose" /></a>
+  </p>
+
+</div>
+
+**Live Deployment:** [https://eiclash-web.onrender.com](https://eiclash-web.onrender.com)
 
 ---
 
@@ -44,13 +62,16 @@ EiClashTracker/
 ├── .env.example
 ├── .gitignore
 ├── docker-compose.yml
+├── neon.ts
+├── render.yaml
 ├── package.json
 ├── tsconfig.base.json
 ├── README.md
 ├── docs/
 │   ├── ARCHITECTURE.md
 │   ├── ASSUMPTIONS.md
-│   └── DEPLOYMENT.md
+│   ├── DEPLOYMENT.md
+│   └── assets/healer.gif
 ├── packages/
 │   ├── data/                                # Versioned game data (patchable without code changes)
 │   │   ├── README.md
@@ -104,6 +125,7 @@ EiClashTracker/
     │   │   │   ├── channels.ts              # Web Push (VAPID), Discord webhook, SMTP
     │   │   │   └── dispatcher.ts            # Idempotent notification delivery worker
     │   │   ├── db/
+    │   │   │   ├── pool.ts                  # Neon/PostgreSQL TLS pool & .env loader
     │   │   │   ├── repository.ts
     │   │   │   ├── memory-repository.ts
     │   │   │   ├── postgres-repository.ts
