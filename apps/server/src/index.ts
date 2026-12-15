@@ -1,4 +1,3 @@
-import { Pool } from 'pg';
 import { buildApp } from './app';
 import { CocApiClient } from './coc/client';
 import { CocPoller } from './coc/poller';
@@ -6,16 +5,13 @@ import { loadConfig } from './config';
 import { loadDatasetAssets } from './dataset';
 import { MemoryRepository } from './db/memory-repository';
 import { runMigrations } from './db/migrate';
+import { createPostgresPool, isNeonConnectionString, loadServerEnv } from './db/pool';
 import { PostgresRepository } from './db/postgres-repository';
 import type { StoreRepository } from './db/repository';
 import { NotificationChannels } from './notifications/channels';
 import { NotificationDispatcher } from './notifications/dispatcher';
 
-try {
-  process.loadEnvFile?.();
-} catch {
-  // .env is optional when environment variables are supplied by the runtime/container
-}
+loadServerEnv();
 
 async function start(): Promise<void> {
   const config = loadConfig();
@@ -23,13 +19,21 @@ async function start(): Promise<void> {
 
   let repo: StoreRepository;
   if (config.databaseUrl) {
-    const pool = new Pool({ connectionString: config.databaseUrl });
+    const provider = isNeonConnectionString(config.databaseUrl) ? 'Neon PostgreSQL' : 'PostgreSQL';
     if (config.autoMigrate) {
-      const applied = await runMigrations(pool);
-      if (applied.length > 0) {
-        console.log(`Applied database migrations: ${applied.join(', ')}`);
+      const migrationUrl = config.databaseUrlUnpooled ?? config.databaseUrl;
+      const migrationPool = createPostgresPool(migrationUrl);
+      try {
+        const applied = await runMigrations(migrationPool);
+        if (applied.length > 0) {
+          console.log(`Applied database migrations on ${provider}: ${applied.join(', ')}`);
+        }
+      } finally {
+        await migrationPool.end();
       }
     }
+    const pool = createPostgresPool(config.databaseUrl);
+    console.log(`Connected to ${provider} for account & village persistence.`);
     repo = new PostgresRepository(pool, assets.parsedDataset);
   } else {
     console.warn(
