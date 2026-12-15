@@ -1,0 +1,73 @@
+# Render Blueprint for EiClash (Backend Web Service + Frontend Static Site)
+# Docs: https://render.com/docs/blueprint-spec
+#
+# After deploying:
+#   1. Open the `eiclash-api` service -> Networking -> Outbound IP Addresses.
+#   2. Copy all listed static IPv4 addresses into your Supercell API key at
+#      https://developer.clashofclans.com/ (My Account -> Create New Key).
+#   3. Paste the generated token into `eiclash-api` -> Environment -> COC_API_KEY.
+
+services:
+  - type: web
+    name: eiclash-api
+    runtime: docker
+    dockerfilePath: ./apps/server/Dockerfile
+    dockerContext: .
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: "3001"
+      - key: TRUST_PROXY
+        value: "true"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: AUTO_MIGRATE
+        value: "true"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_UNPOOLED
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: COC_API_KEY
+        sync: false
+      - key: COC_POLL_ENABLED
+        value: "true"
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: NOTIFICATIONS_POLL_ENABLED
+        value: "true"
+
+  - type: web
+    name: eiclash-web
+    runtime: static
+    buildCommand: npm ci && npm run build:web
+    staticPublishPath: apps/web/dist
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://eiclash-api.onrender.com/api/*
+      - type: rewrite
+        source: /*
+        destination: /index.html
