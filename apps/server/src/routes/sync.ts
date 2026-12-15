@@ -8,6 +8,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { CocApiError, type CocApiClient } from '../coc/client';
 import type { ServerConfig } from '../config';
 import type { StoreRepository } from '../db/repository';
+import { resolveUserVillageParam } from '../validation';
 import { resolveSession } from './auth';
 
 export interface SyncRouteDeps {
@@ -43,13 +44,14 @@ export function registerSyncRoutes(app: FastifyInstance, deps: SyncRouteDeps): v
       '/api/villages/:villageId/tag',
       async (request, reply) => {
         const user = request.authUser!;
-        const villageId = request.params.villageId?.trim();
-        if (!villageId || villageId.length > 128) {
+        const resolved = await resolveUserVillageParam(repo, user.id, request.params.villageId);
+        if (!resolved.ok) {
           return reply.code(400).send({
             error: 'VALIDATION_ERROR',
             message: 'Invalid villageId parameter.',
           });
         }
+        const villageId = resolved.villageId;
 
         const body =
           typeof request.body === 'object' && request.body !== null
@@ -90,15 +92,15 @@ export function registerSyncRoutes(app: FastifyInstance, deps: SyncRouteDeps): v
       '/api/villages/:villageId/sync',
       async (request, reply) => {
         const user = request.authUser!;
-        const villageId = request.params.villageId?.trim();
-        if (!villageId || villageId.length > 128) {
+        const resolved = await resolveUserVillageParam(repo, user.id, request.params.villageId);
+        if (!resolved.ok) {
           return reply.code(400).send({
             error: 'VALIDATION_ERROR',
             message: 'Invalid villageId parameter.',
           });
         }
-
-        const existing = await repo.getVillage(user.id, villageId);
+        const villageId = resolved.villageId;
+        const existing = resolved.record;
         if (!existing) {
           return reply.code(404).send({
             error: 'VILLAGE_NOT_FOUND',

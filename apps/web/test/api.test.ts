@@ -147,7 +147,7 @@ describe('Phase 2 API client & migration helpers', () => {
     const mockFetch: FetchLike = async (input, init) => {
       const url = String(input);
       seenUrls.push(`${init?.method ?? 'GET'} ${url}`);
-      if (url === '/api/villages/%232PP8YQ9V' && init?.method === 'PUT') {
+      if (url === '/api/villages/2PP8YQ9V' && init?.method === 'PUT') {
         return jsonResponse({
           record: {
             id: village.id,
@@ -157,7 +157,7 @@ describe('Phase 2 API client & migration helpers', () => {
           },
         });
       }
-      if (url === '/api/villages/%232PP8YQ9V' && init?.method === 'DELETE') {
+      if (url === '/api/villages/2PP8YQ9V' && init?.method === 'DELETE') {
         return jsonResponse(null, 204);
       }
       if (url === '/api/villages/migrate' && init?.method === 'POST') {
@@ -189,9 +189,9 @@ describe('Phase 2 API client & migration helpers', () => {
 
     await deleteServerVillage(village.id, mockFetch);
     expect(seenUrls).toEqual([
-      'PUT /api/villages/%232PP8YQ9V',
+      'PUT /api/villages/2PP8YQ9V',
       'POST /api/villages/migrate',
-      'DELETE /api/villages/%232PP8YQ9V',
+      'DELETE /api/villages/2PP8YQ9V',
     ]);
   });
 
@@ -258,7 +258,7 @@ describe('Phase 3 official API sync client', () => {
     let seenBody: unknown = null;
 
     const mockFetch: FetchLike = async (input, init) => {
-      expect(String(input)).toBe('/api/villages/%232PP8YQ9V/tag');
+      expect(String(input)).toBe('/api/villages/2PP8YQ9V/tag');
       expect(init?.method).toBe('PUT');
       seenBody = JSON.parse(String(init?.body));
       return jsonResponse({
@@ -280,7 +280,7 @@ describe('Phase 3 official API sync client', () => {
     const village = makeSampleVillage('#2PP8YQ9V', 12);
 
     const mockFetch: FetchLike = async (input, init) => {
-      expect(String(input)).toBe('/api/villages/%232PP8YQ9V/sync');
+      expect(String(input)).toBe('/api/villages/2PP8YQ9V/sync');
       expect(init?.method).toBe('POST');
       return jsonResponse({
         record: {
@@ -486,7 +486,7 @@ describe('Phase 5 shareable read-only progress links', () => {
       const method = init?.method ?? 'GET';
       calls.push(`${method} ${url}`);
 
-      if (method === 'POST' && url === '/api/villages/%232PP8YQ9V/share') {
+      if (method === 'POST' && url === '/api/villages/2PP8YQ9V/share') {
         return jsonResponse(
           {
             token: 'abc123token',
@@ -504,7 +504,7 @@ describe('Phase 5 shareable read-only progress links', () => {
           discounts: { goldPass: '20' },
         });
       }
-      if (method === 'DELETE' && url === '/api/villages/%232PP8YQ9V/share') {
+      if (method === 'DELETE' && url === '/api/villages/2PP8YQ9V/share') {
         return jsonResponse(null, 204);
       }
       return jsonResponse({ error: 'Unexpected' }, 500);
@@ -521,9 +521,9 @@ describe('Phase 5 shareable read-only progress links', () => {
     await revokeShareLink(village.id, mockFetch);
 
     expect(calls).toEqual([
-      'POST /api/villages/%232PP8YQ9V/share',
+      'POST /api/villages/2PP8YQ9V/share',
       'GET /api/share/abc123token',
-      'DELETE /api/villages/%232PP8YQ9V/share',
+      'DELETE /api/villages/2PP8YQ9V/share',
     ]);
   });
 

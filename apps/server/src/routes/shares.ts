@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ServerConfig } from '../config';
 import type { StoreRepository } from '../db/repository';
+import { resolveUserVillageParam } from '../validation';
 import { resolveSession } from './auth';
 
 function generateShareToken(): string {
@@ -57,15 +58,19 @@ export function registerShareRoutes(
       '/api/villages/:villageId/share',
       async (request, reply) => {
         const user = request.authUser!;
-        const villageId = request.params.villageId?.trim();
-        if (!villageId || villageId.length > 128) {
+        const resolved = await resolveUserVillageParam(repo, user.id, request.params.villageId);
+        if (!resolved.ok) {
           return reply.code(400).send({
             error: 'VALIDATION_ERROR',
             message: 'Invalid villageId parameter.',
           });
         }
 
-        const share = await repo.createOrGetShare(user.id, villageId, generateShareToken());
+        const share = await repo.createOrGetShare(
+          user.id,
+          resolved.villageId,
+          generateShareToken(),
+        );
         if (!share) {
           return reply.code(404).send({
             error: 'NOT_FOUND',
@@ -85,15 +90,15 @@ export function registerShareRoutes(
       '/api/villages/:villageId/share',
       async (request, reply) => {
         const user = request.authUser!;
-        const villageId = request.params.villageId?.trim();
-        if (!villageId || villageId.length > 128) {
+        const resolved = await resolveUserVillageParam(repo, user.id, request.params.villageId);
+        if (!resolved.ok) {
           return reply.code(400).send({
             error: 'VALIDATION_ERROR',
             message: 'Invalid villageId parameter.',
           });
         }
 
-        await repo.revokeShare(user.id, villageId);
+        await repo.revokeShare(user.id, resolved.villageId);
         return reply.code(204).send();
       },
     );

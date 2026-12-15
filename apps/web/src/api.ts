@@ -242,13 +242,19 @@ export async function fetchServerVillages(
   return Array.isArray(data.villages) ? data.villages : [];
 }
 
+export function encodeVillagePathId(villageId: string): string {
+  const trimmed = villageId.trim();
+  // Strip leading '#' so static-site rewrite proxies never decode %23 as a URL fragment
+  return encodeURIComponent(trimmed.startsWith('#') ? trimmed.slice(1) : trimmed);
+}
+
 export async function saveServerVillage(
   villageId: string,
   village: Village,
   discounts: DiscountSelection,
   fetchImpl?: FetchLike,
 ): Promise<ServerVillageRecord> {
-  const encodedId = encodeURIComponent(villageId);
+  const encodedId = encodeVillagePathId(villageId);
   const data = await apiRequest<{ record: ServerVillageRecord }>(`/api/villages/${encodedId}`, {
     method: 'PUT',
     body: { village, discounts },
@@ -261,7 +267,7 @@ export async function deleteServerVillage(
   villageId: string,
   fetchImpl?: FetchLike,
 ): Promise<void> {
-  const encodedId = encodeURIComponent(villageId);
+  const encodedId = encodeVillagePathId(villageId);
   await apiRequest<void>(`/api/villages/${encodedId}`, {
     method: 'DELETE',
     fetchImpl,
@@ -337,7 +343,7 @@ export async function updateVillageTag(
   tag: string | null,
   fetchImpl?: FetchLike,
 ): Promise<ServerVillageRecord> {
-  const encodedId = encodeURIComponent(villageId);
+  const encodedId = encodeVillagePathId(villageId);
   const data = await apiRequest<{ record: ServerVillageRecord }>(
     `/api/villages/${encodedId}/tag`,
     { method: 'PUT', body: { tag }, fetchImpl },
@@ -349,7 +355,7 @@ export async function syncVillageFromApi(
   villageId: string,
   fetchImpl?: FetchLike,
 ): Promise<ApiSyncResponse> {
-  const encodedId = encodeURIComponent(villageId);
+  const encodedId = encodeVillagePathId(villageId);
   const data = await apiRequest<ApiSyncResponse>(`/api/villages/${encodedId}/sync`, {
     method: 'POST',
     fetchImpl,
@@ -662,7 +668,7 @@ export async function createShareLink(
   villageId: string,
   fetchImpl?: FetchLike,
 ): Promise<ShareLinkResponse> {
-  const encodedId = encodeURIComponent(villageId);
+  const encodedId = encodeVillagePathId(villageId);
   return apiRequest<ShareLinkResponse>(`/api/villages/${encodedId}/share`, {
     method: 'POST',
     fetchImpl,
@@ -673,7 +679,7 @@ export async function revokeShareLink(
   villageId: string,
   fetchImpl?: FetchLike,
 ): Promise<void> {
-  const encodedId = encodeURIComponent(villageId);
+  const encodedId = encodeVillagePathId(villageId);
   await apiRequest<void>(`/api/villages/${encodedId}/share`, {
     method: 'DELETE',
     fetchImpl,
@@ -800,7 +806,7 @@ export async function fetchBuilderBaseSection(
   villageId: string,
   fetchImpl?: FetchLike,
 ): Promise<BuilderBaseSectionResponse> {
-  const encodedId = encodeURIComponent(villageId);
+  const encodedId = encodeVillagePathId(villageId);
   return apiRequest<BuilderBaseSectionResponse>(`/api/villages/${encodedId}/builder-base`, {
     fetchImpl,
   });
@@ -810,7 +816,7 @@ export async function fetchVillageSummary(
   villageId: string,
   fetchImpl?: FetchLike,
 ): Promise<VillageSummaryResponse> {
-  const encodedId = encodeURIComponent(villageId);
+  const encodedId = encodeVillagePathId(villageId);
   return apiRequest<VillageSummaryResponse>(`/api/villages/${encodedId}/summary`, {
     fetchImpl,
   });
