@@ -123,7 +123,7 @@ export default function App() {
   const [targetHallOverride, setTargetHallOverride] = useState<number | null>(null);
   const [staleDismissTick, setStaleDismissTick] = useState(0);
   const [notice, setNotice] = useState<string | null>(boot.recoveredFromError ?? null);
-  const [showLanding, setShowLanding] = useState(false);
+  const [showLanding, setShowLanding] = useState(true);
   const [tourOpen, setTourOpen] = useState(false);
 
   // Phase 3 official CoC API sync state
@@ -685,37 +685,52 @@ export default function App() {
         Skip to main content
       </a>
 
-      {/* Top navigation bar — clean single row: Brand, Dashboard, Resync, Burger Menu */}
+      {/* Top navigation bar — clean single row: Brand + Tour (left), Dashboard, Resync, Burger Menu (right) */}
       <header className="pt-safe sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-header)] backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6">
-          <button
-            type="button"
-            onClick={() => {
-              setMenuOpen(false);
-              if (activeVillage) setShowLanding((v) => !v);
-            }}
-            className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl text-left focus-visible:outline-none"
-            aria-label={activeVillage ? 'Toggle home guide' : 'EiClashTracker home'}
-          >
-            <GameAsset
-              src={BRAND_ICON_URL}
-              alt="EiClashTracker Healer Squad icon"
-              width={40}
-              height={40}
-              category="troop"
-              pedestal
-              priority
-              decorative
-            />
-            <div className="min-w-0">
-              <h1 className="truncate font-display text-base font-bold leading-tight text-[var(--text-primary)] sm:text-lg">
-                EiClashTracker
-              </h1>
-              <p className="hidden truncate text-[11px] text-[var(--text-muted)] sm:block">
-                Clash of Clans upgrade tracker
-              </p>
-            </div>
-          </button>
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                if (activeVillage) setShowLanding((v) => !v);
+              }}
+              className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl text-left focus-visible:outline-none"
+              aria-label={activeVillage ? 'Toggle EiClash home' : 'EiClash home'}
+            >
+              <GameAsset
+                src={BRAND_ICON_URL}
+                alt="EiClash Healer Squad icon"
+                width={40}
+                height={40}
+                category="troop"
+                pedestal
+                priority
+                decorative
+              />
+              <div className="min-w-0">
+                <h1 className="truncate font-display text-base font-bold leading-tight tracking-wide text-[var(--text-primary)] sm:text-lg">
+                  EiClash
+                </h1>
+                <p className="hidden truncate text-[11px] text-[var(--text-muted)] sm:block">
+                  Clash of Clans companion
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                handleStartTour();
+              }}
+              className="press-scale inline-flex min-h-[40px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--border-gold)] hover:text-[var(--accent-gold-text)] sm:min-h-[36px] sm:px-3"
+              title="Start interactive tour"
+            >
+              <Compass className="h-3.5 w-3.5 text-[var(--accent-gold)]" aria-hidden="true" />
+              <span>Tour</span>
+            </button>
+          </div>
 
           <div className="flex shrink-0 items-center gap-2">
             {/* Dashboard shortcut */}

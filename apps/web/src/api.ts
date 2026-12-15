@@ -85,7 +85,7 @@ async function apiRequest<T>(path: string, options: RequestOptions = {}): Promis
     const msg =
       err instanceof Error && err.name === 'AbortError'
         ? 'Request timed out.'
-        : 'Cannot reach the EiClashTracker server. Continuing in offline mode.';
+        : 'Cannot reach the EiClash server. Continuing in offline mode.';
     throw new ApiError(msg, 0, { isNetworkError: true });
   }
 

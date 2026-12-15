@@ -155,7 +155,7 @@ export function SharedVillageView({
           <div className="flex items-center gap-2.5">
             <GameAsset
               src={BRAND_ICON_URL}
-              alt="EiClashTracker"
+              alt="EiClash"
               width={36}
               height={36}
               category="troop"
@@ -165,7 +165,7 @@ export function SharedVillageView({
             />
             <div>
               <h1 className="font-display text-base font-bold leading-tight text-[var(--text-primary)] sm:text-lg">
-                EiClashTracker
+                EiClash
               </h1>
               <p className="text-[11px] text-[var(--text-muted)]">Read-only progress snapshot</p>
             </div>
