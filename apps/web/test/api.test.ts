@@ -3,12 +3,16 @@ import { parseExport } from '@eiclashtracker/core';
 import {
   ApiError,
   buildStoreFromServerRecords,
+  createShareLink,
+  decodeShareSnapshot,
   deleteServerVillage,
   describeSyncError,
+  encodeShareSnapshot,
   fetchCurrentUser,
   fetchNotificationHistory,
   fetchNotificationPreferences,
   fetchNotificationStatus,
+  fetchSharedVillage,
   fetchSyncStatus,
   findLocalVillagesToMigrate,
   isValidDiscordWebhookUrl,
@@ -17,6 +21,7 @@ import {
   logoutAccount,
   migrateLocalVillages,
   registerAccount,
+  revokeShareLink,
   saveServerVillage,
   sendTestNotification,
   subscribeWebPush,
@@ -468,5 +473,74 @@ describe('Phase 4 notification API client & helpers', () => {
       'POST /api/notifications/test',
       'GET /api/notifications/history',
     ]);
+  });
+});
+
+describe('Phase 5 shareable read-only progress links', () => {
+  it('calls createShareLink, fetchSharedVillage, and revokeShareLink with URL encoding', async () => {
+    const village = makeSampleVillage('#2PP8YQ9V', 14);
+    const calls: string[] = [];
+
+    const mockFetch: FetchLike = async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      calls.push(`${method} ${url}`);
+
+      if (method === 'POST' && url === '/api/villages/%232PP8YQ9V/share') {
+        return jsonResponse(
+          {
+            token: 'abc123token',
+            urlPath: '/share/abc123token',
+            createdAt: '2026-12-15T10:00:00Z',
+          },
+          201,
+        );
+      }
+      if (method === 'GET' && url === '/api/share/abc123token') {
+        return jsonResponse({
+          token: 'abc123token',
+          sharedAt: '2026-12-15T10:00:00Z',
+          village,
+          discounts: { goldPass: '20' },
+        });
+      }
+      if (method === 'DELETE' && url === '/api/villages/%232PP8YQ9V/share') {
+        return jsonResponse(null, 204);
+      }
+      return jsonResponse({ error: 'Unexpected' }, 500);
+    };
+
+    const created = await createShareLink(village.id, mockFetch);
+    expect(created.token).toBe('abc123token');
+    expect(created.urlPath).toBe('/share/abc123token');
+
+    const fetched = await fetchSharedVillage('abc123token', mockFetch);
+    expect(fetched.village.id).toBe('#2PP8YQ9V');
+    expect(fetched.discounts).toEqual({ goldPass: '20' });
+
+    await revokeShareLink(village.id, mockFetch);
+
+    expect(calls).toEqual([
+      'POST /api/villages/%232PP8YQ9V/share',
+      'GET /api/share/abc123token',
+      'DELETE /api/villages/%232PP8YQ9V/share',
+    ]);
+  });
+
+  it('encodes and decodes offline client-side read-only snapshot links safely', () => {
+    const village = makeSampleVillage('#9ULG2V8Q', 12);
+    const encoded = encodeShareSnapshot(village, { goldPass: '15' }, 1_765_800_000_000);
+    expect(encoded).not.toContain('+');
+    expect(encoded).not.toContain('/');
+    expect(encoded).not.toContain('=');
+
+    const decoded = decodeShareSnapshot(encoded);
+    expect(decoded).not.toBeNull();
+    expect(decoded?.village.id).toBe('#9ULG2V8Q');
+    expect(decoded?.village.townHall.value).toBe(12);
+    expect(decoded?.discounts).toEqual({ goldPass: '15' });
+    expect(decoded?.sharedAt).toBe(1_765_800_000_000);
+
+    expect(decodeShareSnapshot('not-valid-base64!!!')).toBeNull();
   });
 });
