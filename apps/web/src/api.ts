@@ -1,9 +1,13 @@
 import type {
+  BaseLayoutCategory,
+  BaseLayoutData,
+  BaseLayoutRecord,
   Dataset,
   DiscountConfig,
   DiscountSelection,
   IdMap,
   Village,
+  VillageType,
 } from '@eiclashtracker/core';
 import type { LocalStoreState } from './storage';
 
@@ -820,4 +824,96 @@ export async function fetchVillageSummary(
   return apiRequest<VillageSummaryResponse>(`/api/villages/${encodedId}/summary`, {
     fetchImpl,
   });
+}
+
+// ------------------------------------------------ Milestone B: base layouts ---
+
+export interface SaveBaseLayoutPayload {
+  name: string;
+  category: BaseLayoutCategory;
+  villageType: VillageType;
+  layout: BaseLayoutData;
+  cocLayoutUrl?: string | null;
+}
+
+export interface PublicSharedLayoutResponse {
+  token: string;
+  name: string;
+  category: BaseLayoutCategory;
+  villageType: VillageType;
+  layout: BaseLayoutData;
+  cocLayoutUrl: string | null;
+  updatedAt: string;
+}
+
+export async function fetchVillageLayouts(
+  villageId: string,
+  fetchImpl?: FetchLike,
+): Promise<BaseLayoutRecord[]> {
+  const encodedId = encodeVillagePathId(villageId);
+  const res = await apiRequest<{ layouts: BaseLayoutRecord[] }>(
+    `/api/villages/${encodedId}/layouts`,
+    { fetchImpl },
+  );
+  return res.layouts;
+}
+
+export async function createVillageLayout(
+  villageId: string,
+  payload: SaveBaseLayoutPayload,
+  fetchImpl?: FetchLike,
+): Promise<BaseLayoutRecord> {
+  const encodedId = encodeVillagePathId(villageId);
+  const res = await apiRequest<{ layout: BaseLayoutRecord }>(
+    `/api/villages/${encodedId}/layouts`,
+    {
+      method: 'POST',
+      body: payload,
+      fetchImpl,
+    },
+  );
+  return res.layout;
+}
+
+export async function updateVillageLayout(
+  villageId: string,
+  layoutId: string,
+  payload: SaveBaseLayoutPayload,
+  fetchImpl?: FetchLike,
+): Promise<BaseLayoutRecord> {
+  const encodedId = encodeVillagePathId(villageId);
+  const res = await apiRequest<{ layout: BaseLayoutRecord }>(
+    `/api/villages/${encodedId}/layouts/${encodeURIComponent(layoutId)}`,
+    {
+      method: 'PUT',
+      body: payload,
+      fetchImpl,
+    },
+  );
+  return res.layout;
+}
+
+export async function deleteVillageLayout(
+  villageId: string,
+  layoutId: string,
+  fetchImpl?: FetchLike,
+): Promise<void> {
+  const encodedId = encodeVillagePathId(villageId);
+  await apiRequest<void>(
+    `/api/villages/${encodedId}/layouts/${encodeURIComponent(layoutId)}`,
+    {
+      method: 'DELETE',
+      fetchImpl,
+    },
+  );
+}
+
+export async function fetchSharedLayout(
+  token: string,
+  fetchImpl?: FetchLike,
+): Promise<PublicSharedLayoutResponse> {
+  return apiRequest<PublicSharedLayoutResponse>(
+    `/api/share/layout/${encodeURIComponent(token)}`,
+    { fetchImpl },
+  );
 }

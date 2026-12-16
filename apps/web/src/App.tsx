@@ -9,6 +9,7 @@ import {
   Cloud,
   CloudOff,
   Compass,
+  Grid3X3,
   LayoutDashboard,
   Loader2,
   LogIn,
@@ -63,6 +64,7 @@ import {
 } from './api';
 import { BRAND_ICON_URL, getBuilderHallAssetUrl, getTownHallAssetUrl } from './assets';
 import {
+  combatDataset as bundledCombatDataset,
   dataset as bundledDataset,
   discountConfig as bundledDiscountConfig,
   idMap as bundledIdMap,
@@ -86,6 +88,7 @@ import { applyTheme, nextTheme, resolveInitialTheme, saveTheme, type ThemeMode }
 import { ActiveTimers } from './components/ActiveTimers';
 import { ApiSyncBar } from './components/ApiSyncBar';
 import { AuthModal } from './components/AuthModal';
+import { BaseBuilder } from './components/BaseBuilder';
 import { BobChecklist } from './components/BobChecklist';
 import { DiscountBar } from './components/DiscountBar';
 import { Footer } from './components/Footer';
@@ -100,6 +103,7 @@ import { MobileBottomNav } from './components/MobileBottomNav';
 import { NotificationsModal } from './components/NotificationsModal';
 import { ProgressOverview } from './components/ProgressOverview';
 import { ShareModal } from './components/ShareModal';
+import { SharedLayoutView } from './components/SharedLayoutView';
 import { detectShareRoute, SharedVillageView, type ShareRoute } from './components/SharedVillageView';
 import { ThemeToggle } from './components/ThemeToggle';
 import { TimelinePlanner } from './components/TimelinePlanner';
@@ -108,7 +112,7 @@ import { UpgradeAdvisor } from './components/UpgradeAdvisor';
 import { UpgradeBrowser } from './components/UpgradeBrowser';
 
 type SyncState = 'idle' | 'saving' | 'saved' | 'error';
-type DashboardTab = 'tracker' | 'advisor';
+type DashboardTab = 'tracker' | 'advisor' | 'base-builder';
 
 export default function App() {
   const [shareRoute, setShareRoute] = useState<ShareRoute | null>(() =>
@@ -698,8 +702,18 @@ export default function App() {
 
   const userInitial = (user?.displayName || user?.email || '?').charAt(0).toUpperCase();
 
-  // Read-only shared village route (/share/:token or /#share=...)
+  // Read-only shared layout (/share/layout/:token) or shared village (/share/:token)
   if (shareRoute) {
+    if (shareRoute.kind === 'layout') {
+      return (
+        <SharedLayoutView
+          token={shareRoute.value}
+          dataset={gameData.dataset}
+          combat={bundledCombatDataset}
+          onBack={handleExitShareView}
+        />
+      );
+    }
     return (
       <SharedVillageView
         route={shareRoute}
@@ -1301,6 +1315,20 @@ export default function App() {
                   <Compass className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Advisor &amp; Magic Items</span>
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={dashboardTab === 'base-builder'}
+                  onClick={() => setDashboardTab('base-builder')}
+                  className={`inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors sm:min-h-[38px] ${
+                    dashboardTab === 'base-builder'
+                      ? 'bg-[var(--accent-primary)] text-[var(--text-on-primary)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Grid3X3 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Base Builder</span>
+                </button>
               </div>
             </div>
 
@@ -1356,7 +1384,16 @@ export default function App() {
                   <BobChecklist village={activeVillage} dataset={gameData.dataset} />
                 )}
 
-                {dashboardTab === 'advisor' ? (
+                {dashboardTab === 'base-builder' ? (
+                  <BaseBuilder
+                    village={activeVillage}
+                    dataset={gameData.dataset}
+                    combat={bundledCombatDataset}
+                    villageType={villageType}
+                    isSignedIn={Boolean(user)}
+                    onNotice={setNotice}
+                  />
+                ) : dashboardTab === 'advisor' ? (
                   <>
                     <UpgradeAdvisor
                       village={activeVillage}
