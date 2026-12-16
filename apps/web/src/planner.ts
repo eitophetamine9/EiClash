@@ -4,6 +4,7 @@ import {
   getItem,
   getItemMultipliers,
   getLevel,
+  getVillageHelpers,
   type Category,
   type Cost,
   type Dataset,
@@ -160,6 +161,15 @@ export function simulateTimeline(
     options.builderCountOverride !== undefined
       ? Math.max(1, Math.min(6, Math.floor(options.builderCountOverride)))
       : resolveBuilderCount(village, villageType);
+  const helpers = getVillageHelpers(village, dataset, village.townHall.value);
+  const builderSpeedFactor =
+    villageType === 'home' && helpers.builderApprentice.dailySavedSec > 0
+      ? builderCount / (builderCount + helpers.builderApprentice.dailySavedSec / 86400)
+      : 1;
+  const labSpeedFactor =
+    villageType === 'home' && helpers.labAssistant.dailySavedSec > 0
+      ? 1 / (1 + helpers.labAssistant.dailySavedSec / 86400)
+      : 1;
 
   const lanes: TimelineLane[] = [];
   for (let i = 1; i <= builderCount; i += 1) {
@@ -258,7 +268,11 @@ export function simulateTimeline(
     }
 
     const mult = getItemMultipliers(discounts, discountSelection, item);
-    const discountedSec = applyTimeDiscount(raw.timeSec, mult.time, discounts);
+    const baseDiscountedSec = applyTimeDiscount(raw.timeSec, mult.time, discounts);
+    const speedFactor =
+      item.queue === 'builder' ? builderSpeedFactor : item.queue === 'lab' ? labSpeedFactor : 1;
+    const discountedSec =
+      baseDiscountedSec > 0 ? Math.max(1, Math.round(baseDiscountedSec * speedFactor)) : 0;
     const discountedCost = applyCostDiscount(raw.cost, mult.cost, discounts);
     addCostTo(totalCost, discountedCost);
 

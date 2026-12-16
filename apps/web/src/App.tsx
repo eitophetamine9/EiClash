@@ -30,6 +30,7 @@ import {
   getItem,
   getItemMultipliers,
   reconcileReimport,
+  setHelperLevel,
   startUpgrade,
   type Category,
   type DiscountSelection,
@@ -88,6 +89,7 @@ import { AuthModal } from './components/AuthModal';
 import { DiscountBar } from './components/DiscountBar';
 import { Footer } from './components/Footer';
 import { GameAsset } from './components/GameAsset';
+import { HelperHutBar } from './components/HelperHutBar';
 import { ImportPanel } from './components/ImportModal';
 import { InteractiveTutorial } from './components/InteractiveTutorial';
 import { LandingPage } from './components/LandingPage';
@@ -558,6 +560,17 @@ export default function App() {
     if (!activeVillage) return;
     setStore((prev) => updateDiscountSelection(prev, activeVillage.id, sel));
     void syncVillageToServer(activeVillage, sel);
+  };
+
+  const handleSetHelperLevel = (helperId: number, level: number) => {
+    if (!activeVillage) return;
+    const ts = Date.now();
+    const res = setHelperLevel(activeVillage, gameData.dataset, helperId, level, ts);
+    if (!res.ok) {
+      setNotice(res.error);
+      return;
+    }
+    updateActiveVillage(res.village);
   };
 
   const handleStartUpgrade = (
@@ -1320,6 +1333,13 @@ export default function App() {
                   villageType={villageType}
                   onChange={handleDiscountChange}
                 />
+
+                {villageType === 'home' && (
+                  <HelperHutBar
+                    helpers={progress.helpers}
+                    onChangeLevel={handleSetHelperLevel}
+                  />
+                )}
 
                 <ActiveTimers
                   upgrades={activeVillage.upgrades}

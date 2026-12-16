@@ -210,6 +210,12 @@ export function ProgressOverview({
               <div className="text-xs text-[var(--text-muted)] tabular-nums">
                 {formatDuration(progress.times.builderSec, { maxParts: 2, showSeconds: false })}{' '}
                 total
+                {progress.times.builderDailySavedSec > 0 && (
+                  <span className="font-medium text-[var(--accent-gold-text)]">
+                    {' '}
+                    · +{Math.round(progress.times.builderDailySavedSec / 3600)}h/d Apprentice
+                  </span>
+                )}
               </div>
             </div>
 
@@ -222,9 +228,21 @@ export function ProgressOverview({
                 {isBuilderBase ? 'Star Laboratory' : 'Laboratory'}
               </div>
               <div className="mt-1 font-display text-base font-bold text-[var(--text-primary)] tabular-nums">
-                {formatDuration(progress.times.labSec, { maxParts: 2, showSeconds: false })}
+                {formatDuration(progress.times.labEstimatedSec, { maxParts: 2, showSeconds: false })}
               </div>
-              <div className="text-xs text-[var(--text-muted)]">1 slot</div>
+              <div className="text-xs text-[var(--text-muted)] tabular-nums">
+                {progress.times.labDailySavedSec > 0 ? (
+                  <>
+                    {formatDuration(progress.times.labSec, { maxParts: 2, showSeconds: false })}{' '}
+                    raw{' '}
+                    <span className="font-medium text-[var(--accent-gold-text)]">
+                      · +{Math.round(progress.times.labDailySavedSec / 3600)}h/d Assistant
+                    </span>
+                  </>
+                ) : (
+                  '1 slot'
+                )}
+              </div>
             </div>
 
             {progress.times.petSec > 0 && (

@@ -157,6 +157,57 @@ describe('Phase 5 Timeline Planner', () => {
     expect(gpSim.totalCost.Gold!).toBeLessThan(fullSim.totalCost.Gold!);
   });
 
+  it('shortens simulated Home Village durations when Builder Apprentice or Lab Assistant is set', () => {
+    const village = loadFixtureVillage(BASE_NOW);
+    const boostedVillage = {
+      ...village,
+      groups: [
+        ...village.groups,
+        {
+          uid: 'helper-ba',
+          itemId: 93000000,
+          village: 'home' as const,
+          level: { value: 8, source: 'export' as const, at: BASE_NOW },
+          count: 1,
+        },
+        {
+          uid: 'helper-la',
+          itemId: 93000001,
+          village: 'home' as const,
+          level: { value: 12, source: 'export' as const, at: BASE_NOW },
+          count: 1,
+        },
+      ],
+    };
+
+    const steps: PlannedUpgradeStep[] = [
+      { id: 'b1', itemId: 1000008, village: 'home', kind: 'level', fromLevel: 15, toLevel: 16 },
+      { id: 'l1', itemId: 26000000, village: 'home', kind: 'level', fromLevel: 8, toLevel: 9 },
+    ];
+
+    const baseSim = simulateTimeline(village, steps, {
+      dataset,
+      discounts: discountConfig,
+      discountSelection: {},
+      now: BASE_NOW,
+      villageType: 'home',
+    });
+    const helperSim = simulateTimeline(boostedVillage, steps, {
+      dataset,
+      discounts: discountConfig,
+      discountSelection: {},
+      now: BASE_NOW,
+      villageType: 'home',
+    });
+
+    expect(helperSim.bars.find((b) => b.stepId === 'b1')!.durationSec).toBeLessThan(
+      baseSim.bars.find((b) => b.stepId === 'b1')!.durationSec,
+    );
+    expect(helperSim.bars.find((b) => b.stepId === 'l1')!.durationSec).toBeLessThan(
+      baseSim.bars.find((b) => b.stepId === 'l1')!.durationSec,
+    );
+  });
+
   it('suggests a balanced quick queue of up to 6 upgrades for both Home Village and Builder Base', () => {
     const village = loadFixtureVillage(BASE_NOW);
 
