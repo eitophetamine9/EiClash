@@ -7,12 +7,17 @@ import {
   Flame,
   Grid3X3,
   Link2,
+  Pause,
+  Play,
   Plus,
   QrCode,
   Redo2,
+  RotateCcw,
   RotateCw,
   Save,
   Sparkles,
+  Star,
+  Swords,
   Trash2,
   Undo2,
   Wand2,
@@ -21,6 +26,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import {
+  ATTACK_ARCHETYPES,
   analyzeBaseLayout,
   autoPopulateLayout,
   computeDpsHeatmap,
@@ -35,7 +41,9 @@ import {
   placeWallLine,
   removeBuilding,
   rotateLayout90,
+  simulateAttack,
   validateCocLayoutUrl,
+  type AttackArchetypeId,
   type BaseLayoutCategory,
   type BaseLayoutData,
   type BaseLayoutRecord,
@@ -43,6 +51,7 @@ import {
   type Dataset,
   type DpsHeatmapMode,
   type PlacedBuilding,
+  type SimulationResult,
   type Village,
   type VillageType,
 } from '@eiclashtracker/core';
@@ -53,6 +62,7 @@ import {
   updateVillageLayout,
 } from '../api';
 import { getItemAssetUrl } from '../assets';
+import { AttackSimulatorOverlay } from './AttackSimulatorOverlay';
 import { GameAsset } from './GameAsset';
 import { QrCodeCard } from './QrCodeCanvas';
 
@@ -157,7 +167,64 @@ export function BaseBuilder({
   const [showFireball, setShowFireball] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
+  // Milestone C: Deterministic Attack Simulator state
+  const [simMode, setSimMode] = useState(false);
+  const [archetype, setArchetype] = useState<AttackArchetypeId>('super_bowler_smash');
+  const [entryAngleDeg, setEntryAngleDeg] = useState<number>(225);
+  const [customDrop, setCustomDrop] = useState<{ x: number; y: number } | null>(null);
+  const [simResult, setSimResult] = useState<SimulationResult | null>(null);
+  const [frameIndex, setFrameIndex] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [simSpeed, setSimSpeed] = useState<1 | 2 | 4>(2);
+  const [showSimProjectiles, setShowSimProjectiles] = useState(true);
+  const [showSimSpells, setShowSimSpells] = useState(true);
+  const [showSimDefenseFire, setShowSimDefenseFire] = useState(true);
+
   const svgRef = useRef<SVGSVGElement | null>(null);
+
+  // Re-run deterministic simulation whenever simMode, layout, archetype, or entry changes
+  useEffect(() => {
+    if (!simMode) {
+      setPlaying(false);
+      return;
+    }
+    const res = simulateAttack(layout, combat, {
+      archetype,
+      entryAngleDeg,
+      ...(customDrop ? { dropPoint: customDrop } : {}),
+    });
+    setSimResult(res);
+    setFrameIndex(0);
+    setPlaying(true);
+  }, [simMode, layout, combat, archetype, entryAngleDeg, customDrop]);
+
+  // Playback timer loop
+  useEffect(() => {
+    if (!simMode || !playing || !simResult || simResult.frames.length === 0) return;
+    const intervalMs = Math.round(280 / simSpeed);
+    const id = window.setInterval(() => {
+      setFrameIndex((prev) => {
+        if (prev + 1 >= simResult.frames.length) {
+          setPlaying(false);
+          return prev;
+        }
+        return prev + 1;
+      });
+    }, intervalMs);
+    return () => window.clearInterval(id);
+  }, [simMode, playing, simResult, simSpeed]);
+
+  const currentSimFrame =
+    simMode && simResult ? (simResult.frames[Math.min(frameIndex, simResult.frames.length - 1)] ?? null) : null;
+
+  const simBuildingStatusMap = useMemo(() => {
+    const map = new Map<string, { hpRatio: number; destroyed: boolean }>();
+    if (!currentSimFrame) return map;
+    for (const b of currentSimFrame.buildings) {
+      map.set(b.uid, { hpRatio: b.hpRatio, destroyed: b.destroyed });
+    }
+    return map;
+  }, [currentSimFrame]);
 
   // Load saved layouts from server (when signed in) or localStorage on village/mode switch
   useEffect(() => {
@@ -291,6 +358,10 @@ export function BaseBuilder({
   };
 
   const handleGridClick = (tile: { x: number; y: number }) => {
+    if (simMode) {
+      setCustomDrop({ x: tile.x + 0.5, y: tile.y + 0.5 });
+      return;
+    }
     // 1. Placing from palette
     if (placingItemId !== null) {
       const entry = inventory.find((e) => e.itemId === placingItemId);
@@ -479,6 +550,22 @@ export function BaseBuilder({
             <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-sunken)] px-2 py-0.5 text-xs font-semibold text-[var(--text-secondary)] tabular-nums">
               {layout.gridSize}×{layout.gridSize} · {analysis.totalBuildings} placed
             </span>
+            <button
+              type="button"
+              onClick={() => {
+                setSimMode((v) => !v);
+                setPlacingItemId(null);
+                setSelectedUid(null);
+              }}
+              className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-bold transition-colors ${
+                simMode
+                  ? 'border-[var(--status-danger)] bg-[var(--status-danger)] text-white'
+                  : 'border-[var(--border-gold)] bg-[var(--accent-gold-soft)] text-[var(--accent-gold-text)] hover:bg-[var(--accent-gold)] hover:text-[var(--text-on-accent)]'
+              }`}
+            >
+              <Swords className="h-3.5 w-3.5" aria-hidden="true" />
+              {simMode ? 'Exit Attack Sim' : 'Simulate Attack'}
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -714,9 +801,178 @@ export function BaseBuilder({
       <div className="grid gap-4 lg:grid-cols-12">
         {/* Interactive 44×44 Grid Canvas */}
         <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 shadow-[var(--shadow-card)] lg:col-span-8">
+          {simMode && simResult && currentSimFrame && (
+            <div className="mb-3 space-y-2.5 rounded-xl border border-[var(--border-gold)] bg-[var(--bg-surface-sunken)] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {ATTACK_ARCHETYPES.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => setArchetype(preset.id)}
+                      className={`min-h-[34px] cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+                        archetype === preset.id
+                          ? 'bg-[var(--accent-gold)] text-[var(--text-on-accent)]'
+                          : 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {preset.shortLabel}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-2 text-xs font-bold tabular-nums">
+                  <span className="inline-flex items-center gap-0.5 text-[var(--accent-gold)]">
+                    {[1, 2, 3].map((s) => (
+                      <Star
+                        key={s}
+                        className={`h-4 w-4 ${
+                          currentSimFrame.stars >= s ? 'fill-current' : 'opacity-25'
+                        }`}
+                      />
+                    ))}
+                  </span>
+                  <span className="font-display text-sm text-[var(--text-primary)]">
+                    {currentSimFrame.destructionPct}%
+                  </span>
+                </div>
+              </div>
+
+              {/* Playback controls & timeline scrubber */}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (frameIndex + 1 >= simResult.frames.length) setFrameIndex(0);
+                    setPlaying((p) => !p);
+                  }}
+                  className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-lg bg-[var(--accent-primary)] px-3 py-1 text-xs font-bold text-[var(--text-on-primary)]"
+                >
+                  {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                  {playing ? 'Pause' : 'Play'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFrameIndex(0);
+                    setPlaying(true);
+                  }}
+                  aria-label="Replay simulation"
+                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSimSpeed((s) => (s === 1 ? 2 : s === 2 ? 4 : 1))}
+                  className="min-h-[36px] cursor-pointer rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-bold text-[var(--text-primary)] tabular-nums"
+                >
+                  {simSpeed}×
+                </button>
+
+                <input
+                  type="range"
+                  min={0}
+                  max={Math.max(0, simResult.frames.length - 1)}
+                  value={frameIndex}
+                  onChange={(e) => {
+                    setPlaying(false);
+                    setFrameIndex(Number(e.target.value));
+                  }}
+                  aria-label="Attack replay timeline"
+                  className="min-w-[120px] flex-1 accent-[var(--accent-gold)]"
+                />
+
+                <span className="text-xs font-semibold text-[var(--text-muted)] tabular-nums">
+                  {currentSimFrame.timeSec.toFixed(1)}s / {simResult.durationSec.toFixed(1)}s
+                </span>
+              </div>
+
+              {/* Entry angle & visual effect toggles */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2 text-xs">
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="text-[11px] font-semibold text-[var(--text-muted)]">Entry:</span>
+                  {(
+                    [
+                      [270, 'N'],
+                      [315, 'NE'],
+                      [0, 'E'],
+                      [45, 'SE'],
+                      [90, 'S'],
+                      [135, 'SW'],
+                      [180, 'W'],
+                      [225, 'NW'],
+                    ] as [number, string][]
+                  ).map(([deg, label]) => (
+                    <button
+                      key={deg}
+                      type="button"
+                      onClick={() => {
+                        setCustomDrop(null);
+                        setEntryAngleDeg(deg);
+                      }}
+                      className={`cursor-pointer rounded px-2 py-0.5 text-[11px] font-semibold ${
+                        !customDrop && entryAngleDeg === deg
+                          ? 'bg-[var(--accent-gold)] text-[var(--text-on-accent)]'
+                          : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                  {customDrop && (
+                    <span className="rounded bg-[var(--accent-api-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-api-text)]">
+                      Custom drop ({Math.round(customDrop.x)},{Math.round(customDrop.y)})
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <label className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-[var(--text-secondary)]">
+                    <input
+                      type="checkbox"
+                      checked={showSimProjectiles}
+                      onChange={(e) => setShowSimProjectiles(e.target.checked)}
+                      className="accent-[var(--accent-gold)]"
+                    />
+                    Projectiles &amp; AoE
+                  </label>
+                  <label className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-[var(--text-secondary)]">
+                    <input
+                      type="checkbox"
+                      checked={showSimSpells}
+                      onChange={(e) => setShowSimSpells(e.target.checked)}
+                      className="accent-[var(--accent-gold)]"
+                    />
+                    Spells
+                  </label>
+                  <label className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-[var(--text-secondary)]">
+                    <input
+                      type="checkbox"
+                      checked={showSimDefenseFire}
+                      onChange={(e) => setShowSimDefenseFire(e.target.checked)}
+                      className="accent-[var(--accent-gold)]"
+                    />
+                    Defense Fire
+                  </label>
+                </div>
+              </div>
+
+              {simResult.warnings.length > 0 && (
+                <ul className="space-y-1 border-t border-[var(--border-subtle)] pt-2 text-xs text-[var(--status-warning-text)]">
+                  {simResult.warnings.map((w, i) => (
+                    <li key={i}>• {w}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
             <span>
-              {placingItemId !== null
+              {simMode
+                ? 'Click any tile on the map to set a custom troop drop point.'
+                : placingItemId !== null
                 ? wallAnchor
                   ? 'Click end tile to draw wall line (or click item again to stop).'
                   : `Placing ${getItem(dataset, placingItemId)?.name ?? 'item'} — click any open tile.`
@@ -799,9 +1055,11 @@ export function BaseBuilder({
                 const isWall = profile?.category === 'wall';
                 const spriteUrl =
                   !isWall && dsItem ? getItemAssetUrl(dsItem, { level: b.level }) : null;
+                const simState = simMode ? simBuildingStatusMap.get(b.uid) : undefined;
+                const isDestroyed = Boolean(simState?.destroyed);
 
                 return (
-                  <g key={b.uid} className="cursor-pointer">
+                  <g key={b.uid} className="cursor-pointer" opacity={isDestroyed ? 0.25 : 1}>
                     <rect
                       x={px + 0.5}
                       y={py + 0.5}
@@ -822,6 +1080,19 @@ export function BaseBuilder({
                         preserveAspectRatio="xMidYMid meet"
                         pointerEvents="none"
                       />
+                    )}
+                    {simState && !isDestroyed && simState.hpRatio < 1 && (
+                      <g pointerEvents="none">
+                        <rect x={px + 2} y={py + 2} width={size - 4} height={3} rx={1} fill="#0f172a" />
+                        <rect
+                          x={px + 2}
+                          y={py + 2}
+                          width={Math.max(1, (size - 4) * simState.hpRatio)}
+                          height={3}
+                          rx={1}
+                          fill={simState.hpRatio > 0.45 ? '#2dd4bf' : '#f46674'}
+                        />
+                      </g>
                     )}
                     {!isWall && (
                       <text
@@ -924,6 +1195,17 @@ export function BaseBuilder({
                     />
                   </g>
                 ))}
+
+              {/* Milestone C: Live Attack Simulator overlay (projectiles, AoE, spells, units) */}
+              {currentSimFrame && (
+                <AttackSimulatorOverlay
+                  frame={currentSimFrame}
+                  tilePx={TILE_PX}
+                  showProjectiles={showSimProjectiles}
+                  showSpells={showSimSpells}
+                  showDefenseFire={showSimDefenseFire}
+                />
+              )}
 
               {/* Placement hover ghost */}
               {hoverTile && placingItemId !== null && (
