@@ -37,7 +37,7 @@
 - **Hybrid Sync (Export + Official API):** Import your in-game JSON export (*Settings → More Settings → Export village data*) for buildings, walls, traps, supercharges, helpers, and live timers. Signed-in accounts can also sync heroes, troops, spells, pets, and owned equipment directly from Supercell's official API with event-driven timer confirmation.
 - **Progress, Discounts & Helper Hut:** Tracks **Home Village** (TH1–19 + Supercharges) and **Builder Base** (BH1–10) with **Gold Pass / Hammer Jam** discounts, **Builder's Apprentice & Lab Assistant** daily time savings (auto-loaded from your export or manually set), and **owned-only Hero Equipment** tracking.
 - **Upgrade Advisor, Magic Items & Economy:** Switch between **Strategic Rush**, **Balanced**, and **Full Max** recommendations, find top-value targets for **Books, CWL Hammers, Potions, Runes, and Wall Rings**, project **Shiny / Glowy / Starry Ore** timelines, check **War & CWL hero readiness**, and track the **6th Builder (B.O.B)** unlock checklist.
-- **3D Isometric Base Builder Studio:** Standalone full-viewport 44×44 diamond 3D studio (separate from the tracker, accessible from the landing page and `/base-builder`) with `< Town Hall 1–19 >` / Builder Hall presets on the go or 1-click real village sync, depth-sorted ClashKing sprites, 3D walls, floating shortcut dock, **DPS heatmaps**, **range/blind-spot rings**, **Zap/EQ clusters**, **1-tile E-Drag chain gaps**, **Fireball value**, persistent Neon/localStorage slots, and scannable **QR codes** for EiClash `/share/layout/:token` and official CoC `OpenLayout` links.
+- **3D Isometric Base Builder Studio & Attack Simulator:** Standalone full-viewport 44×44 diamond 3D studio (separate from the tracker, accessible from the landing page and `/base-builder`) with `< Town Hall 1–19 >` / Builder Hall presets on the go or 1-click real village sync, depth-sorted ClashKing sprites, 3D walls, floating shortcut dock, **DPS heatmaps**, **range/blind-spot rings**, **Zap/EQ clusters**, **1-tile E-Drag chain gaps**, **Fireball value**, persistent Neon/localStorage slots, scannable **QR codes** (EiClash `/share/layout/:token` & official CoC `OpenLayout` links), and **3D isometric attack replays** (arcing Super Bowler 3-bounce boulders, 5.5-tile Fireball blast, Giant Arrow corridor, Spiky Ball ricochets, E-Drag chains, spell ellipses, elevated air units, and defense/trap fire).
 - **Timers, Accounts, Alerts & Sceneries:** Live 1-second countdowns, manual Start/Complete/Cancel controls, multi-lane **Timeline Planner**, guest `localStorage` or cloud-synced accounts, confidence-aware **Web Push / Discord / Email** notifications, read-only share links, **Light / Dark** themes, and selectable **Official Clash of Clans Sceneries** (with Default theme preserved).
 
 ---
@@ -82,8 +82,8 @@ EiClashTracker/
         │       ├── ProgressOverview.tsx / HelperHutBar.tsx / DiscountBar.tsx
         │       ├── ActiveTimers.tsx / TimelinePlanner.tsx / UpgradeBrowser.tsx
         │       ├── UpgradeAdvisor.tsx / MagicItemAdvisor.tsx / BobChecklist.tsx
-        │       ├── OreAndCwlPanel.tsx / IsometricBaseStudio.tsx / SceneryPicker.tsx
-        │       ├── QrCodeCanvas.tsx / SharedLayoutView.tsx / SharedVillageView.tsx
+        │       ├── OreAndCwlPanel.tsx / IsometricBaseStudio.tsx / IsometricAttackOverlay.tsx
+        │       ├── SceneryPicker.tsx / QrCodeCanvas.tsx / SharedLayoutView.tsx / SharedVillageView.tsx
         │       └── LandingPage.tsx / InteractiveTutorial.tsx / AuthModal.tsx
         └── test/                       # 36 frontend Vitest tests
 ```
