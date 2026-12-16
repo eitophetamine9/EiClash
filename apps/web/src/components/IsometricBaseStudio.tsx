@@ -86,6 +86,7 @@ import {
 } from '../assets';
 import { getSceneryPreset, type SceneryId } from '../sceneries';
 import { GameAsset } from './GameAsset';
+import { useIsometricAttackSim } from './IsometricAttackOverlay';
 import { QrCodeCard } from './QrCodeCanvas';
 
 const STANDALONE_LAYOUTS_KEY = 'eiclash:studio-layouts:v1';
@@ -378,17 +379,23 @@ export function IsometricBaseStudio({
     return `${window.location.origin}/share/layout/${activeRecord.shareToken}`;
   }, [activeRecord]);
 
-  // Optional Milestone 3 Attack Simulator hook
+  // Integrated Milestone 3 3D Isometric Attack Simulator (built-in + optional custom override)
+  const builtInAttack = useIsometricAttackSim(layout, combat, simOpen && !renderAttackOverlay, () =>
+    setSimOpen(false),
+  );
   const attackHook = useMemo(() => {
-    if (!renderAttackOverlay || !simOpen) return null;
-    return renderAttackOverlay({
-      layout,
-      simOpen,
-      onCloseSim: () => setSimOpen(false),
-      tileToIso,
-      isoCircleRadii,
-    });
-  }, [renderAttackOverlay, simOpen, layout]);
+    if (!simOpen) return null;
+    if (renderAttackOverlay) {
+      return renderAttackOverlay({
+        layout,
+        simOpen,
+        onCloseSim: () => setSimOpen(false),
+        tileToIso,
+        isoCircleRadii,
+      });
+    }
+    return builtInAttack;
+  }, [renderAttackOverlay, simOpen, layout, builtInAttack]);
 
   // Keyboard shortcuts matching the floating bottom dock
   useEffect(() => {
@@ -433,6 +440,8 @@ export function IsometricBaseStudio({
         setHeatmapMode((m) => (m === 'off' ? 'combined' : m === 'combined' ? 'air' : m === 'air' ? 'ground' : 'off'));
       } else if (key === 'f') {
         setShowFireball((s) => !s);
+      } else if (key === 'p') {
+        setSimOpen((s) => !s);
       } else if (key === 'r') {
         resetCamera();
       } else if (key === 'escape') {
@@ -1115,20 +1124,18 @@ export function IsometricBaseStudio({
 
         {/* Right studio actions */}
         <div className="flex items-center gap-1.5">
-          {renderAttackOverlay && (
-            <button
-              type="button"
-              onClick={() => setSimOpen((s) => !s)}
-              className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-bold transition-colors ${
-                simOpen
-                  ? 'border-rose-500 bg-rose-500 text-white'
-                  : 'border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500 hover:text-slate-950'
-              }`}
-            >
-              <Swords className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{simOpen ? 'Exit Sim' : 'Simulate'}</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setSimOpen((s) => !s)}
+            className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-bold transition-colors ${
+              simOpen
+                ? 'border-rose-500 bg-rose-500 text-white'
+                : 'border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500 hover:text-slate-950'
+            }`}
+          >
+            <Swords className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">{simOpen ? 'Exit Sim' : 'Simulate'}</span>
+          </button>
 
           <button
             type="button"
@@ -1653,6 +1660,14 @@ export function IsometricBaseStudio({
                 active={showFireball}
                 accent="orange"
                 onClick={() => setShowFireball((s) => !s)}
+              />
+              <DockBtn
+                icon={Swords}
+                hint="P"
+                label="Attack Simulator"
+                active={simOpen}
+                accent="orange"
+                onClick={() => setSimOpen((s) => !s)}
               />
 
               <div className="mx-1 h-6 w-px shrink-0 bg-slate-800" />
