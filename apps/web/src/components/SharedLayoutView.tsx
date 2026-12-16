@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react';
 import { AlertCircle, ArrowLeft, ExternalLink, Loader2 } from 'lucide-react';
 import {
+  ISO_TILE_H,
+  ISO_TILE_W,
   analyzeBaseLayout,
+  buildingFootprintCorners,
+  cornersToSvgPoints,
   getCombatProfile,
   getItem,
+  sortBuildingsByDepth,
+  tileToIso,
   type CombatDataset,
   type Dataset,
 } from '@eiclashtracker/core';
@@ -11,8 +17,6 @@ import { fetchSharedLayout, type PublicSharedLayoutResponse } from '../api';
 import { BRAND_ICON_URL, getItemAssetUrl } from '../assets';
 import { GameAsset } from './GameAsset';
 import { QrCodeCard } from './QrCodeCanvas';
-
-const TILE_PX = 16;
 
 interface SharedLayoutViewProps {
   token: string;
@@ -45,16 +49,23 @@ export function SharedLayoutView({ token, dataset, combat, onBack }: SharedLayou
   }, [token]);
 
   const analysis = data ? analyzeBaseLayout(data.layout, combat) : null;
-  const viewBoxSize = (data?.layout.gridSize ?? 44) * TILE_PX;
+  const gridN = data?.layout.gridSize ?? 44;
+  const halfBoardW = (gridN * ISO_TILE_W) / 2;
+  const boardH = gridN * ISO_TILE_H;
+  const vbMinX = -halfBoardW - 70;
+  const vbMinY = -60;
+  const vbW = halfBoardW * 2 + 140;
+  const vbH = boardH + 120;
+  const sorted = data ? sortBuildingsByDepth(data.layout.buildings) : [];
 
   return (
     <div className="hearth-backdrop flex min-h-dvh flex-col">
       <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-header)] backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2.5">
             <GameAsset src={BRAND_ICON_URL} alt="EiClash" width={34} height={34} category="troop" />
             <span className="font-display text-base font-bold text-[var(--text-primary)]">
-              EiClash · Shared Layout
+              EiClash · Shared 3D Layout
             </span>
           </div>
           <button
@@ -68,7 +79,7 @@ export function SharedLayoutView({ token, dataset, combat, onBack }: SharedLayou
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-20 text-sm text-[var(--text-secondary)]">
             <Loader2 className="h-5 w-5 animate-spin" />
@@ -107,33 +118,61 @@ export function SharedLayoutView({ token, dataset, combat, onBack }: SharedLayou
             </div>
 
             <div className="grid gap-4 lg:grid-cols-12">
-              <div className="overflow-auto rounded-2xl border border-[var(--border-subtle)] bg-[#142019] p-2 lg:col-span-8">
-                <svg viewBox={`0 0 ${viewBoxSize} ${viewBoxSize}`} className="block w-full min-w-[460px]">
-                  <rect width={viewBoxSize} height={viewBoxSize} fill="#182b20" />
-                  {data.layout.buildings.map((b) => {
+              <div className="overflow-hidden rounded-2xl border border-slate-800 bg-[#090d16] p-2 lg:col-span-8">
+                <svg viewBox={`${vbMinX} ${vbMinY} ${vbW} ${vbH}`} className="block w-full">
+                  <polygon
+                    points={cornersToSvgPoints(buildingFootprintCorners(0, 0, gridN))}
+                    fill="#0d1424"
+                    stroke="rgba(45, 212, 191, 0.45)"
+                    strokeWidth={1.6}
+                  />
+                  {Array.from({ length: gridN + 1 }, (_, i) => {
+                    const a1 = tileToIso(i, 0);
+                    const b1 = tileToIso(i, gridN);
+                    const a2 = tileToIso(0, i);
+                    const b2 = tileToIso(gridN, i);
+                    return (
+                      <g key={i} stroke="rgba(148,163,184,0.1)" strokeWidth={0.6}>
+                        <line x1={a1.sx} y1={a1.sy} x2={b1.sx} y2={b1.sy} />
+                        <line x1={a2.sx} y1={a2.sy} x2={b2.sx} y2={b2.sy} />
+                      </g>
+                    );
+                  })}
+                  {sorted.map((b) => {
                     const p = getCombatProfile(combat, b.itemId);
                     const ds = getItem(dataset, b.itemId);
                     const isWall = p?.category === 'wall';
-                    const sprite = !isWall && ds ? getItemAssetUrl(ds, { level: b.level }) : null;
+                    const corners = buildingFootprintCorners(b.x, b.y, b.width);
+                    const cx = (corners[3].sx + corners[1].sx) / 2;
+                    const cy = (corners[0].sy + corners[2].sy) / 2;
+                    if (isWall) {
+                      return (
+                        <polygon
+                          key={b.uid}
+                          points={cornersToSvgPoints(corners)}
+                          fill="#94a3b8"
+                          stroke="#cbd5e1"
+                          strokeWidth={0.4}
+                        />
+                      );
+                    }
+                    const sprite = ds ? getItemAssetUrl(ds, { level: b.level }) : null;
+                    const sz = b.width * ISO_TILE_W * 0.96;
                     return (
                       <g key={b.uid}>
-                        <rect
-                          x={b.x * TILE_PX + 0.5}
-                          y={b.y * TILE_PX + 0.5}
-                          width={b.width * TILE_PX - 1}
-                          height={b.width * TILE_PX - 1}
-                          rx={isWall ? 2 : 3}
-                          fill={isWall ? 'rgba(148,163,184,0.55)' : 'rgba(192,132,252,0.24)'}
-                          stroke="rgba(255,255,255,0.28)"
+                        <polygon
+                          points={cornersToSvgPoints(corners)}
+                          fill="rgba(148, 163, 184, 0.14)"
+                          stroke="rgba(148, 163, 184, 0.45)"
                           strokeWidth={0.8}
                         />
                         {sprite && (
                           <image
                             href={sprite}
-                            x={b.x * TILE_PX + 1.5}
-                            y={b.y * TILE_PX + 1.5}
-                            width={b.width * TILE_PX - 3}
-                            height={b.width * TILE_PX - 3}
+                            x={cx - sz / 2}
+                            y={cy - sz * 0.64}
+                            width={sz}
+                            height={sz}
                           />
                         )}
                       </g>
