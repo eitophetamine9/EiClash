@@ -4,8 +4,9 @@ import idMapData from '@eiclashtracker/data/id-map.json';
 import discountsData from '@eiclashtracker/data/discounts.json';
 import type { Dataset, DiscountConfig, IdMap } from '../src/types';
 import { parseExport } from '../src/export/parse';
-import { calculateProgress, countBuilders } from '../src/progress';
-import { expectedCount, getItem, getLevel, maxLevelAt } from '../src/dataset';
+import { calculateProgress, countBuilders, getVillageHelpers } from '../src/progress';
+import { BUILDER_APPRENTICE_ID, LAB_ASSISTANT_ID, expectedCount, getItem, getLevel, maxLevelAt } from '../src/dataset';
+import { setHelperLevel } from '../src/upgrades';
 
 const dataset = upgradesData as unknown as Dataset;
 const idMap = idMapData as unknown as IdMap;
@@ -221,5 +222,109 @@ describe('calculateProgress', () => {
     expect(itemDiscounted.supercharge!.remainingCost.Gold).toBe(Math.round((scLvl2.cost.Gold ?? 0) * 0.8));
     expect(itemDiscounted.supercharge!.remainingTimeSec).toBe(600 + Math.round(scLvl2.time * 0.8));
     expect(scLvl1.time).toBeGreaterThan(0);
+  });
+
+  it('hides unowned Hero Equipment from progress and only tracks owned equipment', () => {
+    const raw = JSON.stringify({
+      buildings: [
+        { data: 1000001, lvl: 16 },
+        { data: 1000015, lvl: 1, cnt: 5 },
+      ],
+      equipment: [
+        { data: 90000000, lvl: 12 }, // Barbarian Puppet (owned)
+      ],
+    });
+    const parsed = parseExport(raw, { dataset, idMap, now: NOW });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    const prog = calculateProgress(parsed.village, {
+      dataset,
+      discounts,
+      discountSelection: {},
+      now: NOW,
+    });
+
+    const equipItems = prog.items.filter((i) => i.item.category === 'equipment');
+    expect(equipItems).toHaveLength(1);
+    expect(equipItems[0]!.item.id).toBe(90000000);
+    expect(equipItems[0]!.ownedCount).toBe(1);
+
+    // When a village owns zero equipment, no equipment items or Ore costs appear
+    const rawNoEquip = JSON.stringify({
+      buildings: [{ data: 1000001, lvl: 16 }],
+    });
+    const parsedNoEquip = parseExport(rawNoEquip, { dataset, idMap, now: NOW });
+    expect(parsedNoEquip.ok).toBe(true);
+    if (!parsedNoEquip.ok) return;
+    const progNoEquip = calculateProgress(parsedNoEquip.village, {
+      dataset,
+      discounts,
+      discountSelection: {},
+      now: NOW,
+    });
+    expect(progNoEquip.items.filter((i) => i.item.category === 'equipment')).toHaveLength(0);
+    expect(progNoEquip.byCategory.equipment.totalLevels).toBe(0);
+    expect(progNoEquip.remainingCost['Shiny Ore']).toBeUndefined();
+  });
+
+  it('reads Builder Apprentice and Lab Assistant from export helpers and supports manual updates', () => {
+    const baseRaw = JSON.stringify({
+      buildings: [
+        { data: 1000001, lvl: 14 },
+        { data: 1000008, lvl: 10, cnt: 2 },
+        { data: 1000015, lvl: 1, cnt: 5 },
+      ],
+      units: [{ data: 4000000, lvl: 5 }], // Barbarian
+    });
+    const withHelpersRaw = JSON.stringify({
+      buildings: [
+        { data: 1000001, lvl: 14 },
+        { data: 1000008, lvl: 10, cnt: 2 },
+        { data: 1000015, lvl: 1, cnt: 5 },
+      ],
+      units: [{ data: 4000000, lvl: 5 }],
+      helpers: [
+        { data: BUILDER_APPRENTICE_ID, lvl: 6 }, // 6h/day saved
+        { data: LAB_ASSISTANT_ID, lvl: 8 }, // 8h/day saved
+      ],
+    });
+
+    const parsedBase = parseExport(baseRaw, { dataset, idMap, now: NOW });
+    const parsedHelpers = parseExport(withHelpersRaw, { dataset, idMap, now: NOW });
+    expect(parsedBase.ok && parsedHelpers.ok).toBe(true);
+    if (!parsedBase.ok || !parsedHelpers.ok) return;
+
+    const pBase = calculateProgress(parsedBase.village, { dataset, discounts, discountSelection: {}, now: NOW });
+    const pHelpers = calculateProgress(parsedHelpers.village, { dataset, discounts, discountSelection: {}, now: NOW });
+
+    expect(pBase.helpers.builderApprentice.level).toBe(0);
+    expect(pBase.helpers.labAssistant.level).toBe(0);
+    expect(pBase.times.labEstimatedSec).toBe(pBase.times.labSec);
+
+    expect(pHelpers.helpers.builderApprentice.level).toBe(6);
+    expect(pHelpers.helpers.builderApprentice.source).toBe('export');
+    expect(pHelpers.helpers.builderApprentice.dailySavedSec).toBe(6 * 3600);
+    expect(pHelpers.helpers.labAssistant.level).toBe(8);
+    expect(pHelpers.helpers.labAssistant.source).toBe('export');
+    expect(pHelpers.helpers.labAssistant.dailySavedSec).toBe(8 * 3600);
+
+    // Effective builder rate = 5 + 6/24 = 5.25
+    expect(pHelpers.times.builderEstimatedSec).toBe(Math.ceil(pHelpers.times.builderSec / (5 + 6 / 24)));
+    expect(pHelpers.times.builderEstimatedSec).toBeLessThan(pBase.times.builderEstimatedSec);
+    // Effective lab rate = 1 + 8/24 = 1.3333...
+    expect(pHelpers.times.labEstimatedSec).toBe(Math.ceil(pHelpers.times.labSec / (1 + 8 / 24)));
+    expect(pHelpers.times.labEstimatedSec).toBeLessThan(pBase.times.labEstimatedSec);
+
+    // Manual update via setHelperLevel clamps to dataset max and tags source = manual
+    const updated = setHelperLevel(parsedBase.village, dataset, BUILDER_APPRENTICE_ID, 99, NOW);
+    expect(updated.ok).toBe(true);
+    if (!updated.ok) return;
+    const summary = getVillageHelpers(updated.village, dataset, 14);
+    expect(summary.builderApprentice.level).toBe(8);
+    expect(summary.builderApprentice.source).toBe('manual');
+
+    const bad = setHelperLevel(parsedBase.village, dataset, 1000008, 3, NOW);
+    expect(bad.ok).toBe(false);
   });
 });

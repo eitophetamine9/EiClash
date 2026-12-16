@@ -5,6 +5,8 @@ export const BUILDER_HALL_ID = 1000034;
 export const WALL_ID = 1000010;
 export const BUILDER_HUT_ID = 1000015;
 export const BOB_HUT_ID = 1000064;
+export const BUILDER_APPRENTICE_ID = 93000000;
+export const LAB_ASSISTANT_ID = 93000001;
 
 export function hallIdFor(village: VillageType): number {
   return village === 'home' ? TOWN_HALL_ID : BUILDER_HALL_ID;
