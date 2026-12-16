@@ -1,5 +1,13 @@
 import type { Dataset, Village, VillageType } from '../types';
-import { BUILDER_HALL_ID, TOWN_HALL_ID, WALL_ID, getItem } from '../dataset';
+import {
+  BUILDER_HALL_ID,
+  BUILDER_HUT_ID,
+  TOWN_HALL_ID,
+  WALL_ID,
+  expectedCount,
+  getItem,
+  maxLevelAt,
+} from '../dataset';
 import { makeId } from '../util';
 import type {
   BaseLayoutData,
@@ -301,25 +309,93 @@ export function computeLayoutInventory(
 }
 
 /**
- * Auto-populate a valid, non-overlapping starter base layout using ONLY the player's
- * real buildings, traps, and walls (Town Hall centered, defenses in inner ring, storages/army
- * in middle ring, walls framing the core, collectors on outer ring).
+ * Compute full building/trap/wall inventory for ANY Town Hall (1..19) or Builder Hall (1..10)
+ * using official dataset unlock caps and max levels (enables on-the-go building without an export).
  */
-export function autoPopulateLayout(
-  village: Village,
+export function computeHallInventory(
   dataset: Dataset,
   combat: CombatDataset,
   villageType: VillageType,
-): BaseLayoutData {
-  const hallLevel =
-    villageType === 'builderBase' ? (village.builderHall?.value ?? 1) : village.townHall.value;
-  let layout = createEmptyLayout(villageType, hallLevel);
-  const inventory = computeLayoutInventory(village, dataset, combat, layout);
+  hallLevel: number,
+  layout: BaseLayoutData,
+): LayoutInventoryEntry[] {
+  const hall = Math.max(1, Math.min(dataset.maxHall[villageType], Math.floor(hallLevel)));
+  const placedCounts = new Map<number, number>();
+  for (const b of layout.buildings) {
+    placedCounts.set(b.itemId, (placedCounts.get(b.itemId) ?? 0) + 1);
+  }
 
+  const entries: LayoutInventoryEntry[] = [];
+  for (const item of Object.values(dataset.items)) {
+    if (item.village !== villageType) continue;
+    if (
+      item.category !== 'townhall' &&
+      item.category !== 'building' &&
+      item.category !== 'wall' &&
+      item.category !== 'trap'
+    ) {
+      continue;
+    }
+    const profile = getCombatProfile(combat, item.id);
+    if (!profile) continue;
+
+    let maxCount = 0;
+    if (item.category === 'townhall') {
+      maxCount = 1;
+    } else if (item.id === BUILDER_HUT_ID) {
+      maxCount = hall >= 10 ? 5 : hall >= 6 ? 4 : 3;
+    } else {
+      maxCount = expectedCount(dataset, villageType, item.id, hall, []);
+    }
+    if (maxCount <= 0) continue;
+
+    const maxLvl = Math.max(1, maxLevelAt(dataset, item, hall));
+    const placedCount = placedCounts.get(item.id) ?? 0;
+    entries.push({
+      itemId: item.id,
+      name: item.name,
+      category: item.category,
+      type: profile.type,
+      width: profile.width,
+      ownedCount: maxCount,
+      placedCount,
+      remainingCount: Math.max(0, maxCount - placedCount),
+      defaultLevel: maxLvl,
+    });
+  }
+
+  const categoryOrder: Record<string, number> = {
+    townhall: 0,
+    building: 1,
+    wall: 2,
+    trap: 3,
+  };
+
+  return entries.sort((a, b) => {
+    const ca = categoryOrder[a.category] ?? 9;
+    const cb = categoryOrder[b.category] ?? 9;
+    if (ca !== cb) return ca - cb;
+    if (a.type === 'Defense' && b.type !== 'Defense') return -1;
+    if (b.type === 'Defense' && a.type !== 'Defense') return 1;
+    return a.name.localeCompare(b.name);
+  });
+}
+
+function populateFromInventory(
+  inventory: LayoutInventoryEntry[],
+  combat: CombatDataset,
+  villageType: VillageType,
+  hallLevel: number,
+): BaseLayoutData {
+  let layout = createEmptyLayout(villageType, hallLevel);
   const center = Math.floor(layout.gridSize / 2);
 
-  // Build spiral search candidates from a starting radius outward
-  const findSpot = (width: number, minRadius: number, maxRadius: number, gap = 0): { x: number; y: number } | null => {
+  const findSpot = (
+    width: number,
+    minRadius: number,
+    maxRadius: number,
+    gap = 0,
+  ): { x: number; y: number } | null => {
     for (let r = minRadius; r <= maxRadius; r++) {
       for (let dy = -r; dy <= r; dy++) {
         for (let dx = -r; dx <= r; dx++) {
@@ -327,7 +403,6 @@ export function autoPopulateLayout(
           const x = center + dx - Math.floor(width / 2);
           const y = center + dy - Math.floor(width / 2);
           if (!isWithinBounds(x, y, width, layout.gridSize)) continue;
-          // Enforce optional gap spacing around non-wall buildings
           if (gap > 0) {
             if (hasCollision(layout.buildings, x - gap, y - gap, width + gap * 2)) continue;
           } else {
@@ -340,7 +415,6 @@ export function autoPopulateLayout(
     return null;
   };
 
-  // 1. Place Town Hall / Builder Hall dead center
   const hallId = villageType === 'builderBase' ? BUILDER_HALL_ID : TOWN_HALL_ID;
   const hallEntry = inventory.find((e) => e.itemId === hallId);
   if (hallEntry) {
@@ -355,10 +429,12 @@ export function autoPopulateLayout(
     if (res.ok) layout = res.layout;
   }
 
-  // 2. Partition remaining real items by tactical ring
   const defenses = inventory.filter((e) => e.category === 'building' && e.type === 'Defense');
   const storagesAndCore = inventory.filter(
-    (e) => e.category === 'building' && e.type !== 'Defense' && (e.type === 'Resource' || e.itemId === 1000014),
+    (e) =>
+      e.category === 'building' &&
+      e.type !== 'Defense' &&
+      (e.type === 'Resource' || e.itemId === 1000014),
   );
   const otherBuildings = inventory.filter(
     (e) =>
@@ -386,16 +462,11 @@ export function autoPopulateLayout(
     }
   };
 
-  // Place core defenses with 1-tile spacing to discourage E-Drag chains when space allows
   placeList(defenses, 3, 14, 1);
-  // Place traps inside defensive gaps
   placeList(traps, 3, 14, 0);
-  // Place storages & Clan Castle in inner-mid ring
   placeList(storagesAndCore, 3, 16, 0);
-  // Place remaining army/trash buildings on outer perimeter
   placeList(otherBuildings, 11, 20, 0);
 
-  // Frame inner defense core with owned walls (perimeter rings at r = 10 and r = 15)
   if (wallEntry && wallEntry.ownedCount > 0) {
     let remaining = wallEntry.ownedCount;
     for (const ring of [10, 15, 6]) {
@@ -426,4 +497,35 @@ export function autoPopulateLayout(
   }
 
   return layout;
+}
+
+/**
+ * Auto-populate a valid starter layout for ANY Town Hall / Builder Hall without needing an imported village.
+ */
+export function autoPopulateForHall(
+  dataset: Dataset,
+  combat: CombatDataset,
+  villageType: VillageType,
+  hallLevel: number,
+): BaseLayoutData {
+  const empty = createEmptyLayout(villageType, hallLevel);
+  const inv = computeHallInventory(dataset, combat, villageType, hallLevel, empty);
+  return populateFromInventory(inv, combat, villageType, hallLevel);
+}
+
+/**
+ * Auto-populate a valid, non-overlapping starter base layout using ONLY the player's
+ * real buildings, traps, and walls.
+ */
+export function autoPopulateLayout(
+  village: Village,
+  dataset: Dataset,
+  combat: CombatDataset,
+  villageType: VillageType,
+): BaseLayoutData {
+  const hallLevel =
+    villageType === 'builderBase' ? (village.builderHall?.value ?? 1) : village.townHall.value;
+  const empty = createEmptyLayout(villageType, hallLevel);
+  const inventory = computeLayoutInventory(village, dataset, combat, empty);
+  return populateFromInventory(inventory, combat, villageType, hallLevel);
 }

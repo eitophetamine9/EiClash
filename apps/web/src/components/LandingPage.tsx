@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowLeft, ArrowRight, Clock, Compass, Upload } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, Clock, Compass, Grid3X3, Upload } from 'lucide-react';
 import {
   formatPercent,
   type Dataset,
@@ -29,6 +29,7 @@ interface LandingPageProps {
   onImport: (village: Village, rawMode: 'onboarding' | 'reimport' | 'add') => void;
   onStartTour: () => void;
   onOpenDashboard?: (villageType?: VillageType) => void;
+  onOpenBaseBuilder?: () => void;
 }
 
 const GUIDE_STEPS = [
@@ -69,6 +70,7 @@ export function LandingPage({
   onImport,
   onStartTour,
   onOpenDashboard,
+  onOpenBaseBuilder,
 }: LandingPageProps) {
   const stepsReveal = useScrollReveal<HTMLElement>();
   const importReveal = useScrollReveal<HTMLElement>();
@@ -179,6 +181,17 @@ export function LandingPage({
                 >
                   <Upload className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
                   Import another village
+                </button>
+              )}
+
+              {onOpenBaseBuilder && (
+                <button
+                  type="button"
+                  onClick={onOpenBaseBuilder}
+                  className="press-scale inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--accent-primary)]/60 bg-[var(--accent-primary-soft)] px-4 py-2.5 text-sm font-bold text-[var(--accent-primary-text)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--text-on-primary)]"
+                >
+                  <Grid3X3 className="h-4 w-4" aria-hidden="true" />
+                  3D Base Builder
                 </button>
               )}
 

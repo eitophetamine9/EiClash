@@ -95,7 +95,6 @@ import { applyTheme, nextTheme, resolveInitialTheme, saveTheme, type ThemeMode }
 import { ActiveTimers } from './components/ActiveTimers';
 import { ApiSyncBar } from './components/ApiSyncBar';
 import { AuthModal } from './components/AuthModal';
-import { BaseBuilder } from './components/BaseBuilder';
 import { BobChecklist } from './components/BobChecklist';
 import { DiscountBar } from './components/DiscountBar';
 import { Footer } from './components/Footer';
@@ -103,6 +102,7 @@ import { GameAsset } from './components/GameAsset';
 import { HelperHutBar } from './components/HelperHutBar';
 import { ImportPanel } from './components/ImportModal';
 import { InteractiveTutorial } from './components/InteractiveTutorial';
+import { IsometricBaseStudio } from './components/IsometricBaseStudio';
 import { LandingPage } from './components/LandingPage';
 import { MagicItemAdvisor } from './components/MagicItemAdvisor';
 import { MigrationBanner } from './components/MigrationBanner';
@@ -121,7 +121,7 @@ import { UpgradeAdvisor } from './components/UpgradeAdvisor';
 import { UpgradeBrowser } from './components/UpgradeBrowser';
 
 type SyncState = 'idle' | 'saving' | 'saved' | 'error';
-type DashboardTab = 'tracker' | 'advisor' | 'base-builder';
+type DashboardTab = 'tracker' | 'advisor';
 
 export default function App() {
   const [shareRoute, setShareRoute] = useState<ShareRoute | null>(() =>
@@ -144,6 +144,9 @@ export default function App() {
   const [staleDismissTick, setStaleDismissTick] = useState(0);
   const [notice, setNotice] = useState<string | null>(boot.recoveredFromError ?? null);
   const [showLanding, setShowLanding] = useState(true);
+  const [studioOpen, setStudioOpen] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.location.pathname.startsWith('/base-builder'),
+  );
   const [tourOpen, setTourOpen] = useState(false);
 
   // Phase 3 official CoC API sync state
@@ -414,6 +417,21 @@ export default function App() {
       window.history.pushState(null, '', '/');
     }
     setShareRoute(null);
+  };
+
+  const handleOpenBaseStudio = () => {
+    setMenuOpen(false);
+    setStudioOpen(true);
+    if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/base-builder')) {
+      window.history.pushState(null, '', '/base-builder');
+    }
+  };
+
+  const handleExitBaseStudio = () => {
+    setStudioOpen(false);
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/base-builder')) {
+      window.history.pushState(null, '', '/');
+    }
   };
 
   const handleAuthSuccess = async (authenticatedUser: ApiUser, mode: 'login' | 'register') => {
@@ -746,6 +764,21 @@ export default function App() {
     );
   }
 
+  // Standalone 3D Isometric Base Builder Studio (completely separate from Tracker!)
+  if (studioOpen) {
+    return (
+      <IsometricBaseStudio
+        village={activeVillage}
+        dataset={gameData.dataset}
+        combat={bundledCombatDataset}
+        isSignedIn={Boolean(user)}
+        activeScenery={sceneries[theme]}
+        onExit={handleExitBaseStudio}
+        onNotice={setNotice}
+      />
+    );
+  }
+
   const homeActiveTimers = activeVillage
     ? activeVillage.upgrades.filter((u) => u.village === 'home' && u.status === 'in_progress').length
     : 0;
@@ -946,6 +979,21 @@ export default function App() {
 
                   {/* Quick navigation & tools */}
                   <div className="space-y-0.5 p-2">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleOpenBaseStudio}
+                      className="flex min-h-[40px] w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-raised)]"
+                    >
+                      <span className="inline-flex items-center gap-2.5">
+                        <Grid3X3 className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+                        <span>3D Base Builder</span>
+                      </span>
+                      <span className="rounded-md bg-[var(--accent-primary-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent-primary-text)]">
+                        Studio
+                      </span>
+                    </button>
+
                     {activeVillage && (
                       <button
                         type="button"
@@ -1167,6 +1215,7 @@ export default function App() {
             hasBuilderBase={hasBuilderBase}
             onImport={handleImport}
             onStartTour={handleStartTour}
+            onOpenBaseBuilder={handleOpenBaseStudio}
             onOpenDashboard={(vt) => {
               if (vt) handleSwitchVillageType(vt);
               setShowLanding(false);
@@ -1341,20 +1390,6 @@ export default function App() {
                   <Compass className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Advisor &amp; Magic Items</span>
                 </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={dashboardTab === 'base-builder'}
-                  onClick={() => setDashboardTab('base-builder')}
-                  className={`inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors sm:min-h-[38px] ${
-                    dashboardTab === 'base-builder'
-                      ? 'bg-[var(--accent-primary)] text-[var(--text-on-primary)]'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  <Grid3X3 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Base Builder</span>
-                </button>
               </div>
             </div>
 
@@ -1410,16 +1445,7 @@ export default function App() {
                   <BobChecklist village={activeVillage} dataset={gameData.dataset} />
                 )}
 
-                {dashboardTab === 'base-builder' ? (
-                  <BaseBuilder
-                    village={activeVillage}
-                    dataset={gameData.dataset}
-                    combat={bundledCombatDataset}
-                    villageType={villageType}
-                    isSignedIn={Boolean(user)}
-                    onNotice={setNotice}
-                  />
-                ) : dashboardTab === 'advisor' ? (
+                {dashboardTab === 'advisor' ? (
                   <>
                     <UpgradeAdvisor
                       village={activeVillage}
