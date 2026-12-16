@@ -13,3 +13,6 @@ export * from './api/scheduler';
 export * from './api/merge';
 export * from './notifications/messages';
 export * from './notifications/scheduler';
+export * from './advisor';
+export * from './magic-items';
+export * from './bob';
