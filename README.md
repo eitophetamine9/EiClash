@@ -45,30 +45,28 @@
 ## File Structure
 
 <table>
-  <tr>
-    <td valign="top">
-
-```text
-EiClashTracker/
+<tr>
+<td valign="top">
+<pre><code>EiClashTracker/
 ├── docker-compose.yml / neon.ts / render.yaml
 ├── docs/
 │   ├── ARCHITECTURE.md / ASSUMPTIONS.md / DEPLOYMENT.md
 │   └── assets/ (healer.gif, archer-cheer.gif)
 ├── packages/
-│   ├── data/                           # Versioned game & combat datasets
+│   ├── data/                           # Versioned game &amp; combat datasets
 │   │   ├── upgrades.json               # Costs, times, hall unlocks, helpers
 │   │   ├── combat.json                 # Tile footprints, DPS, HP, ranges, traps
-│   │   ├── discounts.json              # Gold Pass & Season Boost rules
-│   │   ├── id-map.json                 # Export data ID -> item mapping
+│   │   ├── discounts.json              # Gold Pass &amp; Season Boost rules
+│   │   ├── id-map.json                 # Export data ID -&gt; item mapping
 │   │   └── scripts/build-dataset.mjs
-│   └── core/                           # Pure TypeScript domain engines & tests
+│   └── core/                           # Pure TypeScript domain engines &amp; tests
 │       ├── src/
 │       │   ├── progress.ts / upgrades.ts / discounts.ts / planner.ts
 │       │   ├── advisor.ts / magic-items.ts / bob.ts
 │       │   ├── ore-economy.ts / cwl-readiness.ts / stale.ts
-│       │   ├── export/parse.ts         # Village JSON parser & validator
-│       │   ├── api/                    # Official API merge & poll scheduler
-│       │   ├── notifications/          # Confidence-aware alerts & dedup
+│       │   ├── export/parse.ts         # Village JSON parser &amp; validator
+│       │   ├── api/                    # Official API merge &amp; poll scheduler
+│       │   ├── notifications/          # Confidence-aware alerts &amp; dedup
 │       │   └── base-builder/           # 44×44 grid, overlays, CoC link, simulator
 │       └── test/                       # 65 core Vitest unit tests
 └── apps/
@@ -89,14 +87,12 @@ EiClashTracker/
         │       ├── OreAndCwlPanel.tsx / BaseBuilder.tsx / AttackSimulatorOverlay.tsx
         │       ├── QrCodeCanvas.tsx / SharedLayoutView.tsx / SharedVillageView.tsx
         │       └── LandingPage.tsx / InteractiveTutorial.tsx / AuthModal.tsx
-        └── test/                       # 33 frontend Vitest tests
-```
-
-    </td>
-    <td align="center" valign="middle" width="170">
-      <img src="docs/assets/archer-cheer.gif" alt="Animated Clash of Clans Archer Cheering" width="128" />
-    </td>
-  </tr>
+        └── test/                       # 33 frontend Vitest tests</code></pre>
+</td>
+<td align="center" valign="middle" width="220">
+<img src="docs/assets/archer-cheer.gif" alt="EiClash Animated GIF" width="180" />
+</td>
+</tr>
 </table>
 
 ---
