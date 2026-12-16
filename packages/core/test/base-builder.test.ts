@@ -7,19 +7,25 @@ import type { CombatDataset } from '../src/base-builder/types';
 import { parseExport } from '../src/export/parse';
 import {
   analyzeBaseLayout,
+  autoPopulateForHall,
   autoPopulateLayout,
+  buildingFootprintCorners,
   computeDpsHeatmap,
+  computeHallInventory,
   computeLayoutInventory,
   createEmptyLayout,
   findChainGaps,
   findFireballTargets,
   findZapQuakeClusters,
+  isoToTile,
   mirrorLayout,
   moveBuilding,
   placeBuilding,
   placeWallLine,
   rotateLayout90,
   shiftLayout,
+  sortBuildingsByDepth,
+  tileToIso,
   validateCocLayoutUrl,
 } from '../src/base-builder';
 
@@ -176,5 +182,30 @@ describe('Base Builder grid, transforms, analysis & CoC OpenLayout link validato
     expect(validateCocLayoutUrl('https://evil.example.com/en?action=OpenLayout&id=TH16:HV:123').ok).toBe(false);
     expect(validateCocLayoutUrl('javascript:alert(1)').ok).toBe(false);
     expect(validateCocLayoutUrl('https://link.clashofclans.com/en?action=OpenPlayerProfile&tag=2PP').ok).toBe(false);
+  });
+
+  it('projects and inverts 2:1 isometric coordinates accurately, depth-sorts buildings, and computes standalone Hall inventory', () => {
+    const pt = tileToIso(12.5, 7.5);
+    const inv = isoToTile(pt.sx, pt.sy);
+    expect(inv).toEqual({ x: 12, y: 7 });
+
+    const corners = buildingFootprintCorners(20, 20, 4);
+    expect(corners).toHaveLength(4);
+    expect(corners[2]!.sy).toBeGreaterThan(corners[0]!.sy); // south vertex lower than north vertex
+
+    const sorted = sortBuildingsByDepth([
+      { uid: 'front', itemId: 1000008, level: 20, x: 30, y: 30, width: 3 },
+      { uid: 'back', itemId: 1000001, level: 18, x: 10, y: 10, width: 4 },
+    ]);
+    expect(sorted[0]!.uid).toBe('back');
+    expect(sorted[1]!.uid).toBe('front');
+
+    const emptyTh18 = createEmptyLayout('home', 18);
+    const invTh18 = computeHallInventory(dataset, combat, 'home', 18, emptyTh18);
+    expect(invTh18.find((e) => e.itemId === 1000001)?.ownedCount).toBe(1);
+    expect(invTh18.find((e) => e.category === 'wall')?.ownedCount).toBeGreaterThanOrEqual(300);
+
+    const autoTh16 = autoPopulateForHall(dataset, combat, 'home', 16);
+    expect(autoTh16.buildings.length).toBeGreaterThan(50);
   });
 });
