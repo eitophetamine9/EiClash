@@ -101,6 +101,7 @@ import { MagicItemAdvisor } from './components/MagicItemAdvisor';
 import { MigrationBanner } from './components/MigrationBanner';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { NotificationsModal } from './components/NotificationsModal';
+import { OreAndCwlPanel } from './components/OreAndCwlPanel';
 import { ProgressOverview } from './components/ProgressOverview';
 import { ShareModal } from './components/ShareModal';
 import { SharedLayoutView } from './components/SharedLayoutView';
@@ -1415,6 +1416,17 @@ export default function App() {
                       villageType={villageType}
                       now={now}
                     />
+
+                    {villageType === 'home' && (
+                      <OreAndCwlPanel
+                        village={activeVillage}
+                        progress={progress}
+                        dataset={gameData.dataset}
+                        discounts={gameData.discountConfig}
+                        discountSelection={activeDiscounts}
+                        now={now}
+                      />
+                    )}
                   </>
                 ) : (
                   <>
