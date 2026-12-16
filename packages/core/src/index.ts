@@ -16,3 +16,4 @@ export * from './notifications/scheduler';
 export * from './advisor';
 export * from './magic-items';
 export * from './bob';
+export * from './base-builder';
