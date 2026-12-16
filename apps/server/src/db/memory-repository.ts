@@ -1,6 +1,7 @@
 import {
   notificationIdempotencyKey,
   type ActiveUpgrade,
+  type BaseLayoutRecord,
   type Dataset,
   type DiscountSelection,
   type Village,
@@ -22,6 +23,7 @@ import {
   type NotificationDeliveryRecord,
   type NotificationPreferencesRecord,
   type NotificationUserTarget,
+  type PublicBaseLayoutShareRecord,
   type PublicShareRecord,
   type PublicUser,
   type PushSubscriptionRecord,
@@ -30,6 +32,7 @@ import {
   type StoredUser,
   type StoreRepository,
   type UpdateNotificationPreferencesInput,
+  type UpsertBaseLayoutInput,
   type UpsertPushSubscriptionInput,
   type VillageRecord,
   type VillageShareRecord,
@@ -58,6 +61,7 @@ export class MemoryRepository implements StoreRepository {
   private readonly deliveriesById = new Map<string, NotificationDeliveryRecord>();
   private readonly deliveryUniqueKeys = new Set<string>();
   private readonly sharesByToken = new Map<string, VillageShareRecord>();
+  private readonly baseLayouts = new Map<string, { userId: string; record: BaseLayoutRecord }>();
 
   constructor(private readonly dataset?: Dataset) {}
 
@@ -567,5 +571,72 @@ export class MemoryRepository implements StoreRepository {
       village: structuredClone(entry.record.village),
       discounts: structuredClone(entry.record.discounts),
     };
+  }
+
+  async listBaseLayouts(userId: string, villageId: string): Promise<BaseLayoutRecord[]> {
+    const out: BaseLayoutRecord[] = [];
+    for (const entry of this.baseLayouts.values()) {
+      if (entry.userId === userId && entry.record.villageId === villageId) {
+        out.push(structuredClone(entry.record));
+      }
+    }
+    out.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+    return out;
+  }
+
+  async getBaseLayout(
+    userId: string,
+    villageId: string,
+    layoutId: string,
+  ): Promise<BaseLayoutRecord | null> {
+    const entry = this.baseLayouts.get(layoutId);
+    if (!entry || entry.userId !== userId || entry.record.villageId !== villageId) return null;
+    return structuredClone(entry.record);
+  }
+
+  async upsertBaseLayout(input: UpsertBaseLayoutInput): Promise<BaseLayoutRecord | null> {
+    if (!this.villages.has(villageKey(input.userId, input.villageId))) {
+      return null;
+    }
+    const existing = this.baseLayouts.get(input.id);
+    if (existing && (existing.userId !== input.userId || existing.record.villageId !== input.villageId)) {
+      return null;
+    }
+    const record: BaseLayoutRecord = {
+      id: input.id,
+      villageId: input.villageId,
+      name: input.name,
+      category: input.category,
+      villageType: input.villageType,
+      layout: structuredClone(input.layout),
+      cocLayoutUrl: input.cocLayoutUrl,
+      shareToken: input.shareToken ?? existing?.record.shareToken ?? null,
+      updatedAt: new Date().toISOString(),
+    };
+    this.baseLayouts.set(input.id, { userId: input.userId, record });
+    return structuredClone(record);
+  }
+
+  async deleteBaseLayout(userId: string, villageId: string, layoutId: string): Promise<boolean> {
+    const entry = this.baseLayouts.get(layoutId);
+    if (!entry || entry.userId !== userId || entry.record.villageId !== villageId) return false;
+    return this.baseLayouts.delete(layoutId);
+  }
+
+  async getBaseLayoutByShareToken(token: string): Promise<PublicBaseLayoutShareRecord | null> {
+    for (const entry of this.baseLayouts.values()) {
+      if (entry.record.shareToken === token) {
+        return {
+          token,
+          name: entry.record.name,
+          category: entry.record.category,
+          villageType: entry.record.villageType,
+          layout: structuredClone(entry.record.layout),
+          cocLayoutUrl: entry.record.cocLayoutUrl,
+          updatedAt: entry.record.updatedAt,
+        };
+      }
+    }
+    return null;
   }
 }
