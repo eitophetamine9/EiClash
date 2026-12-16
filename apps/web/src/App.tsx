@@ -84,6 +84,13 @@ import {
   type LocalStoreState,
 } from './storage';
 import { markTourSeen } from './tutorialSteps';
+import {
+  applyScenery,
+  loadStoredSceneries,
+  saveStoredSceneries,
+  type SceneryId,
+  type StoredSceneryMap,
+} from './sceneries';
 import { applyTheme, nextTheme, resolveInitialTheme, saveTheme, type ThemeMode } from './theme';
 import { ActiveTimers } from './components/ActiveTimers';
 import { ApiSyncBar } from './components/ApiSyncBar';
@@ -103,6 +110,7 @@ import { MobileBottomNav } from './components/MobileBottomNav';
 import { NotificationsModal } from './components/NotificationsModal';
 import { OreAndCwlPanel } from './components/OreAndCwlPanel';
 import { ProgressOverview } from './components/ProgressOverview';
+import { SceneryPicker } from './components/SceneryPicker';
 import { ShareModal } from './components/ShareModal';
 import { SharedLayoutView } from './components/SharedLayoutView';
 import { detectShareRoute, SharedVillageView, type ShareRoute } from './components/SharedVillageView';
@@ -128,6 +136,7 @@ export default function App() {
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [alertsActive, setAlertsActive] = useState(false);
   const [theme, setTheme] = useState<ThemeMode>(() => resolveInitialTheme());
+  const [sceneries, setSceneries] = useState<StoredSceneryMap>(() => loadStoredSceneries());
   const [villageType, setVillageType] = useState<VillageType>('home');
   const [dashboardTab, setDashboardTab] = useState<DashboardTab>('tracker');
   const [selectedCategory, setSelectedCategory] = useState<Category | 'all'>('all');
@@ -171,10 +180,19 @@ export default function App() {
   const userRef = useRef<ApiUser | null>(null);
   userRef.current = user;
 
-  // Apply active theme to <html> & <meta name="theme-color">
+  // Apply active theme & matching official Clash of Clans scenery to <html>
   useEffect(() => {
     applyTheme(theme);
-  }, [theme]);
+    applyScenery(sceneries[theme], theme);
+  }, [theme, sceneries]);
+
+  const handleSelectScenery = (sceneryId: SceneryId) => {
+    setSceneries((prev) => {
+      const next = { ...prev, [theme]: sceneryId };
+      saveStoredSceneries(next);
+      return next;
+    });
+  };
 
   const handleToggleTheme = () => {
     setTheme((prev) => {
@@ -1022,10 +1040,17 @@ export default function App() {
                     </button>
                   </div>
 
-                  {/* Appearance */}
-                  <div className="flex items-center justify-between px-3 py-2.5">
-                    <span className="text-xs font-medium text-[var(--text-secondary)]">Theme</span>
-                    <ThemeToggle theme={theme} onToggle={handleToggleTheme} />
+                  {/* Appearance: Theme + Official Scenery Picker */}
+                  <div className="space-y-3 px-3 py-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-medium text-[var(--text-secondary)]">Theme</span>
+                      <ThemeToggle theme={theme} onToggle={handleToggleTheme} />
+                    </div>
+                    <SceneryPicker
+                      theme={theme}
+                      activeScenery={sceneries[theme]}
+                      onSelect={handleSelectScenery}
+                    />
                   </div>
 
                   {/* Account section */}
