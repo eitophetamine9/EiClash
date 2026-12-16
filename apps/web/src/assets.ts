@@ -229,6 +229,13 @@ export function getResourceAssetUrl(resource: string): string | null {
   return `${ASSETS_BASE_URL}/resources/${slug}.webp`;
 }
 
+/**
+ * URL for a Clash of Clans Magic Item icon (Books, Hammers, Potions, Runes, Wall Rings).
+ */
+export function getMagicItemAssetUrl(slug: string): string {
+  return `${ASSETS_BASE_URL}/magic_items/${slug}.webp`;
+}
+
 export interface ItemAssetOptions {
   /** Desired level for buildings, walls, and traps (automatically clamped). */
   level?: number;

@@ -5,6 +5,7 @@ import {
   getAssetUrlByName,
   getBuilderHallAssetUrl,
   getItemAssetUrl,
+  getMagicItemAssetUrl,
   getResourceAssetUrl,
   getTownHallAssetUrl,
   toAssetSlug,
@@ -103,6 +104,12 @@ describe('ClashKing game assets resolver', () => {
       `${ASSETS_BASE_URL}/resources/builder_elixir.webp`,
     );
     expect(getResourceAssetUrl('Unknown Resource')).toBeNull();
+    expect(getMagicItemAssetUrl('book_of_building')).toBe(
+      `${ASSETS_BASE_URL}/magic_items/book_of_building.webp`,
+    );
+    expect(getMagicItemAssetUrl('hammer_of_heroes')).toBe(
+      `${ASSETS_BASE_URL}/magic_items/hammer_of_heroes.webp`,
+    );
   });
 
   it('maps every home-village item in the dataset to a valid WebP URL', () => {

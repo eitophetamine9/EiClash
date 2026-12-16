@@ -86,6 +86,7 @@ import { applyTheme, nextTheme, resolveInitialTheme, saveTheme, type ThemeMode }
 import { ActiveTimers } from './components/ActiveTimers';
 import { ApiSyncBar } from './components/ApiSyncBar';
 import { AuthModal } from './components/AuthModal';
+import { BobChecklist } from './components/BobChecklist';
 import { DiscountBar } from './components/DiscountBar';
 import { Footer } from './components/Footer';
 import { GameAsset } from './components/GameAsset';
@@ -93,6 +94,7 @@ import { HelperHutBar } from './components/HelperHutBar';
 import { ImportPanel } from './components/ImportModal';
 import { InteractiveTutorial } from './components/InteractiveTutorial';
 import { LandingPage } from './components/LandingPage';
+import { MagicItemAdvisor } from './components/MagicItemAdvisor';
 import { MigrationBanner } from './components/MigrationBanner';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { NotificationsModal } from './components/NotificationsModal';
@@ -102,9 +104,11 @@ import { detectShareRoute, SharedVillageView, type ShareRoute } from './componen
 import { ThemeToggle } from './components/ThemeToggle';
 import { TimelinePlanner } from './components/TimelinePlanner';
 import { UnknownIdsPanel } from './components/UnknownIdsPanel';
+import { UpgradeAdvisor } from './components/UpgradeAdvisor';
 import { UpgradeBrowser } from './components/UpgradeBrowser';
 
 type SyncState = 'idle' | 'saving' | 'saved' | 'error';
+type DashboardTab = 'tracker' | 'advisor';
 
 export default function App() {
   const [shareRoute, setShareRoute] = useState<ShareRoute | null>(() =>
@@ -120,6 +124,7 @@ export default function App() {
   const [alertsActive, setAlertsActive] = useState(false);
   const [theme, setTheme] = useState<ThemeMode>(() => resolveInitialTheme());
   const [villageType, setVillageType] = useState<VillageType>('home');
+  const [dashboardTab, setDashboardTab] = useState<DashboardTab>('tracker');
   const [selectedCategory, setSelectedCategory] = useState<Category | 'all'>('all');
   const [targetHallOverride, setTargetHallOverride] = useState<number | null>(null);
   const [staleDismissTick, setStaleDismissTick] = useState(0);
@@ -1261,6 +1266,42 @@ export default function App() {
                   )}
                 </button>
               </div>
+
+              {/* Dashboard workspace mode toggle */}
+              <div
+                role="tablist"
+                aria-label="Dashboard workspace view"
+                className="inline-flex rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 shadow-[var(--shadow-card)]"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={dashboardTab === 'tracker'}
+                  onClick={() => setDashboardTab('tracker')}
+                  className={`inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors sm:min-h-[38px] ${
+                    dashboardTab === 'tracker'
+                      ? 'bg-[var(--accent-primary)] text-[var(--text-on-primary)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Tracker</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={dashboardTab === 'advisor'}
+                  onClick={() => setDashboardTab('advisor')}
+                  className={`inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors sm:min-h-[38px] ${
+                    dashboardTab === 'advisor'
+                      ? 'bg-[var(--accent-primary)] text-[var(--text-on-primary)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Advisor &amp; Magic Items</span>
+                </button>
+              </div>
             </div>
 
             {villageType === 'builderBase' && (!hasBuilderBase || !progress) ? (
@@ -1311,64 +1352,95 @@ export default function App() {
                   onSelectCategory={(cat) => setSelectedCategory(cat)}
                 />
 
-                <ApiSyncBar
-                  village={activeVillage as ApiSyncedVillage}
-                  now={now}
-                  isSignedIn={Boolean(user)}
-                  syncStatus={syncStatus}
-                  serverOffline={serverOffline}
-                  syncing={apiSyncing}
-                  savingTag={savingTag}
-                  cacheExpiresAt={syncCacheUntil[activeVillage.id] ?? null}
-                  syncError={apiSyncError}
-                  onSaveTag={handleSaveTag}
-                  onSyncFromApi={() => void handleSyncFromApi()}
-                  onReimport={() => setModalMode('reimport')}
-                  onOpenAuth={() => setAuthModalOpen(true)}
-                />
-
-                <DiscountBar
-                  config={gameData.discountConfig}
-                  selection={activeDiscounts}
-                  villageType={villageType}
-                  onChange={handleDiscountChange}
-                />
-
-                {villageType === 'home' && (
-                  <HelperHutBar
-                    helpers={progress.helpers}
-                    onChangeLevel={handleSetHelperLevel}
-                  />
+                {villageType === 'builderBase' && (
+                  <BobChecklist village={activeVillage} dataset={gameData.dataset} />
                 )}
 
-                <ActiveTimers
-                  upgrades={activeVillage.upgrades}
-                  dataset={gameData.dataset}
-                  now={now}
-                  villageType={villageType}
-                  onComplete={handleCompleteUpgrade}
-                  onCancel={handleCancelUpgrade}
-                  onDismiss={handleDismissUpgrade}
-                />
+                {dashboardTab === 'advisor' ? (
+                  <>
+                    <UpgradeAdvisor
+                      village={activeVillage}
+                      progress={progress}
+                      dataset={gameData.dataset}
+                      discounts={gameData.discountConfig}
+                      discountSelection={activeDiscounts}
+                      villageType={villageType}
+                      now={now}
+                      onStartUpgrade={handleStartUpgrade}
+                    />
 
-                <TimelinePlanner
-                  village={activeVillage}
-                  progress={progress}
-                  dataset={gameData.dataset}
-                  discounts={gameData.discountConfig}
-                  discountSelection={activeDiscounts}
-                  villageType={villageType}
-                  now={now}
-                />
+                    <MagicItemAdvisor
+                      village={activeVillage}
+                      progress={progress}
+                      dataset={gameData.dataset}
+                      discounts={gameData.discountConfig}
+                      discountSelection={activeDiscounts}
+                      villageType={villageType}
+                      now={now}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <ApiSyncBar
+                      village={activeVillage as ApiSyncedVillage}
+                      now={now}
+                      isSignedIn={Boolean(user)}
+                      syncStatus={syncStatus}
+                      serverOffline={serverOffline}
+                      syncing={apiSyncing}
+                      savingTag={savingTag}
+                      cacheExpiresAt={syncCacheUntil[activeVillage.id] ?? null}
+                      syncError={apiSyncError}
+                      onSaveTag={handleSaveTag}
+                      onSyncFromApi={() => void handleSyncFromApi()}
+                      onReimport={() => setModalMode('reimport')}
+                      onOpenAuth={() => setAuthModalOpen(true)}
+                    />
 
-                <UpgradeBrowser
-                  items={progress.items}
-                  selectedCategory={selectedCategory}
-                  onSelectCategory={setSelectedCategory}
-                  onStartUpgrade={handleStartUpgrade}
-                  villageGroups={activeVillage.groups}
-                  activeUpgrades={activeVillage.upgrades}
-                />
+                    <DiscountBar
+                      config={gameData.discountConfig}
+                      selection={activeDiscounts}
+                      villageType={villageType}
+                      onChange={handleDiscountChange}
+                    />
+
+                    {villageType === 'home' && (
+                      <HelperHutBar
+                        helpers={progress.helpers}
+                        onChangeLevel={handleSetHelperLevel}
+                      />
+                    )}
+
+                    <ActiveTimers
+                      upgrades={activeVillage.upgrades}
+                      dataset={gameData.dataset}
+                      now={now}
+                      villageType={villageType}
+                      onComplete={handleCompleteUpgrade}
+                      onCancel={handleCancelUpgrade}
+                      onDismiss={handleDismissUpgrade}
+                    />
+
+                    <TimelinePlanner
+                      village={activeVillage}
+                      progress={progress}
+                      dataset={gameData.dataset}
+                      discounts={gameData.discountConfig}
+                      discountSelection={activeDiscounts}
+                      villageType={villageType}
+                      now={now}
+                    />
+
+                    <UpgradeBrowser
+                      items={progress.items}
+                      selectedCategory={selectedCategory}
+                      onSelectCategory={setSelectedCategory}
+                      onStartUpgrade={handleStartUpgrade}
+                      villageGroups={activeVillage.groups}
+                      activeUpgrades={activeVillage.upgrades}
+                    />
+                  </>
+                )}
               </>
             ) : null}
 
