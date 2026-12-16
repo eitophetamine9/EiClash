@@ -5,7 +5,7 @@
   <h1>EiClash</h1>
 
   <p>
-    A Clash of Clans companion and upgrade tracker for Home Village &amp; Builder Base progression, live timers, discounted costs, upgrade queues, official API sync, and completion alerts.
+    A Clash of Clans companion for Home Village &amp; Builder Base tracking, upgrade advising, Magic Item ROI, Ore economy, CWL readiness, and an interactive 44×44 Base Builder with attack simulation.
   </p>
 
   <p>
@@ -34,158 +34,70 @@
 
 ## How the Web App Works
 
-1. **Hybrid Data Model (Export + Official API)**
-   - **In-Game JSON Export** (*Settings → More Settings → Export village data*): Serves as the source of truth for buildings, walls, traps, supercharges, and active builder/lab timers. Exports are validated client-side, mapped from numeric data IDs via a standalone versioned dataset (`packages/data/`), and any unknown IDs are surfaced as-is without guessing.
-   - **Official Clash of Clans API Sync**: For registered player tags, the backend (`apps/server`) queries Supercell's `/v1/players/{tag}` endpoint using a server-only IP-whitelisted `COC_API_KEY` (with request queueing, rate limiting, `Cache-Control` caching, backoff, and a circuit breaker). Hero, troop, siege machine, pet, spell, and hero equipment levels merge over the export by name (tagged `synced from API`). Event-driven checks run shortly after hero/lab timers expire to confirm finished upgrades or flag cancelled/stale ones, alongside a slow background safety poll.
-
-2. **Progress, Discounts & Supercharges**
-   - Tracks remaining upgrades, completion percentage, resource costs (Gold, Elixir, Dark Elixir, Ores, Builder Gold, Builder Elixir), and remaining Builder / Lab / Pet House times for both **Home Village** (Town Hall 1–18 + Supercharges) and **Builder Base** (Builder Hall 1–10).
-   - Configurable **Gold Pass** and **Season Boost / Hammer Jam** multipliers (`packages/data/discounts.json`) dynamically recalculate costs, durations, and manual start timers.
-
-3. **Live Timers, Manual Controls & Timeline Planner**
-   - Active upgrades store absolute `endsAt` timestamps for live 1-second client-side countdowns and automatically transition to `"Probably finished"` once elapsed.
-   - Players can manually **Start**, **Complete**, **Cancel**, or **Supercharge** upgrades between exports, and queue upcoming upgrades across parallel builder, lab, and pet lanes in the **Timeline Planner**.
-   - Stale-data nudges prompt fast re-imports after 24h / 72h of inactivity or unconfirmed finished timers.
-
-4. **Accounts, Notifications & Read-Only Sharing**
-   - Works offline in guest mode via browser `localStorage` (keyed by `villageId`), or syncs multiple villages across devices with session-cookie accounts backed by PostgreSQL (including one-click Phase 1 `localStorage` → account migration).
-   - Sends confidence-aware **Web Push**, **Discord webhook**, and **Email** notifications (`"finished"` when API-confirmed, `"should be done"` when export-based) with database-enforced duplicate prevention.
-   - Generates **shareable read-only progress links** (`/share/:token` or offline `#share=` snapshots) and ships with responsive mobile navigation, a 5-step interactive tutorial, game sprites (via ClashKingAssets), and **Light / Dark** themes.
+- **Hybrid Sync (Export + Official API):** Import your in-game JSON export (*Settings → More Settings → Export village data*) for buildings, walls, traps, supercharges, helpers, and live timers. Signed-in accounts can also sync heroes, troops, spells, pets, and owned equipment directly from Supercell's official API with event-driven timer confirmation.
+- **Progress, Discounts & Helper Hut:** Tracks **Home Village** (TH1–19 + Supercharges) and **Builder Base** (BH1–10) with **Gold Pass / Hammer Jam** discounts, **Builder's Apprentice & Lab Assistant** daily time savings (auto-loaded from your export or manually set), and **owned-only Hero Equipment** tracking.
+- **Upgrade Advisor, Magic Items & Economy:** Switch between **Strategic Rush**, **Balanced**, and **Full Max** recommendations, find top-value targets for **Books, CWL Hammers, Potions, Runes, and Wall Rings**, project **Shiny / Glowy / Starry Ore** timelines, check **War & CWL hero readiness**, and track the **6th Builder (B.O.B)** unlock checklist.
+- **Base Builder & Attack Simulator:** Design 44×44 layouts using your real village inventory with **DPS heatmaps**, **range/blind-spot rings**, **Zap/EQ clusters**, **1-tile E-Drag chain gaps**, and **Fireball value** overlays. Save named slots to Neon PostgreSQL, share via scannable **QR codes** (for both EiClash `/share/layout/:token` links and attached official CoC `OpenLayout` copy links), and run **deterministic 2D attack replays** (Super Bowler 3-bounce rocks, 5.5-tile Fireball blast, Giant Arrow corridor, Spiky Ball ricochets, E-Drag chains, spell rings, and defense/trap fire).
+- **Timers, Accounts & Alerts:** Live 1-second countdowns, manual Start/Complete/Cancel controls, multi-lane **Timeline Planner**, guest `localStorage` or cloud-synced accounts, confidence-aware **Web Push / Discord / Email** notifications, read-only share links, and **Light / Dark** themes.
 
 ---
 
 ## File Structure
 
+<table>
+  <tr>
+    <td valign="top">
+
 ```text
 EiClashTracker/
-├── .dockerignore
-├── .env.example
-├── .gitignore
-├── docker-compose.yml
-├── neon.ts
-├── render.yaml
-├── package.json
-├── tsconfig.base.json
-├── README.md
+├── docker-compose.yml / neon.ts / render.yaml
 ├── docs/
-│   ├── ARCHITECTURE.md
-│   ├── ASSUMPTIONS.md
-│   ├── DEPLOYMENT.md
-│   └── assets/healer.gif
+│   ├── ARCHITECTURE.md / ASSUMPTIONS.md / DEPLOYMENT.md
+│   └── assets/ (healer.gif, archer-cheer.gif)
 ├── packages/
-│   ├── data/                                # Versioned game data (patchable without code changes)
-│   │   ├── README.md
-│   │   ├── package.json
-│   │   ├── discounts.json                   # Gold Pass & Season Boost / Hammer Jam rules
-│   │   ├── id-map.json                      # In-game data ID -> item name/category/village
-│   │   ├── upgrades.json                    # Costs, times, hall unlocks, merges, supercharges
-│   │   ├── scripts/build-dataset.mjs        # Dataset generator from community snapshot
-│   │   └── sources/coc-py/static_data.json
-│   └── core/                                # Shared pure TypeScript domain logic & tests
-│       ├── package.json
-│       ├── tsconfig.json
+│   ├── data/                           # Versioned game & combat datasets
+│   │   ├── upgrades.json               # Costs, times, hall unlocks, helpers
+│   │   ├── combat.json                 # Tile footprints, DPS, HP, ranges, traps
+│   │   ├── discounts.json              # Gold Pass & Season Boost rules
+│   │   ├── id-map.json                 # Export data ID -> item mapping
+│   │   └── scripts/build-dataset.mjs
+│   └── core/                           # Pure TypeScript domain engines & tests
 │       ├── src/
-│       │   ├── index.ts
-│       │   ├── types.ts
-│       │   ├── dataset.ts                   # Item/level/unlock/merge lookups
-│       │   ├── discounts.ts                 # Discount multiplier & stacking engine
-│       │   ├── progress.ts                  # Home Village, Builder Base & Supercharge totals
-│       │   ├── upgrades.ts                  # Upgrade lifecycle & re-import reconciliation
-│       │   ├── planner.ts                   # Multi-builder/lab timeline simulator
-│       │   ├── stale.ts                     # Inactivity & stale-data nudge evaluator
-│       │   ├── format.ts                    # Duration, countdown & resource formatters
-│       │   ├── util.ts
-│       │   ├── export/parse.ts              # Village JSON export parser & validator
-│       │   ├── api/
-│       │   │   ├── types.ts
-│       │   │   ├── merge.ts                 # Official API name-based merge & verification
-│       │   │   └── scheduler.ts             # Event-driven & safety-net poll scheduler
-│       │   └── notifications/
-│       │       ├── messages.ts              # Confidence-aware notification copy
-│       │       └── scheduler.ts             # Due notification evaluation & dedup keys
-│       └── test/                            # Core Vitest unit test suites
+│       │   ├── progress.ts / upgrades.ts / discounts.ts / planner.ts
+│       │   ├── advisor.ts / magic-items.ts / bob.ts
+│       │   ├── ore-economy.ts / cwl-readiness.ts / stale.ts
+│       │   ├── export/parse.ts         # Village JSON parser & validator
+│       │   ├── api/                    # Official API merge & poll scheduler
+│       │   ├── notifications/          # Confidence-aware alerts & dedup
+│       │   └── base-builder/           # 44×44 grid, overlays, CoC link, simulator
+│       └── test/                       # 65 core Vitest unit tests
 └── apps/
-    ├── server/                              # Fastify + TypeScript + PostgreSQL backend
-    │   ├── Dockerfile
-    │   ├── package.json
-    │   ├── tsconfig.json
-    │   ├── vitest.config.ts
-    │   ├── scripts/build.mjs
+    ├── server/                         # Fastify 5 + Neon PostgreSQL API
     │   ├── src/
-    │   │   ├── index.ts
-    │   │   ├── app.ts
-    │   │   ├── config.ts
-    │   │   ├── dataset.ts
-    │   │   ├── validation.ts
-    │   │   ├── auth/password.ts             # scrypt hashing & HMAC session tokens
-    │   │   ├── coc/
-    │   │   │   ├── client.ts                # Rate-limited, cached CoC API client
-    │   │   │   └── poller.ts                # Event-driven + safety-net polling worker
-    │   │   ├── notifications/
-    │   │   │   ├── channels.ts              # Web Push (VAPID), Discord webhook, SMTP
-    │   │   │   └── dispatcher.ts            # Idempotent notification delivery worker
-    │   │   ├── db/
-    │   │   │   ├── pool.ts                  # Neon/PostgreSQL TLS pool & .env loader
-    │   │   │   ├── repository.ts
-    │   │   │   ├── memory-repository.ts
-    │   │   │   ├── postgres-repository.ts
-    │   │   │   ├── migrate.ts
-    │   │   │   ├── migrate-cli.ts
-    │   │   │   └── migrations/
-    │   │   │       ├── 001_initial.sql
-    │   │   │       ├── 002_api_sync.sql
-    │   │   │       ├── 003_notifications.sql
-    │   │   │       └── 004_share_links.sql
-    │   │   └── routes/
-    │   │       ├── auth.ts
-    │   │       ├── health-dataset.ts
-    │   │       ├── villages.ts
-    │   │       ├── sync.ts
-    │   │       ├── notifications.ts
-    │   │       └── shares.ts
-    │   └── test/                            # Server Vitest integration & unit tests
-    └── web/                                 # React + Vite + Tailwind CSS v4 frontend
-        ├── index.html
-        ├── package.json
-        ├── tsconfig.json
-        ├── vite.config.ts
-        ├── public/sw.js                     # Web Push Service Worker
+    │   │   ├── auth/ coc/ notifications/
+    │   │   ├── db/ (pool, repos, migrations 001–005)
+    │   │   └── routes/ (auth, villages, sync, shares, layouts, notifications)
+    │   └── test/                       # 46 server integration tests
+    └── web/                            # React 19 + Vite 8 + Tailwind CSS v4
+        ├── public/sw.js                # Web Push Service Worker
         ├── src/
-        │   ├── main.tsx
-        │   ├── App.tsx
-        │   ├── index.css                    # Light/Dark semantic theme tokens & motion
-        │   ├── api.ts                       # Backend API & offline share snapshot client
-        │   ├── assets.ts                    # ClashKingAssets WebP sprite resolver
-        │   ├── data.ts                      # Bundled dataset fallback
-        │   ├── planner.ts                   # Client timeline queue & localStorage store
-        │   ├── stale.ts                     # Stale nudge & 24h dismiss helpers
-        │   ├── storage.ts                   # Multi-village localStorage persistence
-        │   ├── theme.ts                     # Light/Dark theme persistence & detection
-        │   ├── tutorialSteps.ts             # 5-step interactive tutorial definition
-        │   ├── hooks/useScrollReveal.ts
+        │   ├── App.tsx / api.ts / assets.ts / planner.ts / storage.ts
         │   └── components/
-        │       ├── ActiveTimers.tsx
-        │       ├── ApiSyncBar.tsx
-        │       ├── AuthModal.tsx
-        │       ├── DiscountBar.tsx
-        │       ├── Footer.tsx
-        │       ├── GameAsset.tsx
-        │       ├── ImportModal.tsx
-        │       ├── InteractiveTutorial.tsx
-        │       ├── LandingPage.tsx
-        │       ├── MigrationBanner.tsx
-        │       ├── MobileBottomNav.tsx
-        │       ├── NotificationsModal.tsx
-        │       ├── ProgressOverview.tsx
-        │       ├── ResourceBadge.tsx
-        │       ├── ShareModal.tsx
-        │       ├── SharedVillageView.tsx
-        │       ├── ThemeToggle.tsx
-        │       ├── TimelinePlanner.tsx
-        │       ├── UnknownIdsPanel.tsx
-        │       └── UpgradeBrowser.tsx
-        └── test/                            # Frontend Vitest unit tests
+        │       ├── ProgressOverview.tsx / HelperHutBar.tsx / DiscountBar.tsx
+        │       ├── ActiveTimers.tsx / TimelinePlanner.tsx / UpgradeBrowser.tsx
+        │       ├── UpgradeAdvisor.tsx / MagicItemAdvisor.tsx / BobChecklist.tsx
+        │       ├── OreAndCwlPanel.tsx / BaseBuilder.tsx / AttackSimulatorOverlay.tsx
+        │       ├── QrCodeCanvas.tsx / SharedLayoutView.tsx / SharedVillageView.tsx
+        │       └── LandingPage.tsx / InteractiveTutorial.tsx / AuthModal.tsx
+        └── test/                       # 33 frontend Vitest tests
 ```
+
+    </td>
+    <td align="center" valign="middle" width="170">
+      <img src="docs/assets/archer-cheer.gif" alt="Animated Clash of Clans Archer Cheering" width="128" />
+    </td>
+  </tr>
+</table>
 
 ---
 
