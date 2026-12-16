@@ -112,8 +112,8 @@ export function ImportPanel({
               {mode === 'reimport'
                 ? 'Paste a fresh in-game export to update building levels and reconcile finished or cancelled timers.'
                 : isSignedIn
-                  ? 'Buildings, walls, traps, and live builder timers come from the official in-game JSON export and sync to your account.'
-                  : 'Buildings, walls, traps, and live builder timers come directly from the official in-game JSON export. Saved locally in your browser — sign in anytime to sync.'}
+                  ? 'Paste your Clash of Clans village export below to track buildings, walls, traps, and live timers on your account.'
+                  : 'Paste your Clash of Clans village export below to track buildings, walls, traps, and live timers. Saved in your browser — sign in anytime to sync.'}
             </p>
           </div>
         </div>
@@ -144,8 +144,8 @@ export function ImportPanel({
             scroll to <span className="font-medium text-[var(--text-primary)]">Data Export</span>.
           </li>
           <li>
-            Tap <span className="font-medium text-[var(--text-primary)]">Copy</span> to put the
-            village JSON on your clipboard, then paste it below.
+            Tap <span className="font-medium text-[var(--text-primary)]">Copy</span> to save your
+            village to your clipboard, then paste it below.
           </li>
         </ol>
       </div>
