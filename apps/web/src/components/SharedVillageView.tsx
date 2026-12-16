@@ -28,11 +28,15 @@ import { ThemeToggle } from './ThemeToggle';
 import { UpgradeBrowser } from './UpgradeBrowser';
 
 export interface ShareRoute {
-  kind: 'server' | 'snapshot';
+  kind: 'server' | 'snapshot' | 'layout';
   value: string;
 }
 
 export function detectShareRoute(loc: Pick<Location, 'pathname' | 'hash'>): ShareRoute | null {
+  if (loc.pathname.startsWith('/share/layout/')) {
+    const token = decodeURIComponent(loc.pathname.slice('/share/layout/'.length).replace(/\/+$/, ''));
+    if (token) return { kind: 'layout', value: token };
+  }
   if (loc.pathname.startsWith('/share/')) {
     const token = decodeURIComponent(loc.pathname.slice('/share/'.length).replace(/\/+$/, ''));
     if (token) return { kind: 'server', value: token };
