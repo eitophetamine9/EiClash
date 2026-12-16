@@ -327,7 +327,83 @@ writeFileSync(
   join(dataDir, 'id-map.json'),
   JSON.stringify({ schemaVersion: 1, datasetVersion: dataset.datasetVersion, source: SOURCE_META.url, ids: idMap }, null, 1),
 );
-console.log(`Wrote ${Object.keys(items).length} items, ${Object.keys(idMap).length} ids. Dataset ${dataset.datasetVersion}`);
+
+// ---------- Combat stats & tile footprints for Base Builder & Attack Simulator ----------
+const toTiles = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Number((v / 100).toFixed(2)) : 0);
+const combatItems = {};
+
+for (const b of src.buildings) {
+  const village = villageOf(b);
+  const category = buildingCategory(b);
+  const width = typeof b.width === 'number' && b.width > 0 ? b.width : category === 'wall' ? 1 : 3;
+  const levels = {};
+  for (const l of b.levels ?? []) {
+    const weaponLvls = l.weapon?.levels ?? [];
+    const maxWeapon = weaponLvls[weaponLvls.length - 1];
+    const dps = num(l.dps) || num(maxWeapon?.dps) || (l.damage && l.attack_speed ? Math.round((l.damage * 1000) / l.attack_speed) : 0);
+    const range = toTiles(l.attack_range) || toTiles(maxWeapon?.attack_range);
+    const minRange = toTiles(l.min_range);
+    levels[String(l.level)] = {
+      hp: num(l.hitpoints),
+      dps,
+      damage: num(l.damage) || num(maxWeapon?.damage),
+      attackSpeedMs: num(l.attack_speed) || num(maxWeapon?.attack_speed),
+      range,
+      ...(minRange > 0 ? { minRange } : {}),
+    };
+  }
+  const hasWeapon = (b.levels ?? []).some((l) => Boolean(l.weapon));
+  combatItems[String(b._id)] = {
+    id: b._id,
+    name: b.name,
+    category,
+    village,
+    type: b.type ?? 'Other',
+    width,
+    airTargeting: Boolean(b.is_air_targeting) || hasWeapon,
+    groundTargeting: Boolean(b.is_ground_targeting) || hasWeapon,
+    levels,
+  };
+}
+
+for (const t of src.traps) {
+  const village = villageOf(t);
+  const width = typeof t.width === 'number' && t.width > 0 ? t.width : 1;
+  const triggerRadius = toTiles(t.trigger_radius);
+  const damageRadius = toTiles(t.damage_radius) || (t.name === 'Giant Bomb' ? 3.5 : triggerRadius);
+  const levels = {};
+  for (const l of t.levels ?? []) {
+    levels[String(l.level)] = {
+      hp: 0,
+      dps: 0,
+      damage: num(l.damage),
+      attackSpeedMs: 0,
+      range: triggerRadius,
+    };
+  }
+  combatItems[String(t._id)] = {
+    id: t._id,
+    name: t.name,
+    category: 'trap',
+    village,
+    type: 'Trap',
+    width,
+    airTargeting: Boolean(t.air_trigger),
+    groundTargeting: Boolean(t.ground_trigger),
+    triggerRadius,
+    damageRadius,
+    levels,
+  };
+}
+
+const combatDataset = {
+  schemaVersion: 1,
+  datasetVersion: dataset.datasetVersion,
+  source: SOURCE_META.url,
+  items: combatItems,
+};
+writeFileSync(join(dataDir, 'combat.json'), JSON.stringify(combatDataset));
+console.log(`Wrote ${Object.keys(items).length} items, ${Object.keys(idMap).length} ids, ${Object.keys(combatItems).length} combat profiles. Dataset ${dataset.datasetVersion}`);
 if (warnings.length) {
   console.log(`${warnings.length} sanity warnings (zero cost & time):`);
   for (const w of warnings.slice(0, 40)) console.log('  - ' + w);

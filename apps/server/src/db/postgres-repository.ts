@@ -1,11 +1,15 @@
 import {
   notificationIdempotencyKey,
   type ActiveUpgrade,
+  type BaseLayoutCategory,
+  type BaseLayoutData,
+  type BaseLayoutRecord,
   type Dataset,
   type DiscountSelection,
   type NotificationChannel,
   type NotificationEventKind,
   type Village,
+  type VillageType,
 } from '@eiclashtracker/core';
 import type { Pool, PoolClient } from 'pg';
 import {
@@ -24,6 +28,7 @@ import {
   type NotificationDeliveryRecord,
   type NotificationPreferencesRecord,
   type NotificationUserTarget,
+  type PublicBaseLayoutShareRecord,
   type PublicShareRecord,
   type PublicUser,
   type PushSubscriptionRecord,
@@ -32,6 +37,7 @@ import {
   type StoredUser,
   type StoreRepository,
   type UpdateNotificationPreferencesInput,
+  type UpsertBaseLayoutInput,
   type UpsertPushSubscriptionInput,
   type VillageRecord,
   type VillageShareRecord,
@@ -1231,6 +1237,182 @@ export class PostgresRepository implements StoreRepository {
       sharedAt: toIso(row.created_at),
       village: row.village_json,
       discounts: row.discounts_json ?? {},
+    };
+  }
+
+  async listBaseLayouts(userId: string, villageId: string): Promise<BaseLayoutRecord[]> {
+    interface BaseLayoutRow {
+      id: string;
+      village_id: string;
+      name: string;
+      category: BaseLayoutCategory;
+      village_type: VillageType;
+      layout_json: BaseLayoutData;
+      coc_layout_url: string | null;
+      share_token: string | null;
+      updated_at: Date | string;
+    }
+    const result = await this.pool.query<BaseLayoutRow>(
+      `
+        SELECT id, village_id, name, category, village_type, layout_json, coc_layout_url, share_token, updated_at
+        FROM base_layouts
+        WHERE user_id = $1 AND village_id = $2
+        ORDER BY updated_at DESC, id ASC
+      `,
+      [userId, villageId],
+    );
+    return result.rows.map((r) => ({
+      id: r.id,
+      villageId: r.village_id,
+      name: r.name,
+      category: r.category,
+      villageType: r.village_type,
+      layout: r.layout_json,
+      cocLayoutUrl: r.coc_layout_url,
+      shareToken: r.share_token,
+      updatedAt: toIso(r.updated_at),
+    }));
+  }
+
+  async getBaseLayout(
+    userId: string,
+    villageId: string,
+    layoutId: string,
+  ): Promise<BaseLayoutRecord | null> {
+    interface BaseLayoutRow {
+      id: string;
+      village_id: string;
+      name: string;
+      category: BaseLayoutCategory;
+      village_type: VillageType;
+      layout_json: BaseLayoutData;
+      coc_layout_url: string | null;
+      share_token: string | null;
+      updated_at: Date | string;
+    }
+    const result = await this.pool.query<BaseLayoutRow>(
+      `
+        SELECT id, village_id, name, category, village_type, layout_json, coc_layout_url, share_token, updated_at
+        FROM base_layouts
+        WHERE id = $1 AND user_id = $2 AND village_id = $3
+        LIMIT 1
+      `,
+      [layoutId, userId, villageId],
+    );
+    const r = result.rows[0];
+    if (!r) return null;
+    return {
+      id: r.id,
+      villageId: r.village_id,
+      name: r.name,
+      category: r.category,
+      villageType: r.village_type,
+      layout: r.layout_json,
+      cocLayoutUrl: r.coc_layout_url,
+      shareToken: r.share_token,
+      updatedAt: toIso(r.updated_at),
+    };
+  }
+
+  async upsertBaseLayout(input: UpsertBaseLayoutInput): Promise<BaseLayoutRecord | null> {
+    interface BaseLayoutRow {
+      id: string;
+      village_id: string;
+      name: string;
+      category: BaseLayoutCategory;
+      village_type: VillageType;
+      layout_json: BaseLayoutData;
+      coc_layout_url: string | null;
+      share_token: string | null;
+      updated_at: Date | string;
+    }
+    const villageExists = await this.pool.query(
+      'SELECT 1 FROM villages WHERE user_id = $1 AND village_id = $2 LIMIT 1',
+      [input.userId, input.villageId],
+    );
+    if (villageExists.rowCount === 0) return null;
+
+    const result = await this.pool.query<BaseLayoutRow>(
+      `
+        INSERT INTO base_layouts (
+          id, user_id, village_id, name, category, village_type, layout_json, coc_layout_url, share_token, updated_at
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, NOW())
+        ON CONFLICT (id) DO UPDATE
+          SET name = EXCLUDED.name,
+              category = EXCLUDED.category,
+              village_type = EXCLUDED.village_type,
+              layout_json = EXCLUDED.layout_json,
+              coc_layout_url = EXCLUDED.coc_layout_url,
+              share_token = COALESCE(base_layouts.share_token, EXCLUDED.share_token),
+              updated_at = NOW()
+        WHERE base_layouts.user_id = $2 AND base_layouts.village_id = $3
+        RETURNING id, village_id, name, category, village_type, layout_json, coc_layout_url, share_token, updated_at
+      `,
+      [
+        input.id,
+        input.userId,
+        input.villageId,
+        input.name,
+        input.category,
+        input.villageType,
+        JSON.stringify(input.layout),
+        input.cocLayoutUrl,
+        input.shareToken,
+      ],
+    );
+    const r = result.rows[0];
+    if (!r) return null;
+    return {
+      id: r.id,
+      villageId: r.village_id,
+      name: r.name,
+      category: r.category,
+      villageType: r.village_type,
+      layout: r.layout_json,
+      cocLayoutUrl: r.coc_layout_url,
+      shareToken: r.share_token,
+      updatedAt: toIso(r.updated_at),
+    };
+  }
+
+  async deleteBaseLayout(userId: string, villageId: string, layoutId: string): Promise<boolean> {
+    const result = await this.pool.query(
+      'DELETE FROM base_layouts WHERE id = $1 AND user_id = $2 AND village_id = $3',
+      [layoutId, userId, villageId],
+    );
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async getBaseLayoutByShareToken(token: string): Promise<PublicBaseLayoutShareRecord | null> {
+    interface PublicLayoutRow {
+      share_token: string;
+      name: string;
+      category: BaseLayoutCategory;
+      village_type: VillageType;
+      layout_json: BaseLayoutData;
+      coc_layout_url: string | null;
+      updated_at: Date | string;
+    }
+    const result = await this.pool.query<PublicLayoutRow>(
+      `
+        SELECT share_token, name, category, village_type, layout_json, coc_layout_url, updated_at
+        FROM base_layouts
+        WHERE share_token = $1
+        LIMIT 1
+      `,
+      [token],
+    );
+    const r = result.rows[0];
+    if (!r) return null;
+    return {
+      token: r.share_token,
+      name: r.name,
+      category: r.category,
+      villageType: r.village_type,
+      layout: r.layout_json,
+      cocLayoutUrl: r.coc_layout_url,
+      updatedAt: toIso(r.updated_at),
     };
   }
 }

@@ -7,7 +7,8 @@
   "exports": {
     "./upgrades.json": "./upgrades.json",
     "./id-map.json": "./id-map.json",
-    "./discounts.json": "./discounts.json"
+    "./discounts.json": "./discounts.json",
+    "./combat.json": "./combat.json"
   },
   "scripts": {
     "build": "node scripts/build-dataset.mjs"
