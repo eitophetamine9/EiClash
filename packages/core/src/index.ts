@@ -17,3 +17,5 @@ export * from './advisor';
 export * from './magic-items';
 export * from './bob';
 export * from './base-builder';
+export * from './ore-economy';
+export * from './cwl-readiness';
