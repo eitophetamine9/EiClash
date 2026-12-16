@@ -9,7 +9,7 @@ import type {
 } from './types';
 import { getItem, getLevel } from './dataset';
 import { applyCostDiscount, applyTimeDiscount, getItemMultipliers, getQueueMultipliers } from './discounts';
-import { calculateProgress, countBuilders } from './progress';
+import { calculateProgress, countBuilders, getVillageHelpers } from './progress';
 import { activeUpgrades } from './upgrades';
 import { addCost } from './util';
 
@@ -85,6 +85,15 @@ export function simulateTimeline(
   const villageType: VillageType = opts.villageType ?? 'home';
   const builderCount = countBuilders(village, villageType);
   const currentHall = villageType === 'home' ? village.townHall.value : (village.builderHall?.value ?? 1);
+  const helpers = getVillageHelpers(village, dataset, village.townHall.value);
+  const builderSpeedFactor =
+    villageType === 'home' && helpers.builderApprentice.dailySavedSec > 0
+      ? builderCount / (builderCount + helpers.builderApprentice.dailySavedSec / 86400)
+      : 1;
+  const labSpeedFactor =
+    villageType === 'home' && helpers.labAssistant.dailySavedSec > 0
+      ? 1 / (1 + helpers.labAssistant.dailySavedSec / 86400)
+      : 1;
 
   const laneFreeAt: Record<PlannerQueue, number[]> = {
     builder: Array.from({ length: builderCount }, () => now),
@@ -162,7 +171,9 @@ export function simulateTimeline(
     }
 
     const cost = applyCostDiscount(rawCost, mult.cost, discounts);
-    const durationSec = applyTimeDiscount(rawTime, mult.time, discounts);
+    const baseDurationSec = applyTimeDiscount(rawTime, mult.time, discounts);
+    const speedFactor = rawQueue === 'builder' ? builderSpeedFactor : rawQueue === 'lab' ? labSpeedFactor : 1;
+    const durationSec = baseDurationSec > 0 ? Math.max(1, Math.round(baseDurationSec * speedFactor)) : 0;
 
     const lanes = laneFreeAt[rawQueue];
     const laneIndex = pickEarliestLane(lanes);

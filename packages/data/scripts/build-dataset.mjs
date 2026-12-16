@@ -225,9 +225,32 @@ for (const g of src.guardians ?? []) {
 
 for (const h of src.helpers ?? []) {
   addId(h._id, h.name, 'helper', 'home');
+  const sorted = [...(h.levels ?? [])].sort((a, b) => a.level - b.level);
   items[h._id] = {
-    id: h._id, name: h.name, category: 'helper', village: 'home', queue: 'none', resource: 'Gems', superchargeable: false,
-    levels: shiftLevels(h.levels, 'Gems').map((l) => ({ ...l, time: 0 })), excludeFromTotals: true, excludeReason: 'Upgraded with gems',
+    id: h._id,
+    name: h.name,
+    category: 'helper',
+    village: 'home',
+    queue: 'none',
+    resource: h.upgrade_resource ?? 'Gems',
+    superchargeable: false,
+    levels: sorted.map((l) => {
+      const entry = {
+        level: l.level,
+        cost: costOf(h.upgrade_resource ?? 'Gems', l.upgrade_cost),
+        time: 0,
+        hall: l.required_townhall ?? null,
+      };
+      if (typeof l.boost_time_seconds === 'number' && l.boost_time_seconds > 0) {
+        entry.boostTimeSec = l.boost_time_seconds;
+      }
+      if (typeof l.boost_multiplier === 'number' && l.boost_multiplier > 0) {
+        entry.boostMultiplier = l.boost_multiplier;
+      }
+      return entry;
+    }),
+    excludeFromTotals: true,
+    excludeReason: 'Upgraded with gems',
   };
 }
 

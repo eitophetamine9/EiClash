@@ -169,6 +169,63 @@ export function pruneUpgrades(v: Village, now: number): Village {
   return upgrades.length === v.upgrades.length ? v : { ...v, upgrades };
 }
 
+/**
+ * Manually set a Helper Hut level (Builder's Apprentice or Lab Assistant) on a village.
+ * Persists as a standard `home` ItemGroup with `source: 'manual'`, and is naturally updated
+ * whenever a newer village export includes the `helpers` array.
+ */
+export function setHelperLevel(
+  v: Village,
+  ds: Dataset,
+  helperId: number,
+  level: number,
+  now: number,
+  source: ValueSource = 'manual',
+): UpgradeOpResult {
+  const item = getItem(ds, helperId);
+  if (!item || item.category !== 'helper') {
+    return { ok: false, error: `Unknown helper id ${helperId}.` };
+  }
+  if (!Number.isFinite(level)) {
+    return { ok: false, error: 'Helper level must be a valid number.' };
+  }
+  const maxLvl = absoluteMaxLevel(item);
+  const clamped = Math.max(0, Math.min(maxLvl, Math.floor(level)));
+  const existing = v.groups.find((g) => g.village === 'home' && g.itemId === helperId);
+  const stamp = { value: clamped, source, at: now };
+
+  let groups: ItemGroup[];
+  if (existing) {
+    groups = v.groups.map((g) => (g.uid === existing.uid ? { ...g, level: stamp, count: 1 } : g));
+  } else {
+    groups = [
+      ...v.groups,
+      {
+        uid: makeId('g-'),
+        itemId: helperId,
+        village: 'home',
+        level: stamp,
+        count: 1,
+      },
+    ];
+  }
+
+  return {
+    ok: true,
+    village: {
+      ...v,
+      groups,
+      history: pushHistory(v, {
+        at: now,
+        action: 'complete',
+        source,
+        itemId: helperId,
+        detail: `${item.name} set to Lv ${clamped}`,
+      }),
+    },
+  };
+}
+
 // ------------------------------------------------------------------ reimport ---
 
 export interface ReimportChange {
