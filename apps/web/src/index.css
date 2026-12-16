@@ -374,6 +374,39 @@ textarea {
     radial-gradient(780px 340px at 86% 0%, rgba(56, 189, 248, 0.12), transparent 70%);
 }
 
+/* Official Clash of Clans Scenery backdrop with WCAG-safe frosted scrim */
+[data-scenery] .hearth-backdrop {
+  position: relative;
+  isolation: isolate;
+}
+
+[data-scenery] .hearth-backdrop::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background-image: var(--scenery-image, none);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  transform: scale(1.02);
+  filter: saturate(1.08) blur(2px);
+  pointer-events: none;
+}
+
+[data-scenery] .hearth-backdrop::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--scenery-scrim, rgba(12, 9, 20, 0.78));
+  pointer-events: none;
+}
+
+[data-theme="light"][data-scenery] .hearth-backdrop::after {
+  background: var(--scenery-scrim, rgba(250, 246, 238, 0.82));
+}
+
 /* Subtle elevation pedestal behind Clash of Clans game sprites */
 .asset-pedestal {
   background-image: radial-gradient(
