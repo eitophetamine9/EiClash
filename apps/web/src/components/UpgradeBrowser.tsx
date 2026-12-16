@@ -174,7 +174,9 @@ export function UpgradeBrowser({
 
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-8 text-center text-sm text-[var(--text-secondary)]">
-          No items match the current filters.
+          {selectedCategory === 'equipment'
+            ? 'Only Hero Equipment owned on your account is tracked here. Sync from API or re-import your village export to update owned equipment.'
+            : 'No items match the current filters.'}
         </div>
       ) : (
         <div className="grid gap-3.5 md:grid-cols-2">

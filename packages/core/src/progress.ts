@@ -13,8 +13,12 @@ import type {
 } from './types';
 import {
   BOB_HUT_ID,
+  BUILDER_APPRENTICE_ID,
   BUILDER_HUT_ID,
+  LAB_ASSISTANT_ID,
+  absoluteMaxLevel,
   expectedCount,
+  getItem,
   getLevel,
   isCountedCategory,
   maxLevelAt,
@@ -76,14 +80,34 @@ export interface CategoryProgress {
   percent: number;
 }
 
+export interface HelperBoostInfo {
+  itemId: number;
+  name: string;
+  level: number;
+  maxAtHall: number;
+  absoluteMax: number;
+  source: ItemGroup['level']['source'] | 'none';
+  /** Seconds of upgrade time saved per 24-hour day when used daily. */
+  dailySavedSec: number;
+}
+
+export interface VillageHelpersSummary {
+  builderApprentice: HelperBoostInfo;
+  labAssistant: HelperBoostInfo;
+}
+
 export interface QueueTimes {
   builderSec: number;
-  /** Lower bound: total builder time divided by number of builders. */
+  /** Lower bound: total builder time divided by effective builders (including Builder's Apprentice when active). */
   builderEstimatedSec: number;
   builderCount: number;
   labSec: number;
+  /** Effective lab time factoring in Lab Assistant daily speedup. */
+  labEstimatedSec: number;
   petSec: number;
   totalSec: number;
+  builderDailySavedSec: number;
+  labDailySavedSec: number;
 }
 
 export interface VillageProgress {
@@ -98,6 +122,7 @@ export interface VillageProgress {
   inProgressCount: number;
   remainingCost: Cost;
   times: QueueTimes;
+  helpers: VillageHelpersSummary;
   byCategory: Record<Category, CategoryProgress>;
   items: ItemProgress[];
 }
@@ -159,6 +184,53 @@ export function countBuilders(village: Village, villageType: VillageType = 'home
   return Math.max(1, huts);
 }
 
+/** Resolve Builder's Apprentice or Lab Assistant level and daily time saved from a village. */
+export function getHelperBoostInfo(
+  village: Village,
+  dataset: Dataset,
+  helperId: number,
+  targetHall: number,
+): HelperBoostInfo {
+  const item = getItem(dataset, helperId);
+  const group = village.groups.find((g) => g.village === 'home' && g.itemId === helperId);
+  const absoluteMax = item ? absoluteMaxLevel(item) : 0;
+  let maxAtHall = 0;
+  if (item) {
+    for (const row of item.levels) {
+      if ((row.hall ?? 0) <= targetHall) maxAtHall = Math.max(maxAtHall, row.level);
+    }
+  }
+  const rawLevel = group ? Math.max(0, Math.floor(group.level.value)) : 0;
+  const level = absoluteMax > 0 ? Math.min(rawLevel, absoluteMax) : rawLevel;
+  let dailySavedSec = 0;
+  if (level > 0 && item) {
+    const row = getLevel(item, level);
+    const boostTime = row?.boostTimeSec ?? 3600;
+    const boostMult = row?.boostMultiplier ?? level;
+    dailySavedSec = Math.max(0, boostTime * boostMult);
+  }
+  return {
+    itemId: helperId,
+    name: item?.name ?? (helperId === BUILDER_APPRENTICE_ID ? "Builder's Apprentice" : 'Lab Assistant'),
+    level,
+    maxAtHall,
+    absoluteMax,
+    source: group ? group.level.source : 'none',
+    dailySavedSec,
+  };
+}
+
+export function getVillageHelpers(
+  village: Village,
+  dataset: Dataset,
+  targetHall = village.townHall.value,
+): VillageHelpersSummary {
+  return {
+    builderApprentice: getHelperBoostInfo(village, dataset, BUILDER_APPRENTICE_ID, targetHall),
+    labAssistant: getHelperBoostInfo(village, dataset, LAB_ASSISTANT_ID, targetHall),
+  };
+}
+
 function addTimeToQueue(times: { builder: number; lab: number; pet: number }, queue: Queue, seconds: number): void {
   if (seconds <= 0) return;
   if (queue === 'builder') times.builder += seconds;
@@ -209,6 +281,9 @@ export function calculateProgress(village: Village, opts: ProgressOptions): Vill
 
     const ownedGroups = groupsByItem.get(item.id) ?? [];
     const ownedCount = ownedGroups.reduce((n, g) => n + g.count, 0);
+
+    // Only track Hero Equipment that the player actually owns (from export or API sync).
+    if (item.category === 'equipment' && ownedCount === 0) continue;
 
     let expected = 1;
     if (item.category === 'townhall') {
@@ -460,7 +535,14 @@ export function calculateProgress(village: Village, opts: ProgressOptions): Vill
   }
 
   const builderCount = countBuilders(village, villageType);
-  const builderEstimatedSec = queueSec.builder > 0 ? Math.ceil(queueSec.builder / builderCount) : 0;
+  const helpers = getVillageHelpers(village, dataset, villageType === 'home' ? targetHall : village.townHall.value);
+  const builderDailySavedSec = villageType === 'home' ? helpers.builderApprentice.dailySavedSec : 0;
+  const labDailySavedSec = villageType === 'home' ? helpers.labAssistant.dailySavedSec : 0;
+
+  const effectiveBuilders = builderCount + builderDailySavedSec / 86400;
+  const builderEstimatedSec = queueSec.builder > 0 ? Math.ceil(queueSec.builder / effectiveBuilders) : 0;
+  const effectiveLabRate = 1 + labDailySavedSec / 86400;
+  const labEstimatedSec = queueSec.lab > 0 ? Math.ceil(queueSec.lab / effectiveLabRate) : 0;
 
   return {
     villageType,
@@ -477,9 +559,13 @@ export function calculateProgress(village: Village, opts: ProgressOptions): Vill
       builderEstimatedSec,
       builderCount,
       labSec: queueSec.lab,
+      labEstimatedSec,
       petSec: queueSec.pet,
       totalSec: queueSec.builder + queueSec.lab + queueSec.pet,
+      builderDailySavedSec,
+      labDailySavedSec,
     },
+    helpers,
     byCategory,
     items: itemsOut,
   };

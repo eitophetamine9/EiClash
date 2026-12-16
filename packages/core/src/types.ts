@@ -34,6 +34,10 @@ export interface DatasetLevel {
   /** Hall level required to REACH this level. */
   hall: number | null;
   altResource?: string;
+  /** Daily active boost window in seconds (Helper Hut helpers). */
+  boostTimeSec?: number;
+  /** Daily speedup multiplier during boost window (Helper Hut helpers). */
+  boostMultiplier?: number;
 }
 
 export interface DatasetItem {

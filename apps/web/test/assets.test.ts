@@ -81,6 +81,12 @@ describe('ClashKing game assets resolver', () => {
     expect(getAssetUrlByName('equipment', 'Giant Gauntlet')).toBe(
       `${ASSETS_BASE_URL}/equipment/giant_gauntlet.webp`,
     );
+    expect(getAssetUrlByName('helper', "Builder's Apprentice")).toBe(
+      `${ASSETS_BASE_URL}/helpers/builder's_apprentice.webp`,
+    );
+    expect(getAssetUrlByName('helper', 'Lab Assistant')).toBe(
+      `${ASSETS_BASE_URL}/helpers/lab_assistant.webp`,
+    );
   });
 
   it('resolves all Clash of Clans resource icons', () => {
