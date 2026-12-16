@@ -3,11 +3,15 @@ import {
   computeNextPollAt,
   normalizeTag,
   type ActiveUpgrade,
+  type BaseLayoutCategory,
+  type BaseLayoutData,
+  type BaseLayoutRecord,
   type Dataset,
   type DiscountSelection,
   type NotificationChannel,
   type NotificationEventKind,
   type Village,
+  type VillageType,
 } from '@eiclashtracker/core';
 
 export interface PublicUser {
@@ -156,6 +160,28 @@ export interface PublicShareRecord {
   sharedAt: string;
   village: Village;
   discounts: DiscountSelection;
+}
+
+export interface UpsertBaseLayoutInput {
+  id: string;
+  userId: string;
+  villageId: string;
+  name: string;
+  category: BaseLayoutCategory;
+  villageType: VillageType;
+  layout: BaseLayoutData;
+  cocLayoutUrl: string | null;
+  shareToken: string | null;
+}
+
+export interface PublicBaseLayoutShareRecord {
+  token: string;
+  name: string;
+  category: BaseLayoutCategory;
+  villageType: VillageType;
+  layout: BaseLayoutData;
+  cocLayoutUrl: string | null;
+  updatedAt: string;
 }
 
 export function defaultNotificationPreferences(userId: string): NotificationPreferencesRecord {
@@ -338,4 +364,19 @@ export interface StoreRepository {
 
   /** Looks up an active (non-revoked) share link and returns a sanitized public village snapshot. */
   getShareByToken(token: string): Promise<PublicShareRecord | null>;
+
+  /** Lists saved base layouts for a user's village, newest first. */
+  listBaseLayouts(userId: string, villageId: string): Promise<BaseLayoutRecord[]>;
+
+  /** Gets a single saved base layout owned by a user. */
+  getBaseLayout(userId: string, villageId: string, layoutId: string): Promise<BaseLayoutRecord | null>;
+
+  /** Creates or updates a saved base layout (returns null if the parent village does not exist). */
+  upsertBaseLayout(input: UpsertBaseLayoutInput): Promise<BaseLayoutRecord | null>;
+
+  /** Deletes a saved base layout owned by a user. */
+  deleteBaseLayout(userId: string, villageId: string, layoutId: string): Promise<boolean>;
+
+  /** Public read-only lookup of a shared base layout by share token. */
+  getBaseLayoutByShareToken(token: string): Promise<PublicBaseLayoutShareRecord | null>;
 }

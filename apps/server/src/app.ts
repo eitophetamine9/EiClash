@@ -8,6 +8,7 @@ import type { StoreRepository } from './db/repository';
 import { NotificationChannels } from './notifications/channels';
 import { registerAuthRoutes } from './routes/auth';
 import { registerHealthAndDatasetRoutes } from './routes/health-dataset';
+import { registerLayoutRoutes } from './routes/layouts';
 import { registerNotificationRoutes } from './routes/notifications';
 import { registerShareRoutes } from './routes/shares';
 import { registerSyncRoutes } from './routes/sync';
@@ -69,6 +70,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     nowFn: options.nowFn,
   });
   registerShareRoutes(app, { repo: options.repo, config });
+  registerLayoutRoutes(app, { repo: options.repo, config });
   registerSyncRoutes(app, {
     repo: options.repo,
     config,
