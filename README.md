@@ -44,29 +44,27 @@
 
 ## File Structure
 
-<table>
-<tr>
-<td valign="top">
-<pre><code>EiClashTracker/
+```text
+EiClashTracker/
 ├── docker-compose.yml / neon.ts / render.yaml
 ├── docs/
 │   ├── ARCHITECTURE.md / ASSUMPTIONS.md / DEPLOYMENT.md
 │   └── assets/ (healer.gif, archer-cheer.gif)
 ├── packages/
-│   ├── data/                           # Versioned game &amp; combat datasets
+│   ├── data/                           # Versioned game & combat datasets
 │   │   ├── upgrades.json               # Costs, times, hall unlocks, helpers
 │   │   ├── combat.json                 # Tile footprints, DPS, HP, ranges, traps
-│   │   ├── discounts.json              # Gold Pass &amp; Season Boost rules
-│   │   ├── id-map.json                 # Export data ID -&gt; item mapping
+│   │   ├── discounts.json              # Gold Pass & Season Boost rules
+│   │   ├── id-map.json                 # Export data ID -> item mapping
 │   │   └── scripts/build-dataset.mjs
-│   └── core/                           # Pure TypeScript domain engines &amp; tests
+│   └── core/                           # Pure TypeScript domain engines & tests
 │       ├── src/
 │       │   ├── progress.ts / upgrades.ts / discounts.ts / planner.ts
 │       │   ├── advisor.ts / magic-items.ts / bob.ts
 │       │   ├── ore-economy.ts / cwl-readiness.ts / stale.ts
-│       │   ├── export/parse.ts         # Village JSON parser &amp; validator
-│       │   ├── api/                    # Official API merge &amp; poll scheduler
-│       │   ├── notifications/          # Confidence-aware alerts &amp; dedup
+│       │   ├── export/parse.ts         # Village JSON parser & validator
+│       │   ├── api/                    # Official API merge & poll scheduler
+│       │   ├── notifications/          # Confidence-aware alerts & dedup
 │       │   └── base-builder/           # 44×44 grid, overlays, CoC link, simulator
 │       └── test/                       # 65 core Vitest unit tests
 └── apps/
@@ -87,14 +85,13 @@
         │       ├── OreAndCwlPanel.tsx / BaseBuilder.tsx / AttackSimulatorOverlay.tsx
         │       ├── QrCodeCanvas.tsx / SharedLayoutView.tsx / SharedVillageView.tsx
         │       └── LandingPage.tsx / InteractiveTutorial.tsx / AuthModal.tsx
-        └── test/                       # 33 frontend Vitest tests</code></pre>
-</td>
-<td align="center" valign="middle" width="220">
-<img src="docs/assets/archer-cheer.gif" alt="EiClash Animated GIF" width="180" />
-</td>
-</tr>
-</table>
+        └── test/                       # 33 frontend Vitest tests
+```
 
 ---
 
 > **Fan Content Disclaimer:** This content is not affiliated with, endorsed, sponsored, or specifically approved by Supercell and Supercell is not responsible for it. For more information see Supercell's Fan Content Policy: [www.supercell.com/fan-content-policy](https://www.supercell.com/fan-content-policy).
+
+<div align="center">
+  <img src="docs/assets/archer-cheer.gif" alt="EiClash Animated GIF" width="200" />
+</div>
