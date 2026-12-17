@@ -1,0 +1,38 @@
+{
+  "name": "EiClash — Clash of Clans Companion",
+  "short_name": "EiClash",
+  "description": "Track Town Hall & Builder Base upgrades, live timers, Rank progression, 3D Base Builder with Attack Simulator, and VillagEirAI.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0E0A16",
+  "theme_color": "#0E0A16",
+  "categories": ["games", "utilities"],
+  "icons": [
+    {
+      "src": "https://assets.clashk.ing/troops/healer_squad/icon.webp",
+      "sizes": "192x192",
+      "type": "image/webp",
+      "purpose": "any"
+    },
+    {
+      "src": "https://assets.clashk.ing/troops/healer_squad/icon.webp",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "3D Base Builder",
+      "short_name": "Base Studio",
+      "url": "/base-builder"
+    },
+    {
+      "name": "Upgrade Tracker",
+      "short_name": "Tracker",
+      "url": "/"
+    }
+  ]
+}
