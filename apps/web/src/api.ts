@@ -917,3 +917,39 @@ export async function fetchSharedLayout(
     { fetchImpl },
   );
 }
+
+// ------------------------------------------------------------ VillagEirAI ---
+
+export interface VillagEirChatTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface VillagEirVillageContext {
+  townHall?: number;
+  builderHall?: number;
+  percent?: number;
+  activeTimers?: number;
+}
+
+export interface VillagEirChatResponse {
+  reply: string;
+  guarded: boolean;
+  reason?: string;
+  provider: 'gemini' | 'groq' | 'openrouter' | 'builtin' | 'guard';
+}
+
+export async function sendVillagEirChat(
+  payload: {
+    message: string;
+    history?: VillagEirChatTurn[];
+    villageContext?: VillagEirVillageContext;
+  },
+  fetchImpl?: FetchLike,
+): Promise<VillagEirChatResponse> {
+  return apiRequest<VillagEirChatResponse>('/api/ai/chat', {
+    method: 'POST',
+    body: payload,
+    fetchImpl,
+  });
+}

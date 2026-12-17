@@ -120,6 +120,7 @@ import { TimelinePlanner } from './components/TimelinePlanner';
 import { UnknownIdsPanel } from './components/UnknownIdsPanel';
 import { UpgradeAdvisor } from './components/UpgradeAdvisor';
 import { UpgradeBrowser } from './components/UpgradeBrowser';
+import { VillagEirChat } from './components/VillagEirChat';
 
 type SyncState = 'idle' | 'saving' | 'saved' | 'error';
 type DashboardTab = 'tracker' | 'advisor';
@@ -1636,6 +1637,20 @@ export default function App() {
       )}
 
       {tourOpen && <InteractiveTutorial onClose={handleCloseTour} />}
+
+      <VillagEirChat
+        hasMobileNav={Boolean(activeVillage && progress && !showLanding)}
+        villageContext={
+          activeVillage
+            ? {
+                townHall: activeVillage.townHall.value,
+                builderHall: activeVillage.builderHall?.value,
+                percent: homeProgress?.percent,
+                activeTimers: homeActiveTimers + builderActiveTimers,
+              }
+            : undefined
+        }
+      />
     </div>
   );
 }
