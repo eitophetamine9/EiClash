@@ -208,6 +208,17 @@ export interface HistoryEntry {
   detail?: string;
 }
 
+export interface HelperAssignments {
+  /** Active Home Village builder/hero upgrade id assigned to the Builder's Apprentice. */
+  builderApprenticeUpgradeId?: string | null;
+  /** Whether the Builder's Apprentice is set to keep working on the upgrade daily. */
+  builderApprenticeRecurrent?: boolean;
+  /** Active Home Village laboratory upgrade id assigned to the Lab Assistant. */
+  labAssistantUpgradeId?: string | null;
+  /** Whether the Lab Assistant is set to keep working on the upgrade daily. */
+  labAssistantRecurrent?: boolean;
+}
+
 export interface Village {
   /** Normalised player tag (e.g. "#2PP") or "local-xxxx" when no tag is known. */
   id: string;
@@ -228,6 +239,8 @@ export interface Village {
   datasetVersion: string;
   warnings: string[];
   boosts?: Record<string, number>;
+  /** Active Helper Hut assignments (Builder's Apprentice & Lab Assistant). */
+  helperAssignments?: HelperAssignments;
   /** Epoch ms of the last successful official-API sync (server-owned). */
   lastApiSyncAt?: number;
   /** Error code/message from the last failed official-API sync, cleared on success (server-owned). */

@@ -4,12 +4,14 @@ import idMapData from '@eiclashtracker/data/id-map.json';
 import type { Dataset, IdMap } from '../src/types';
 import { parseExport } from '../src/export/parse';
 import {
+  assignHelperToUpgrade,
   cancelUpgrade,
   completeUpgrade,
   reconcileReimport,
   startUpgrade,
   upgradeStatus,
 } from '../src/upgrades';
+import { BUILDER_APPRENTICE_ID, LAB_ASSISTANT_ID } from '../src/dataset';
 
 const dataset = upgradesData as unknown as Dataset;
 const idMap = idMapData as unknown as IdMap;
@@ -131,5 +133,53 @@ describe('upgrades lifecycle & re-import reconciliation', () => {
     const staleWizard = village.upgrades.find((u) => u.itemId === 1000011);
     expect(staleWizard?.status).toBe('stale');
     expect(staleWizard?.staleReason).toBe('cancelled');
+  });
+
+  it('assigns Builder Apprentice and Lab Assistant to matching active upgrades and clears on complete/cancel', () => {
+    const parsed = parseExport(
+      JSON.stringify({
+        buildings: [
+          { data: 1000001, lvl: 14 },
+          { data: 1000008, lvl: 18, timer: 86400 },
+        ],
+        spells: [{ data: 26000000, lvl: 8, timer: 43200 }],
+      }),
+      { dataset, idMap, now: NOW },
+    );
+    if (!parsed.ok) throw new Error('expected ok');
+    const cannonUp = parsed.village.upgrades.find((u) => u.itemId === 1000008)!;
+    const spellUp = parsed.village.upgrades.find((u) => u.itemId === 26000000)!;
+
+    // Reject mismatched queue
+    const badQueue = assignHelperToUpgrade(parsed.village, dataset, BUILDER_APPRENTICE_ID, spellUp.id, true, NOW);
+    expect(badQueue.ok).toBe(false);
+
+    // Assign Builder's Apprentice to Cannon (daily)
+    const assignedBuilder = assignHelperToUpgrade(parsed.village, dataset, BUILDER_APPRENTICE_ID, cannonUp.id, true, NOW);
+    expect(assignedBuilder.ok).toBe(true);
+    if (!assignedBuilder.ok) return;
+    expect(assignedBuilder.village.helperAssignments?.builderApprenticeUpgradeId).toBe(cannonUp.id);
+    expect(assignedBuilder.village.helperAssignments?.builderApprenticeRecurrent).toBe(true);
+    expect(assignedBuilder.village.upgrades.find((u) => u.id === cannonUp.id)?.helperActive).toBe(true);
+
+    // Assign Lab Assistant to Lightning Spell (one-time)
+    const assignedLab = assignHelperToUpgrade(assignedBuilder.village, dataset, LAB_ASSISTANT_ID, spellUp.id, false, NOW);
+    expect(assignedLab.ok).toBe(true);
+    if (!assignedLab.ok) return;
+    expect(assignedLab.village.helperAssignments?.labAssistantUpgradeId).toBe(spellUp.id);
+    expect(assignedLab.village.helperAssignments?.labAssistantRecurrent).toBe(false);
+
+    // Completing Cannon clears Builder's Apprentice assignment while preserving Lab Assistant
+    const completed = completeUpgrade(assignedLab.village, cannonUp.id, NOW + 1000);
+    expect(completed.ok).toBe(true);
+    if (!completed.ok) return;
+    expect(completed.village.helperAssignments?.builderApprenticeUpgradeId).toBeNull();
+    expect(completed.village.helperAssignments?.labAssistantUpgradeId).toBe(spellUp.id);
+
+    // Cancelling Spell clears Lab Assistant assignment
+    const cancelled = cancelUpgrade(completed.village, spellUp.id, NOW + 2000);
+    expect(cancelled.ok).toBe(true);
+    if (!cancelled.ok) return;
+    expect(cancelled.village.helperAssignments?.labAssistantUpgradeId).toBeNull();
   });
 });

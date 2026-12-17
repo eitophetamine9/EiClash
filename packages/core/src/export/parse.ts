@@ -2,6 +2,7 @@ import type {
   ActiveUpgrade,
   Category,
   Dataset,
+  HelperAssignments,
   IdMap,
   ItemGroup,
   RawExportEntry,
@@ -174,6 +175,7 @@ export function parseExport(text: string, opts: ParseOptions): ParseResult {
   // ---------- entries -> groups / upgrades ----------
   const groups: ItemGroup[] = [];
   const upgrades: ActiveUpgrade[] = [];
+  const helperAssignments: HelperAssignments = {};
   const unknownMap = new Map<string, UnknownId>();
   let townHall: number | null = null;
   let builderHall: number | null = null;
@@ -227,8 +229,10 @@ export function parseExport(text: string, opts: ParseOptions): ParseResult {
       const group: ItemGroup = { ...base, uid: nextUid(), count: 1 };
       groups.push(group);
       const inferred = inferUpgrade(dataset, item.id, entry, lvl, warnings);
+      const upgradeId = makeId('u-');
+      const hasHelper = (entry.helper_timer !== undefined && entry.helper_timer > 0) || Boolean(entry.recurrent_helper);
       upgrades.push({
-        id: makeId('u-'),
+        id: upgradeId,
         groupUid: group.uid,
         itemId: id,
         village: item.village,
@@ -240,10 +244,19 @@ export function parseExport(text: string, opts: ParseOptions): ParseResult {
         source: 'export',
         createdAt: now,
         status: 'in_progress',
-        helperActive: entry.helper_timer !== undefined && entry.helper_timer > 0 ? true : undefined,
+        helperActive: hasHelper ? true : undefined,
         extraBuilder: entry.extra ? true : undefined,
         ambiguous: inferred.ambiguous,
       });
+      if (hasHelper && item.village === 'home') {
+        if (item.queue === 'builder' && !helperAssignments.builderApprenticeUpgradeId) {
+          helperAssignments.builderApprenticeUpgradeId = upgradeId;
+          helperAssignments.builderApprenticeRecurrent = Boolean(entry.recurrent_helper);
+        } else if (item.queue === 'lab' && !helperAssignments.labAssistantUpgradeId) {
+          helperAssignments.labAssistantUpgradeId = upgradeId;
+          helperAssignments.labAssistantRecurrent = Boolean(entry.recurrent_helper);
+        }
+      }
     });
   }
 
@@ -268,6 +281,10 @@ export function parseExport(text: string, opts: ParseOptions): ParseResult {
   }
   if (upgrades.some((u) => u.helperActive)) warnings.push('A helper (e.g. Builder\'s Apprentice / Lab Assistant) was boosting an upgrade; it may finish earlier than shown.');
 
+  const hasHelperAssignments = Boolean(
+    helperAssignments.builderApprenticeUpgradeId || helperAssignments.labAssistantUpgradeId,
+  );
+
   const village: Village = {
     id: villageId,
     tag: tag ?? undefined,
@@ -283,6 +300,7 @@ export function parseExport(text: string, opts: ParseOptions): ParseResult {
     datasetVersion: dataset.datasetVersion,
     warnings,
     boosts,
+    helperAssignments: hasHelperAssignments ? helperAssignments : undefined,
   };
   return { ok: true, village, warnings };
 }

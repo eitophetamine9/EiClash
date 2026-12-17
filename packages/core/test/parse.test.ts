@@ -152,12 +152,13 @@ describe('parseExport', () => {
     expect(scUp?.toLevel).toBe(1);
   });
 
-  it('warns when active boosts or helpers are present in export', () => {
+  it('warns when active boosts or helpers are present in export and auto-detects helperAssignments', () => {
     const raw = JSON.stringify({
       buildings: [
         { data: 1000001, lvl: 11 },
-        { data: 1000008, lvl: 10, timer: 5000, helper_timer: 1800 },
+        { data: 1000008, lvl: 10, timer: 5000, helper_timer: 1800, recurrent_helper: 1 },
       ],
+      spells: [{ data: 26000000, lvl: 7, timer: 4000, helper_timer: 900 }],
       boosts: { builder_boost: 3000, lab_boost: 1200 },
     });
     const res = parseExport(raw, { dataset, idMap, now: NOW });
@@ -166,5 +167,11 @@ describe('parseExport', () => {
     expect(res.warnings.some((w) => w.includes('builder boost'))).toBe(true);
     expect(res.warnings.some((w) => w.includes('research boost'))).toBe(true);
     expect(res.warnings.some((w) => w.includes('helper'))).toBe(true);
+    const cannonUp = res.village.upgrades.find((u) => u.itemId === 1000008)!;
+    const spellUp = res.village.upgrades.find((u) => u.itemId === 26000000)!;
+    expect(res.village.helperAssignments?.builderApprenticeUpgradeId).toBe(cannonUp.id);
+    expect(res.village.helperAssignments?.builderApprenticeRecurrent).toBe(true);
+    expect(res.village.helperAssignments?.labAssistantUpgradeId).toBe(spellUp.id);
+    expect(res.village.helperAssignments?.labAssistantRecurrent).toBe(false);
   });
 });

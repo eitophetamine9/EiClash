@@ -9,14 +9,15 @@ import {
 } from '../src/tutorialSteps';
 
 describe('InteractiveTutorial step definitions & persistence', () => {
-  it('defines all 5 curated dashboard tour steps with unique targets and valid sprites', () => {
-    expect(TOUR_STEPS).toHaveLength(5);
+  it('defines all 6 curated dashboard & base builder tour steps with unique targets and valid sprites', () => {
+    expect(TOUR_STEPS).toHaveLength(6);
     expect(TOUR_STEPS.map((s) => s.target)).toEqual([
       'import',
       'progress',
       'discounts',
       'timers',
       'sync',
+      'base-builder',
     ]);
 
     for (const step of TOUR_STEPS) {

@@ -234,7 +234,7 @@ export function InteractiveTutorial({ onClose, initialStep = 0 }: InteractiveTut
               {step.tryIt}
             </p>
           )}
-          {!rect && (
+          {!rect && step.id !== 'base-builder' && (
             <p className="mt-2 text-xs text-[var(--text-muted)]">
               Load a village to see this section live.
             </p>
@@ -267,6 +267,15 @@ export function InteractiveTutorial({ onClose, initialStep = 0 }: InteractiveTut
           </div>
 
           <div className="flex items-center gap-1.5">
+            {!isLast && (
+              <button
+                type="button"
+                onClick={() => onClose(false)}
+                className="inline-flex min-h-[44px] cursor-pointer items-center rounded-xl px-2.5 text-xs font-semibold text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)] sm:min-h-[38px]"
+              >
+                Skip
+              </button>
+            )}
             {!isFirst && (
               <button
                 type="button"
@@ -275,15 +284,6 @@ export function InteractiveTutorial({ onClose, initialStep = 0 }: InteractiveTut
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                 Back
-              </button>
-            )}
-            {isFirst && (
-              <button
-                type="button"
-                onClick={() => onClose(false)}
-                className="inline-flex min-h-[44px] cursor-pointer items-center rounded-xl px-3 text-xs font-semibold text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)] sm:min-h-[38px]"
-              >
-                Skip
               </button>
             )}
             <button

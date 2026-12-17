@@ -252,8 +252,11 @@ export function ApiSyncBar({
       {/* Concise scope note + optional graceful degradation notice */}
       <div className="mt-3 flex flex-col gap-1.5 border-t border-[var(--border-subtle)]/70 pt-2.5 text-xs sm:flex-row sm:items-center sm:justify-between">
         <p className="text-[var(--text-muted)]">
-          API sync updates heroes, troops, spells &amp; equipment — re-import updates buildings,
-          walls &amp; builder timers.
+          API sync only updates heroes, troops, spells &amp; equipment.{' '}
+          <strong className="font-semibold text-[var(--text-secondary)]">
+            Manually re-import your village JSON
+          </strong>{' '}
+          for buildings, walls &amp; accurate timers (boosts and Helpers can shift running timers).
         </p>
 
         {statusNote && (
