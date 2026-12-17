@@ -236,4 +236,57 @@ describe('mergeApiPlayer', () => {
     expect(ok?.troops).toEqual([]);
     expect(ok?.heroes).toHaveLength(1);
   });
+
+  it('extracts playerProfile rank stats, clan, equipped hero gear, and active super troops', () => {
+    const v = makeBaseVillage();
+    const now = T0 + 10_000;
+    const apiPlayer = parseApiPlayer({
+      tag: '#2PP',
+      name: 'Chief Tester',
+      townHallLevel: 16,
+      expLevel: 215,
+      trophies: 5420,
+      bestTrophies: 5890,
+      builderBaseTrophies: 4100,
+      warStars: 1450,
+      attackWins: 42,
+      defenseWins: 8,
+      donations: 3200,
+      donationsReceived: 1800,
+      role: 'coLeader',
+      league: { id: 29000022, name: 'Legend League', iconUrls: { medium: 'https://example.com/legend.png' } },
+      legendStatistics: { legendTrophies: 1200, currentSeason: { rank: 15000, trophies: 5420 } },
+      clan: { tag: '#CLAN1', name: 'EiClash Squad', clanLevel: 20 },
+      heroes: [
+        {
+          name: 'Archer Queen',
+          level: 95,
+          maxLevel: 95,
+          village: 'home',
+          equipment: [
+            { name: 'Giant Arrow', level: 18, maxLevel: 18, village: 'home' },
+            { name: 'Healer Puppet', level: 18, maxLevel: 18, village: 'home' },
+          ],
+        },
+      ],
+      troops: [
+        { name: 'Super Wall Breaker', level: 12, maxLevel: 12, village: 'home', superTroopIsActive: true },
+        { name: 'Sneaky Goblin', level: 9, maxLevel: 9, village: 'home', superTroopIsActive: true },
+      ],
+      spells: [],
+      heroEquipment: [],
+    })!;
+
+    const { village } = mergeApiPlayer(v, apiPlayer, dataset, now);
+    expect(village.playerProfile?.trophies).toBe(5420);
+    expect(village.playerProfile?.league?.name).toBe('Legend League');
+    expect(village.playerProfile?.clan?.name).toBe('EiClash Squad');
+    expect(village.playerProfile?.warStars).toBe(1450);
+    expect(village.playerProfile?.activeSuperTroops).toEqual(['Super Wall Breaker', 'Sneaky Goblin']);
+    expect(village.playerProfile?.equippedGear).toHaveLength(1);
+    expect(village.playerProfile?.equippedGear[0]?.equipment.map((e) => e.name)).toEqual([
+      'Giant Arrow',
+      'Healer Puppet',
+    ]);
+  });
 });
