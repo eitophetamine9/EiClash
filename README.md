@@ -38,6 +38,7 @@
 - **Progress, Discounts & Helper Hut:** Tracks **Home Village** (TH1–19 + Supercharges) and **Builder Base** (BH1–10) with **Gold Pass / Hammer Jam** discounts, **Builder's Apprentice & Lab Assistant** daily time savings and active upgrade assignments (with daily recurring toggle & timer badges), and **owned-only Hero Equipment** tracking.
 - **Upgrade Advisor, Magic Items & Economy:** Switch between **Strategic Rush**, **Balanced**, and **Full Max** recommendations, find top-value targets for **Books, CWL Hammers, Potions, Runes, and Wall Rings**, project **Shiny / Glowy / Starry Ore** timelines, check **War & CWL hero readiness**, and track the **6th Builder (B.O.B)** unlock checklist.
 - **3D Isometric Base Builder Studio & Attack Simulator:** Standalone full-viewport 44×44 diamond 3D studio (separate from the tracker, accessible from the landing page and `/base-builder`) with `< Town Hall 1–19 >` / Builder Hall presets on the go or 1-click real village sync, **real-time 3D building drag-and-drop** (live floating sprite with valid/invalid collision glow, live placement & multi-tile wall-line previews), an **in-studio Official Scenery selector**, **official Clash of Clans SFX** (building placement, walls, erase, and frame-synced battle audio with Web Audio fallback & mute toggle), depth-sorted ClashKing sprites, 3D walls, floating shortcut dock, **DPS heatmaps**, **range/blind-spot rings**, **Zap/EQ clusters**, **1-tile E-Drag chain gaps**, **Fireball value**, persistent Neon/localStorage slots, scannable **QR codes** (EiClash `/share/layout/:token` & official CoC `OpenLayout` links), and **3D isometric attack replays** (arcing Super Bowler 3-bounce boulders, 5.5-tile Fireball blast, Giant Arrow corridor, Spiky Ball ricochets, E-Drag chains, spell ellipses, elevated air units, and defense/trap fire).
+- **VillagEirAI Assistant:** Floating Home Village Villager chatbot strictly scoped to Clash of Clans & EiClash with 3-layer **security prompt guards** (blocks prompt injection, jailbreaks, Fair Play violations, and off-topic queries), optional free-tier LLM providers (`Gemini Free`, `Groq Free`, `OpenRouter :free`), and a built-in \$0 Clash of Clans knowledge & live dataset fallback.
 - **Timers, Accounts, Alerts & Sceneries:** Live 1-second countdowns (with explicit manual JSON re-import prompts when boosts or Helpers shift timers), manual Start/Complete/Cancel controls, multi-lane **Timeline Planner**, guest `localStorage` or cloud-synced accounts, confidence-aware **Web Push / Discord / Email** notifications, read-only share links, **Light / Dark** themes, compact **Official Clash of Clans Scenery** dropdown, and an updated **Interactive Tour** covering both the tracker and 3D Base Builder with a Skip option on every step.
 
 ---
@@ -70,10 +71,10 @@ EiClashTracker/
 └── apps/
     ├── server/                         # Fastify 5 + Neon PostgreSQL API
     │   ├── src/
-    │   │   ├── auth/ coc/ notifications/
+    │   │   ├── ai/ auth/ coc/ notifications/
     │   │   ├── db/ (pool, repos, migrations 001–005)
-    │   │   └── routes/ (auth, villages, sync, shares, layouts, notifications)
-    │   └── test/                       # 46 server integration tests
+    │   │   └── routes/ (ai, auth, villages, sync, shares, layouts, notifications)
+    │   └── test/                       # 50 server integration tests
     └── web/                            # React 19 + Vite 8 + Tailwind CSS v4
         ├── public/sw.js                # Web Push Service Worker
         ├── src/
@@ -84,7 +85,7 @@ EiClashTracker/
         │       ├── UpgradeAdvisor.tsx / MagicItemAdvisor.tsx / BobChecklist.tsx
         │       ├── OreAndCwlPanel.tsx / IsometricBaseStudio.tsx / IsometricAttackOverlay.tsx
         │       ├── SceneryPicker.tsx / QrCodeCanvas.tsx / SharedLayoutView.tsx / SharedVillageView.tsx
-        │       └── LandingPage.tsx / InteractiveTutorial.tsx / AuthModal.tsx
+        │       └── LandingPage.tsx / InteractiveTutorial.tsx / AuthModal.tsx / VillagEirChat.tsx
         └── test/                       # 39 frontend Vitest tests
 ```
 

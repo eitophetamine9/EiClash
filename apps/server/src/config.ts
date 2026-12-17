@@ -32,6 +32,9 @@ export interface ServerConfig {
   smtpPass: string | undefined;
   smtpFrom: string | undefined;
   notificationsPollEnabled: boolean;
+  villageirAiProvider: 'gemini' | 'groq' | 'openrouter';
+  villageirAiApiKey: string | undefined;
+  villageirAiModel: string | undefined;
 }
 
 function parsePort(raw: string | undefined, fallback: number): number {
@@ -114,6 +117,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   const notificationsPollEnabled =
     rawNotificationsPoll === 'false' ? false : true;
 
+  const rawAiProvider = env.VILLAGEIR_AI_PROVIDER?.trim().toLowerCase();
+  const villageirAiProvider: 'gemini' | 'groq' | 'openrouter' =
+    rawAiProvider === 'groq' || rawAiProvider === 'openrouter' ? rawAiProvider : 'gemini';
+  const villageirAiApiKey = env.VILLAGEIR_AI_API_KEY?.trim() || undefined;
+  const villageirAiModel = env.VILLAGEIR_AI_MODEL?.trim() || undefined;
+
   return {
     port: parsePort(env.PORT, 3001),
     host: env.HOST?.trim() || '0.0.0.0',
@@ -141,5 +150,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     smtpPass,
     smtpFrom,
     notificationsPollEnabled,
+    villageirAiProvider,
+    villageirAiApiKey,
+    villageirAiModel,
   };
 }
