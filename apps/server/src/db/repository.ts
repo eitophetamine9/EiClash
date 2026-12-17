@@ -174,6 +174,8 @@ export interface UpsertBaseLayoutInput {
   layout: BaseLayoutData;
   cocLayoutUrl: string | null;
   shareToken: string | null;
+  isPublic?: boolean;
+  tags?: string[];
 }
 
 export interface PublicBaseLayoutShareRecord {
@@ -183,7 +185,16 @@ export interface PublicBaseLayoutShareRecord {
   villageType: VillageType;
   layout: BaseLayoutData;
   cocLayoutUrl: string | null;
+  tags?: string[];
+  cloneCount?: number;
   updatedAt: string;
+}
+
+export interface PublicBaseLayoutFilter {
+  villageType?: VillageType;
+  townHallLevel?: number;
+  category?: BaseLayoutCategory;
+  limit?: number;
 }
 
 export function defaultNotificationPreferences(userId: string): NotificationPreferencesRecord {
@@ -399,6 +410,12 @@ export interface StoreRepository {
 
   /** Public read-only lookup of a shared base layout by share token. */
   getBaseLayoutByShareToken(token: string): Promise<PublicBaseLayoutShareRecord | null>;
+
+  /** Lists opt-in public community layouts with optional filters. */
+  listPublicBaseLayouts(filter?: PublicBaseLayoutFilter): Promise<PublicBaseLayoutShareRecord[]>;
+
+  /** Increments clone count for a public layout by share token and returns updated record. */
+  incrementPublicLayoutCloneCount(token: string): Promise<PublicBaseLayoutShareRecord | null>;
 
   /** Upserts today's daily rank/stats snapshot for a village. */
   recordPlayerSnapshot(input: RecordPlayerSnapshotInput): Promise<PlayerSnapshot | null>;

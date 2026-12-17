@@ -11,6 +11,7 @@ import {
   Flame,
   FlipHorizontal2,
   FolderOpen,
+  Globe,
   Grid3X3,
   Hand,
   Image as ImageIcon,
@@ -76,10 +77,13 @@ import {
   type VillageType,
 } from '@eiclashtracker/core';
 import {
+  clonePublicLayout,
   createVillageLayout,
   deleteVillageLayout,
+  fetchPublicLayouts,
   fetchVillageLayouts,
   updateVillageLayout,
+  type PublicSharedLayoutResponse,
 } from '../api';
 import {
   BRAND_ICON_URL,
@@ -179,6 +183,14 @@ export function IsometricBaseStudio({
   const [saving, setSaving] = useState<boolean>(false);
   const [cocUrlInput, setCocUrlInput] = useState<string>('');
   const [cocUrlError, setCocUrlError] = useState<string | null>(null);
+  const [isPublic, setIsPublic] = useState<boolean>(false);
+
+  // Community Base Gallery state
+  const [galleryOpen, setGalleryOpen] = useState<boolean>(false);
+  const [galleryLayouts, setGalleryLayouts] = useState<PublicSharedLayoutResponse[]>([]);
+  const [galleryLoading, setGalleryLoading] = useState<boolean>(false);
+  const [galleryCategory, setGalleryCategory] = useState<BaseLayoutCategory | 'all'>('all');
+  const [galleryThFilter, setGalleryThFilter] = useState<number | 'all'>('all');
 
   const [layout, setLayout] = useState<BaseLayoutData>(() =>
     createEmptyLayout('home', village?.townHall.value ?? 18),
@@ -716,6 +728,8 @@ export function IsometricBaseStudio({
         villageType,
         layout: { ...layout, townHallLevel: hallLevel },
         cocLayoutUrl: cleanCocUrl,
+        isPublic,
+        tags: [layoutCategory],
       };
       if (isSignedIn && village) {
         const saved =
@@ -740,6 +754,7 @@ export function IsometricBaseStudio({
           layout: payload.layout,
           cocLayoutUrl: cleanCocUrl,
           shareToken: null,
+          isPublic: false,
           updatedAt: new Date().toISOString(),
         };
         const nextList = [rec, ...savedLayouts.filter((r) => r.id !== localId)];
@@ -783,6 +798,51 @@ export function IsometricBaseStudio({
     } catch {
       onNotice?.('Could not copy to clipboard.');
     }
+  };
+
+  const refreshGallery = useCallback(
+    async (cat: BaseLayoutCategory | 'all' = galleryCategory, th: number | 'all' = galleryThFilter) => {
+      setGalleryLoading(true);
+      try {
+        const list = await fetchPublicLayouts({
+          villageType,
+          category: cat === 'all' ? undefined : cat,
+          th: th === 'all' ? undefined : th,
+        });
+        setGalleryLayouts(list);
+      } catch {
+        setGalleryLayouts([]);
+      } finally {
+        setGalleryLoading(false);
+      }
+    },
+    [villageType, galleryCategory, galleryThFilter],
+  );
+
+  useEffect(() => {
+    if (galleryOpen) void refreshGallery(galleryCategory, galleryThFilter);
+  }, [galleryOpen, galleryCategory, galleryThFilter, refreshGallery]);
+
+  const handleCloneCommunityLayout = async (
+    item: PublicSharedLayoutResponse,
+    launchSim = false,
+  ) => {
+    void clonePublicLayout(item.token).catch(() => {});
+    setActiveLayoutId(null);
+    setLayoutName(`${item.name} (Clone)`);
+    setLayoutCategory(item.category);
+    setVillageType(item.villageType);
+    setHallLevel(item.layout.townHallLevel);
+    setCocUrlInput(item.cocLayoutUrl ?? '');
+    setIsPublic(false);
+    setLayout(item.layout);
+    setUndoStack([]);
+    setRedoStack([]);
+    setDirty(true);
+    setGalleryOpen(false);
+    playSfx('save', { muted: sfxMuted });
+    if (launchSim) setSimOpen(true);
+    onNotice?.(`Cloned "${item.name}" into your 3D Studio.`);
   };
 
   // Precompute 44×44 isometric grid lines once per grid size
@@ -1253,6 +1313,7 @@ export function IsometricBaseStudio({
                             setVillageType(slot.villageType);
                             setHallLevel(slot.layout.townHallLevel);
                             setCocUrlInput(slot.cocLayoutUrl ?? '');
+                            setIsPublic(Boolean(slot.isPublic));
                             setLayout(slot.layout);
                             setUndoStack([]);
                             setRedoStack([]);
@@ -1349,6 +1410,16 @@ export function IsometricBaseStudio({
           >
             <Swords className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">{simOpen ? 'Exit Sim' : 'Simulate'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setGalleryOpen(true)}
+            title="Browse Community Base Gallery"
+            className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border border-slate-700/80 bg-[#12192b] px-2.5 py-1 text-xs font-semibold text-slate-200 hover:border-slate-500"
+          >
+            <Globe className="h-3.5 w-3.5 text-teal-400" />
+            <span className="hidden md:inline">Gallery</span>
           </button>
 
           <button
@@ -2309,6 +2380,43 @@ export function IsometricBaseStudio({
               </div>
             )}
 
+            <div className="space-y-2 rounded-xl border border-slate-800 bg-[#151e34] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={isPublic}
+                    disabled={!isSignedIn || !village}
+                    onChange={(e) => {
+                      setIsPublic(e.target.checked);
+                      setDirty(true);
+                    }}
+                    className="h-4 w-4 accent-emerald-400"
+                  />
+                  <span>Publish to Community Gallery</span>
+                </label>
+                <select
+                  aria-label="Layout category"
+                  value={layoutCategory}
+                  onChange={(e) => {
+                    setLayoutCategory(e.target.value as BaseLayoutCategory);
+                    setDirty(true);
+                  }}
+                  className="rounded-lg border border-slate-700 bg-[#0f1628] px-2 py-1 text-[11px] font-semibold text-slate-200"
+                >
+                  <option value="war">War / CWL</option>
+                  <option value="trophy">Trophy / Legend</option>
+                  <option value="farming">Farming</option>
+                  <option value="builderBase">Builder Base</option>
+                </select>
+              </div>
+              <p className="text-[11px] text-slate-400">
+                {isSignedIn && village
+                  ? 'Click Save to publish so other players can test attacks on your base or clone it.'
+                  : 'Sign in with an imported village to publish layouts to the public Community Gallery.'}
+              </p>
+            </div>
+
             {sharePageUrl ? (
               <div className="flex flex-col items-center gap-2 rounded-xl border border-slate-700 bg-[#151e34] p-3.5">
                 <QrCodeCard value={sharePageUrl} label="EiClash Layout Share QR" size={148} />
@@ -2327,6 +2435,144 @@ export function IsometricBaseStudio({
                 cloud-synced EiClash share link &amp; QR code.
               </p>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* COMMUNITY BASE GALLERY MODAL */}
+      {galleryOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Community Base Layout Gallery"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+        >
+          <div className="flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-[#0f1628] text-slate-100 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
+              <div className="flex items-center gap-2">
+                <Globe className="h-5 w-5 text-teal-400" />
+                <h3 className="font-display text-base font-bold">Community Base Gallery</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setGalleryOpen(false)}
+                aria-label="Close gallery"
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Filters */}
+            <div className="flex flex-wrap items-center gap-2 border-b border-slate-800/80 bg-[#0c1222] px-5 py-2.5 text-xs">
+              <select
+                aria-label="Filter gallery by Hall level"
+                value={galleryThFilter}
+                onChange={(e) =>
+                  setGalleryThFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))
+                }
+                className="min-h-[34px] cursor-pointer rounded-lg border border-slate-700 bg-[#151e34] px-2.5 text-xs font-semibold text-slate-200"
+              >
+                <option value="all">
+                  All {villageType === 'builderBase' ? 'Builder Halls' : 'Town Halls'}
+                </option>
+                {Array.from({ length: maxHall }, (_, i) => maxHall - i).map((lvl) => (
+                  <option key={lvl} value={lvl}>
+                    {villageType === 'builderBase' ? `BH${lvl}` : `TH${lvl}`}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Filter gallery by category"
+                value={galleryCategory}
+                onChange={(e) =>
+                  setGalleryCategory(e.target.value as BaseLayoutCategory | 'all')
+                }
+                className="min-h-[34px] cursor-pointer rounded-lg border border-slate-700 bg-[#151e34] px-2.5 text-xs font-semibold text-slate-200"
+              >
+                <option value="all">All Categories</option>
+                <option value="war">War / CWL</option>
+                <option value="trophy">Trophy / Legend</option>
+                <option value="farming">Farming</option>
+                <option value="builderBase">Builder Base</option>
+              </select>
+
+              <span className="ml-auto text-[11px] text-slate-400">
+                {galleryLayouts.length} community {galleryLayouts.length === 1 ? 'base' : 'bases'}
+              </span>
+            </div>
+
+            {/* Cards */}
+            <div className="flex-1 space-y-2.5 overflow-y-auto p-4">
+              {galleryLoading ? (
+                <div className="py-12 text-center text-xs text-slate-400">
+                  Loading community bases…
+                </div>
+              ) : galleryLayouts.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-700 bg-[#141d33] px-4 py-10 text-center text-xs text-slate-400">
+                  No public layouts match this filter yet. Be the first — build a base, open{' '}
+                  <strong className="text-slate-200">QR / Share</strong>, toggle{' '}
+                  <strong className="text-slate-200">Publish to Community Gallery</strong>, and click{' '}
+                  <strong className="text-slate-200">Save</strong>!
+                </div>
+              ) : (
+                galleryLayouts.map((item) => (
+                  <div
+                    key={item.token}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#151e34] p-3.5"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <GameAsset
+                        src={
+                          item.villageType === 'builderBase'
+                            ? getBuilderHallAssetUrl(item.layout.townHallLevel)
+                            : getTownHallAssetUrl(item.layout.townHallLevel)
+                        }
+                        alt=""
+                        width={40}
+                        height={40}
+                        category="townhall"
+                        decorative
+                      />
+                      <div className="min-w-0">
+                        <div className="truncate font-display text-sm font-bold text-white">
+                          {item.name}
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-400 tabular-nums">
+                          <span>
+                            {item.villageType === 'builderBase' ? 'BH' : 'TH'}
+                            {item.layout.townHallLevel}
+                          </span>
+                          <span className="uppercase">{item.category}</span>
+                          <span>{item.layout.buildings.length} placed</span>
+                          <span>{item.cloneCount ?? 0} clones</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleCloneCommunityLayout(item, true)}
+                        className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/15 px-2.5 text-xs font-bold text-amber-200 hover:bg-amber-400 hover:text-slate-950"
+                      >
+                        <Swords className="h-3.5 w-3.5" />
+                        Test Attack
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleCloneCommunityLayout(item, false)}
+                        className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-lg bg-emerald-500 px-3 text-xs font-bold text-slate-950 hover:bg-emerald-400"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                        Clone to Studio
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         </div>
       )}

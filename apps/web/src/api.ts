@@ -835,6 +835,8 @@ export interface SaveBaseLayoutPayload {
   villageType: VillageType;
   layout: BaseLayoutData;
   cocLayoutUrl?: string | null;
+  isPublic?: boolean;
+  tags?: string[];
 }
 
 export interface PublicSharedLayoutResponse {
@@ -844,6 +846,8 @@ export interface PublicSharedLayoutResponse {
   villageType: VillageType;
   layout: BaseLayoutData;
   cocLayoutUrl: string | null;
+  tags?: string[];
+  cloneCount?: number;
   updatedAt: string;
 }
 
@@ -917,6 +921,34 @@ export async function fetchSharedLayout(
     `/api/share/layout/${encodeURIComponent(token)}`,
     { fetchImpl },
   );
+}
+
+export async function fetchPublicLayouts(
+  params?: { villageType?: VillageType; th?: number; category?: BaseLayoutCategory; limit?: number },
+  fetchImpl?: FetchLike,
+): Promise<PublicSharedLayoutResponse[]> {
+  const qs = new URLSearchParams();
+  if (params?.villageType) qs.set('villageType', params.villageType);
+  if (params?.th) qs.set('th', String(params.th));
+  if (params?.category) qs.set('category', params.category);
+  if (params?.limit) qs.set('limit', String(params.limit));
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  const res = await apiRequest<{ layouts: PublicSharedLayoutResponse[] }>(
+    `/api/layouts/public${suffix}`,
+    { fetchImpl },
+  );
+  return Array.isArray(res.layouts) ? res.layouts : [];
+}
+
+export async function clonePublicLayout(
+  token: string,
+  fetchImpl?: FetchLike,
+): Promise<PublicSharedLayoutResponse> {
+  const res = await apiRequest<{ layout: PublicSharedLayoutResponse }>(
+    `/api/layouts/public/${encodeURIComponent(token)}/clone`,
+    { method: 'POST', fetchImpl },
+  );
+  return res.layout;
 }
 
 // ------------------------------------------------------------ VillagEirAI ---

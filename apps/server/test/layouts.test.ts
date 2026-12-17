@@ -126,7 +126,7 @@ describe('Base Builder layouts API routes', () => {
     });
     expect(forbiddenDel.statusCode).toBe(404);
 
-    // User A can update and delete
+    // User A can update (publishing to Community Gallery with tags), browse publicly, clone, and delete
     const updateRes = await app.inject({
       method: 'PUT',
       url: `/api/villages/2PP8YQ9V/layouts/${created.id}`,
@@ -137,10 +137,28 @@ describe('Base Builder layouts API routes', () => {
         villageType: 'home',
         layout: grid,
         cocLayoutUrl: null,
+        isPublic: true,
+        tags: ['anti-3', 'cwl'],
       },
     });
     expect(updateRes.statusCode).toBe(200);
     expect(updateRes.json().layout.name).toBe('CWL Anti-3 Updated');
+    expect(updateRes.json().layout.isPublic).toBe(true);
+
+    const galleryRes = await app.inject({
+      method: 'GET',
+      url: '/api/layouts/public?villageType=home&category=war',
+    });
+    expect(galleryRes.statusCode).toBe(200);
+    expect(galleryRes.json().layouts).toHaveLength(1);
+    expect(galleryRes.json().layouts[0].tags).toEqual(['anti-3', 'cwl']);
+
+    const cloneRes = await app.inject({
+      method: 'POST',
+      url: `/api/layouts/public/${created.shareToken}/clone`,
+    });
+    expect(cloneRes.statusCode).toBe(200);
+    expect(cloneRes.json().layout.cloneCount).toBe(1);
 
     const delRes = await app.inject({
       method: 'DELETE',

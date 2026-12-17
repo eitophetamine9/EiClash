@@ -62,6 +62,9 @@ export interface BaseLayoutRecord {
   layout: BaseLayoutData;
   cocLayoutUrl: string | null;
   shareToken: string | null;
+  isPublic?: boolean;
+  tags?: string[];
+  cloneCount?: number;
   updatedAt: string;
 }
 
