@@ -28,6 +28,7 @@ import {
   dismissUpgrade,
   formatPercent,
   formatRelativeTime,
+  assignHelperToUpgrade,
   getItem,
   getItemMultipliers,
   reconcileReimport,
@@ -612,6 +613,24 @@ export default function App() {
     if (!activeVillage) return;
     const ts = Date.now();
     const res = setHelperLevel(activeVillage, gameData.dataset, helperId, level, ts);
+    if (!res.ok) {
+      setNotice(res.error);
+      return;
+    }
+    updateActiveVillage(res.village);
+  };
+
+  const handleAssignHelper = (helperId: number, upgradeId: string | null, recurrent: boolean) => {
+    if (!activeVillage) return;
+    const ts = Date.now();
+    const res = assignHelperToUpgrade(
+      activeVillage,
+      gameData.dataset,
+      helperId,
+      upgradeId,
+      recurrent,
+      ts,
+    );
     if (!res.ok) {
       setNotice(res.error);
       return;
@@ -1508,6 +1527,10 @@ export default function App() {
                       <HelperHutBar
                         helpers={progress.helpers}
                         onChangeLevel={handleSetHelperLevel}
+                        upgrades={activeVillage.upgrades}
+                        dataset={gameData.dataset}
+                        assignments={activeVillage.helperAssignments}
+                        onAssignHelper={handleAssignHelper}
                       />
                     )}
 
@@ -1516,9 +1539,12 @@ export default function App() {
                       dataset={gameData.dataset}
                       now={now}
                       villageType={villageType}
+                      helpers={progress.helpers}
+                      helperAssignments={activeVillage.helperAssignments}
                       onComplete={handleCompleteUpgrade}
                       onCancel={handleCancelUpgrade}
                       onDismiss={handleDismissUpgrade}
+                      onReimport={() => setModalMode('reimport')}
                     />
 
                     <TimelinePlanner

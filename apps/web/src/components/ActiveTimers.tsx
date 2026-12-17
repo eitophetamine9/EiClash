@@ -24,6 +24,8 @@ import {
   upgradeStatus,
   type ActiveUpgrade,
   type Dataset,
+  type HelperAssignments,
+  type VillageHelpersSummary,
   type VillageType,
 } from '@eiclashtracker/core';
 import { getItemAssetUrl } from '../assets';
@@ -34,10 +36,13 @@ interface ActiveTimersProps {
   dataset: Dataset;
   now: number;
   villageType?: VillageType;
+  helpers?: VillageHelpersSummary;
+  helperAssignments?: HelperAssignments;
   readOnly?: boolean;
   onComplete?: (upgradeId: string) => void;
   onCancel?: (upgradeId: string) => void;
   onDismiss?: (upgradeId: string) => void;
+  onReimport?: () => void;
 }
 
 function queueBadge(queue: string, villageType?: VillageType) {
@@ -77,10 +82,13 @@ export function ActiveTimers({
   dataset,
   now,
   villageType,
+  helpers,
+  helperAssignments,
   readOnly = false,
   onComplete,
   onCancel,
   onDismiss,
+  onReimport,
 }: ActiveTimersProps) {
   const [showHistory, setShowHistory] = useState(false);
 
@@ -145,6 +153,27 @@ export function ActiveTimers({
           </button>
         )}
       </div>
+
+      {running.length > 0 && !readOnly && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-sunken)] px-3.5 py-2 text-xs text-[var(--text-secondary)]">
+          <span>
+            Boosts, Potions, or Helper Hut assignments can shift finish times —{' '}
+            <strong className="font-semibold text-[var(--text-primary)]">
+              manually re-import your village JSON
+            </strong>{' '}
+            for exact countdowns.
+          </span>
+          {onReimport && (
+            <button
+              type="button"
+              onClick={onReimport}
+              className="shrink-0 cursor-pointer font-semibold text-[var(--accent-gold-text)] hover:underline"
+            >
+              Re-import now
+            </button>
+          )}
+        </div>
+      )}
 
       {running.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 px-4 py-7 text-center text-sm text-[var(--text-secondary)]">
@@ -276,19 +305,35 @@ export function ActiveTimers({
                   </div>
 
                   {/* Optional flags */}
-                  {(u.extraBuilder || u.helperActive || u.ambiguous) && (
+                  {(u.extraBuilder ||
+                    u.helperActive ||
+                    helperAssignments?.builderApprenticeUpgradeId === u.id ||
+                    helperAssignments?.labAssistantUpgradeId === u.id ||
+                    u.ambiguous) && (
                     <div className="mt-2.5 flex flex-wrap gap-1.5 text-[11px]">
                       {u.extraBuilder && (
                         <span className="rounded bg-[var(--status-success)]/15 px-1.5 py-0.5 font-medium text-[var(--status-success-text)]">
                           Goblin builder
                         </span>
                       )}
-                      {u.helperActive && (
+                      {helperAssignments?.builderApprenticeUpgradeId === u.id ? (
+                        <span className="inline-flex items-center gap-1 rounded bg-[var(--accent-helper-bg)] px-1.5 py-0.5 font-medium text-[var(--accent-helper-text)]">
+                          <Sparkles className="h-3 w-3" aria-hidden="true" />
+                          Apprentice{helpers?.builderApprentice.level ? ` Lv ${helpers.builderApprentice.level}` : ''}
+                          {helperAssignments.builderApprenticeRecurrent ? ' · daily' : ''}
+                        </span>
+                      ) : helperAssignments?.labAssistantUpgradeId === u.id ? (
+                        <span className="inline-flex items-center gap-1 rounded bg-[var(--accent-helper-bg)] px-1.5 py-0.5 font-medium text-[var(--accent-helper-text)]">
+                          <Sparkles className="h-3 w-3" aria-hidden="true" />
+                          Lab Assistant{helpers?.labAssistant.level ? ` Lv ${helpers.labAssistant.level}` : ''}
+                          {helperAssignments.labAssistantRecurrent ? ' · daily' : ''}
+                        </span>
+                      ) : u.helperActive ? (
                         <span className="inline-flex items-center gap-1 rounded bg-[var(--accent-helper-bg)] px-1.5 py-0.5 font-medium text-[var(--accent-helper-text)]">
                           <Sparkles className="h-3 w-3" aria-hidden="true" />
                           Helper active
                         </span>
-                      )}
+                      ) : null}
                       {u.ambiguous && (
                         <span className="text-[var(--status-warning-text)]" title={u.ambiguous}>
                           {u.ambiguous}
