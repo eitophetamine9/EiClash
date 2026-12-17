@@ -369,9 +369,8 @@ export function ArmyComposer({ village, onNotice }: ArmyComposerProps) {
         {showQr && copyLink && (
           <div className="mt-3 max-w-xs">
             <QrCodeCard
-              url={copyLink}
-              title={armyName || 'Clash of Clans Army'}
-              subtitle="Scan with your phone camera to copy directly into Clash of Clans"
+              value={copyLink}
+              label={`Scan to copy ${armyName || 'Army'} in Clash of Clans`}
             />
           </div>
         )}
