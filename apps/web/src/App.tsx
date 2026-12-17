@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -94,35 +94,67 @@ import {
   type StoredSceneryMap,
 } from './sceneries';
 import { applyTheme, nextTheme, resolveInitialTheme, saveTheme, type ThemeMode } from './theme';
-import { AccountStatsPanel } from './components/AccountStatsPanel';
 import { ActiveTimers } from './components/ActiveTimers';
 import { ApiSyncBar } from './components/ApiSyncBar';
 import { AuthModal } from './components/AuthModal';
-import { BobChecklist } from './components/BobChecklist';
 import { DiscountBar } from './components/DiscountBar';
 import { Footer } from './components/Footer';
 import { GameAsset } from './components/GameAsset';
 import { HelperHutBar } from './components/HelperHutBar';
 import { ImportPanel } from './components/ImportModal';
-import { InteractiveTutorial } from './components/InteractiveTutorial';
-import { IsometricBaseStudio } from './components/IsometricBaseStudio';
 import { LandingPage } from './components/LandingPage';
-import { MagicItemAdvisor } from './components/MagicItemAdvisor';
 import { MigrationBanner } from './components/MigrationBanner';
 import { MobileBottomNav } from './components/MobileBottomNav';
-import { NotificationsModal } from './components/NotificationsModal';
-import { OreAndCwlPanel } from './components/OreAndCwlPanel';
 import { ProgressOverview } from './components/ProgressOverview';
 import { SceneryPicker } from './components/SceneryPicker';
-import { ShareModal } from './components/ShareModal';
-import { SharedLayoutView } from './components/SharedLayoutView';
 import { detectShareRoute, SharedVillageView, type ShareRoute } from './components/SharedVillageView';
 import { ThemeToggle } from './components/ThemeToggle';
 import { TimelinePlanner } from './components/TimelinePlanner';
 import { UnknownIdsPanel } from './components/UnknownIdsPanel';
-import { UpgradeAdvisor } from './components/UpgradeAdvisor';
 import { UpgradeBrowser } from './components/UpgradeBrowser';
-import { VillagEirChat } from './components/VillagEirChat';
+
+const AccountStatsPanel = lazy(() =>
+  import('./components/AccountStatsPanel').then((m) => ({ default: m.AccountStatsPanel })),
+);
+const BobChecklist = lazy(() =>
+  import('./components/BobChecklist').then((m) => ({ default: m.BobChecklist })),
+);
+const InteractiveTutorial = lazy(() =>
+  import('./components/InteractiveTutorial').then((m) => ({ default: m.InteractiveTutorial })),
+);
+const IsometricBaseStudio = lazy(() =>
+  import('./components/IsometricBaseStudio').then((m) => ({ default: m.IsometricBaseStudio })),
+);
+const MagicItemAdvisor = lazy(() =>
+  import('./components/MagicItemAdvisor').then((m) => ({ default: m.MagicItemAdvisor })),
+);
+const NotificationsModal = lazy(() =>
+  import('./components/NotificationsModal').then((m) => ({ default: m.NotificationsModal })),
+);
+const OreAndCwlPanel = lazy(() =>
+  import('./components/OreAndCwlPanel').then((m) => ({ default: m.OreAndCwlPanel })),
+);
+const ShareModal = lazy(() =>
+  import('./components/ShareModal').then((m) => ({ default: m.ShareModal })),
+);
+const SharedLayoutView = lazy(() =>
+  import('./components/SharedLayoutView').then((m) => ({ default: m.SharedLayoutView })),
+);
+const UpgradeAdvisor = lazy(() =>
+  import('./components/UpgradeAdvisor').then((m) => ({ default: m.UpgradeAdvisor })),
+);
+const VillagEirChat = lazy(() =>
+  import('./components/VillagEirChat').then((m) => ({ default: m.VillagEirChat })),
+);
+
+function LazyPanelFallback({ label = 'Loading…' }: { label?: string }) {
+  return (
+    <div className="flex min-h-[140px] items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-muted)]">
+      <Loader2 className="mr-2 h-4 w-4 animate-spin text-[var(--accent-gold)]" aria-hidden="true" />
+      {label}
+    </div>
+  );
+}
 
 type SyncState = 'idle' | 'saving' | 'saved' | 'error';
 type DashboardTab = 'tracker' | 'advisor' | 'account';
@@ -765,12 +797,21 @@ export default function App() {
   if (shareRoute) {
     if (shareRoute.kind === 'layout') {
       return (
-        <SharedLayoutView
-          token={shareRoute.value}
-          dataset={gameData.dataset}
-          combat={bundledCombatDataset}
-          onBack={handleExitShareView}
-        />
+        <Suspense
+          fallback={
+            <div className="flex min-h-screen items-center justify-center bg-[#090d16] text-xs font-semibold text-slate-300">
+              <Loader2 className="mr-2 h-4 w-4 animate-spin text-amber-400" />
+              Loading 3D layout…
+            </div>
+          }
+        >
+          <SharedLayoutView
+            token={shareRoute.value}
+            dataset={gameData.dataset}
+            combat={bundledCombatDataset}
+            onBack={handleExitShareView}
+          />
+        </Suspense>
       );
     }
     return (
@@ -789,16 +830,25 @@ export default function App() {
   // Standalone 3D Isometric Base Builder Studio (completely separate from Tracker!)
   if (studioOpen) {
     return (
-      <IsometricBaseStudio
-        village={activeVillage}
-        dataset={gameData.dataset}
-        combat={bundledCombatDataset}
-        isSignedIn={Boolean(user)}
-        activeScenery={sceneries[theme]}
-        onSelectScenery={handleSelectScenery}
-        onExit={handleExitBaseStudio}
-        onNotice={setNotice}
-      />
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen items-center justify-center bg-[#090d16] text-xs font-semibold text-slate-300">
+            <Loader2 className="mr-2 h-4 w-4 animate-spin text-amber-400" />
+            Launching 3D Base Studio…
+          </div>
+        }
+      >
+        <IsometricBaseStudio
+          village={activeVillage}
+          dataset={gameData.dataset}
+          combat={bundledCombatDataset}
+          isSignedIn={Boolean(user)}
+          activeScenery={sceneries[theme]}
+          onSelectScenery={handleSelectScenery}
+          onExit={handleExitBaseStudio}
+          onNotice={setNotice}
+        />
+      </Suspense>
     );
   }
 
@@ -1479,20 +1529,24 @@ export default function App() {
                 />
 
                 {villageType === 'builderBase' && (
-                  <BobChecklist village={activeVillage} dataset={gameData.dataset} />
+                  <Suspense fallback={<LazyPanelFallback label="Loading B.O.B checklist…" />}>
+                    <BobChecklist village={activeVillage} dataset={gameData.dataset} />
+                  </Suspense>
                 )}
 
                 {dashboardTab === 'account' ? (
-                  <AccountStatsPanel
-                    village={activeVillage}
-                    isSignedIn={Boolean(user)}
-                    now={now}
-                    syncing={apiSyncing}
-                    onSyncFromApi={() => void handleSyncFromApi()}
-                    onOpenAuth={() => setAuthModalOpen(true)}
-                  />
+                  <Suspense fallback={<LazyPanelFallback label="Loading Rank & Loadout…" />}>
+                    <AccountStatsPanel
+                      village={activeVillage}
+                      isSignedIn={Boolean(user)}
+                      now={now}
+                      syncing={apiSyncing}
+                      onSyncFromApi={() => void handleSyncFromApi()}
+                      onOpenAuth={() => setAuthModalOpen(true)}
+                    />
+                  </Suspense>
                 ) : dashboardTab === 'advisor' ? (
-                  <>
+                  <Suspense fallback={<LazyPanelFallback label="Loading Advisors…" />}>
                     <UpgradeAdvisor
                       village={activeVillage}
                       progress={progress}
@@ -1524,7 +1578,7 @@ export default function App() {
                         now={now}
                       />
                     )}
-                  </>
+                  </Suspense>
                 ) : (
                   <>
                     <ApiSyncBar
@@ -1642,40 +1696,50 @@ export default function App() {
       )}
 
       {notificationsOpen && (
-        <NotificationsModal
-          isSignedIn={Boolean(user)}
-          userEmail={user?.email}
-          now={now}
-          onClose={() => setNotificationsOpen(false)}
-          onOpenAuth={() => setAuthModalOpen(true)}
-          onActiveChange={setAlertsActive}
-        />
+        <Suspense fallback={null}>
+          <NotificationsModal
+            isSignedIn={Boolean(user)}
+            userEmail={user?.email}
+            now={now}
+            onClose={() => setNotificationsOpen(false)}
+            onOpenAuth={() => setAuthModalOpen(true)}
+            onActiveChange={setAlertsActive}
+          />
+        </Suspense>
       )}
 
       {shareModalOpen && activeVillage && (
-        <ShareModal
-          village={activeVillage}
-          discounts={activeDiscounts}
-          isSignedIn={Boolean(user)}
-          onClose={() => setShareModalOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <ShareModal
+            village={activeVillage}
+            discounts={activeDiscounts}
+            isSignedIn={Boolean(user)}
+            onClose={() => setShareModalOpen(false)}
+          />
+        </Suspense>
       )}
 
-      {tourOpen && <InteractiveTutorial onClose={handleCloseTour} />}
+      {tourOpen && (
+        <Suspense fallback={null}>
+          <InteractiveTutorial onClose={handleCloseTour} />
+        </Suspense>
+      )}
 
-      <VillagEirChat
-        hasMobileNav={Boolean(activeVillage && progress && !showLanding)}
-        villageContext={
-          activeVillage
-            ? {
-                townHall: activeVillage.townHall.value,
-                builderHall: activeVillage.builderHall?.value,
-                percent: homeProgress?.percent,
-                activeTimers: homeActiveTimers + builderActiveTimers,
-              }
-            : undefined
-        }
-      />
+      <Suspense fallback={null}>
+        <VillagEirChat
+          hasMobileNav={Boolean(activeVillage && progress && !showLanding)}
+          villageContext={
+            activeVillage
+              ? {
+                  townHall: activeVillage.townHall.value,
+                  builderHall: activeVillage.builderHall?.value,
+                  percent: homeProgress?.percent,
+                  activeTimers: homeActiveTimers + builderActiveTimers,
+                }
+              : undefined
+          }
+        />
+      </Suspense>
     </div>
   );
 }
