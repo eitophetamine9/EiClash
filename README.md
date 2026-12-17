@@ -5,7 +5,7 @@
   <h1>EiClash</h1>
 
   <p>
-    A Clash of Clans companion for Home Village &amp; Builder Base tracking, upgrade advising, Magic Item ROI, Ore economy, CWL readiness, and an interactive 44×44 Base Builder with attack simulation.
+    Your all-in-one Clash of Clans companion — track upgrades and live timers, plan armies, check Clan Wars, build 3D bases with attack replays, and chat with VillagEirAI.
   </p>
 
   <p>
@@ -28,69 +28,41 @@
 
 </div>
 
-**Live Deployment:** [https://eiclash-web.onrender.com](https://eiclash-web.onrender.com)
+**Live App:** [https://eiclash-web.onrender.com](https://eiclash-web.onrender.com) · **Technical Guide:** [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md)
 
 ---
 
-## How the Web App Works
+## What You Can Do in EiClash
 
-- **Hybrid Sync (Export + Official API):** Import your in-game JSON export (*Settings → More Settings → Export village data*) for buildings, walls, traps, supercharges, helpers, and live timers. Signed-in accounts can also sync heroes, troops, spells, pets, and owned equipment directly from Supercell's official API with event-driven timer confirmation.
-- **Progress, Discounts & Helper Hut:** Tracks **Home Village** (TH1–19 + Supercharges) and **Builder Base** (BH1–10) with **Gold Pass / Hammer Jam** discounts, **Builder's Apprentice & Lab Assistant** daily time savings and active upgrade assignments (with daily recurring toggle & timer badges), and **owned-only Hero Equipment** tracking.
-- **Account Rank Progression & Active Loadout:** Tracks live Home & Builder Base **Trophies, League badges, Legend stats, War Stars, Donations**, daily **Rank History** charts persisted in Neon Postgres, **Currently Equipped Hero Equipment**, and **Active Super Troops** directly from the official API.
-- **Army Composer, Super Troop Planner & Copy Links:** Build TH-capped Troop, Super Troop, Spell, Siege, and Hero/Pet armies with official Clash of Clans `CopyArmy` deep links & QR codes, import existing CoC army links, track 2-slot Super Troop DE costs, and log attacks to see your **Most Used Armies, Troops, Heroes, and Pets**.
-- **Clan Dashboard & War Tracker:** Inspect any Clan (or auto-load yours from API sync) to view CWL League, war win streak, sortable Member Roster (by TH, Trophies, Donations, Rank), and live Clan War scoreboard with remaining attacks per member.
-- **Upgrade Advisor, Magic Items & Economy:** Switch between **Strategic Rush**, **Balanced**, and **Full Max** recommendations, find top-value targets for **Books, CWL Hammers, Potions, Runes, and Wall Rings**, project **Shiny / Glowy / Starry Ore** timelines, check **War & CWL hero readiness**, and track the **6th Builder (B.O.B)** unlock checklist.
-- **3D Isometric Base Builder Studio, Community Gallery & Attack Simulator:** Standalone full-viewport 44×44 diamond 3D studio (separate from the tracker, accessible from the landing page and `/base-builder`) with `< Town Hall 1–19 >` / Builder Hall presets on the go or 1-click real village sync, **real-time 3D building drag-and-drop** (live floating sprite with valid/invalid collision glow, live placement & multi-tile wall-line previews), **in-grid Official Clash of Clans Sceneries** (terrain & 3D beveled island rim applied directly on the 44×44 grid), **authentic per-building Clash of Clans SFX** (triggered on pickup, initial placement, wall drawing, erase, and frame-synced battle audio with Web Audio fallback & mute toggle), opt-in **Community Base Gallery** (filter by TH/BH & category, 1-click **Clone to Studio**, and instant **Test Attack**), depth-sorted ClashKing sprites, 3D walls, floating shortcut dock, **DPS heatmaps**, **range/blind-spot rings**, **Zap/EQ clusters**, **1-tile E-Drag chain gaps**, **Fireball value**, persistent Neon/localStorage slots, scannable **QR codes** (EiClash `/share/layout/:token` & official CoC `OpenLayout` links), and **3D isometric attack replays** (arcing Super Bowler 3-bounce boulders, 5.5-tile Fireball blast, Giant Arrow corridor, Spiky Ball ricochets, E-Drag chains, spell ellipses, elevated air units, and defense/trap fire).
-- **VillagEirAI Assistant:** Floating Home Village Villager chatbot strictly scoped to Clash of Clans & EiClash with 3-layer **security prompt guards** (blocks prompt injection, jailbreaks, Fair Play violations, and off-topic queries), optional free-tier LLM providers (`Gemini Free`, `Groq Free`, `OpenRouter :free`), and a built-in \$0 Clash of Clans knowledge & live dataset fallback.
-- **Timers, Accounts, PWA & Sceneries:** Installable **PWA** with offline shell/dataset caching and code-split lazy bundles, live 1-second countdowns (with explicit manual JSON re-import prompts when boosts or Helpers shift timers), manual Start/Complete/Cancel controls, multi-lane **Timeline Planner**, guest `localStorage` or cloud-synced accounts, confidence-aware **Web Push / Discord / Email** notifications, read-only share links, **Light / Dark** themes, compact **Official Clash of Clans Scenery** dropdown, and an updated **Interactive Tour** covering both the tracker and 3D Base Builder with a Skip option on every step.
+- **Track Every Upgrade & Timer:** Paste your in-game village data (*Settings → More Settings → Export village data*) to see everything left for your Home Village (TH1–19 + Supercharges) and Builder Base (BH1–10). Add your Player Tag to automatically refresh heroes, troops, spells, pets, and owned Hero Equipment.
+- **Discounts & Helper Hut:** Turn on Gold Pass or Hammer Jam discounts to see updated costs and times right away. Set your **Builder's Apprentice** and **Lab Assistant** levels, assign them to running upgrades, and get reminders when potions or Helpers shift your timers.
+- **Rank Progress & Active Gear:** Follow your Home and Builder Base trophies, League badges, War Stars, and Donations over time, plus view which Hero Equipment and Super Troops are currently active on your account.
+- **Upgrade Advisor, Magic Items & 6th Builder:** Choose **Strategic Rush**, **Balanced**, or **Full Max** to see what to upgrade next, find the best place to use Books, Hammers, Potions, and Runes, estimate Ore needs, and check your **6th Builder (B.O.B)** checklist.
+- **Army Composer & Copy Links:** Build armies for any Town Hall with Troops, Super Troops, Spells, Siege Machines, Heroes, and Pets. Generate official Clash of Clans **Copy Army links & QR codes**, and log attacks to see your most-used armies, heroes, and pets.
+- **Clan & War Tracker:** Look up your Clan (or any Clan Tag) to view its CWL League, war win streak, sortable member list, and live Clan War scoreboard with remaining attacks.
+- **3D Base Builder, Sceneries, Sounds & Attack Replays:** Design bases on the go for any Town Hall or Builder Hall with smooth drag-and-drop, official Clash of Clans **Sceneries** right on the grid, real **in-game building & battle sounds**, defense range/heatmap overlays, **Community Base Gallery** cloning, **QR copy links**, and **3D attack replays** (Fireball, Super Bowler, Giant Arrow, Spiky Ball, E-Drag chains, and more).
+- **VillagEirAI Helper:** Chat with the Home Village Villager anytime for Clash of Clans strategy, upgrade costs/times, and tips.
+- **Alerts, Themes & Installable App:** Get notified when upgrades finish (Browser Push, Discord, or Email), share read-only progress links, switch between **Light / Dark** themes and official Sceneries, and install EiClash right to your phone's home screen.
 
 ---
 
-## File Structure
+## Project Layout
 
 ```text
 EiClashTracker/
-├── docker-compose.yml / neon.ts / render.yaml
 ├── docs/
+│   ├── DOCUMENTATION.md                # Full technical documentation
 │   ├── ARCHITECTURE.md / ASSUMPTIONS.md / DEPLOYMENT.md
 │   └── assets/ (healer.gif, archer-cheer.gif)
 ├── packages/
-│   ├── data/                           # Versioned game & combat datasets
-│   │   ├── upgrades.json               # Costs, times, hall unlocks, helpers
-│   │   ├── combat.json                 # Tile footprints, DPS, HP, ranges, traps
-│   │   ├── discounts.json              # Gold Pass & Season Boost rules
-│   │   ├── id-map.json                 # Export data ID -> item mapping
-│   │   └── scripts/build-dataset.mjs
-│   └── core/                           # Pure TypeScript domain engines & tests
-│       ├── src/
-│       │   ├── progress.ts / upgrades.ts / discounts.ts / planner.ts
-│       │   ├── advisor.ts / magic-items.ts / bob.ts
-│       │   ├── ore-economy.ts / cwl-readiness.ts / army-composer.ts / stale.ts
-│       │   ├── export/parse.ts         # Village JSON parser & validator
-│       │   ├── api/                    # Official API merge & poll scheduler
-│       │   ├── notifications/          # Confidence-aware alerts & dedup
-│       │   └── base-builder/           # 44×44 grid, 2:1 iso math, overlays, CoC link, simulator
-│       └── test/                       # 71 core Vitest unit tests
+│   ├── data/                           # Clash of Clans upgrade & combat data files
+│   └── core/                           # Shared tracker, army, advisor & base builder logic
 └── apps/
-    ├── server/                         # Fastify 5 + Neon PostgreSQL API
-    │   ├── src/
-    │   │   ├── ai/ auth/ coc/ notifications/
-    │   │   ├── db/ (pool, repos, migrations 001–007)
-    │   │   └── routes/ (ai, auth, clan, villages, sync, shares, layouts, notifications)
-    │   └── test/                       # 51 server integration tests
-    └── web/                            # React 19 + Vite 8 + Tailwind CSS v4
-        ├── public/ (manifest.webmanifest, sw.js)   # Installable PWA + Web Push Service Worker
-        ├── src/
-        │   ├── App.tsx / api.ts / assets.ts / sceneries.ts / sfx.ts / planner.ts / storage.ts
-        │   └── components/
-        │       ├── ProgressOverview.tsx / HelperHutBar.tsx / DiscountBar.tsx / AccountStatsPanel.tsx / ClanHub.tsx
-        │       ├── ActiveTimers.tsx / TimelinePlanner.tsx / UpgradeBrowser.tsx
-        │       ├── UpgradeAdvisor.tsx / MagicItemAdvisor.tsx / BobChecklist.tsx / ArmyComposer.tsx
-        │       ├── OreAndCwlPanel.tsx / IsometricBaseStudio.tsx / IsometricAttackOverlay.tsx
-        │       ├── SceneryPicker.tsx / QrCodeCanvas.tsx / SharedLayoutView.tsx / SharedVillageView.tsx
-        │       └── LandingPage.tsx / InteractiveTutorial.tsx / AuthModal.tsx / VillagEirChat.tsx
-        └── test/                       # 40 frontend Vitest tests
+    ├── server/                         # Backend API, Neon database, Supercell sync & VillagEirAI
+    └── web/                            # Frontend app, 3D Base Studio, sounds & PWA
 ```
+
+For full technical details — including how syncing, database tables, security guards, sound effects, 3D rendering, local setup, and deployment work — see **[docs/DOCUMENTATION.md](docs/DOCUMENTATION.md)**.
 
 ---
 
