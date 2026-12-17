@@ -12,6 +12,9 @@
     <a href="https://eiclash-web.onrender.com">
       <img src="https://img.shields.io/badge/Live_App-eiclash--web.onrender.com-E8AA2C?style=for-the-badge&logo=render&logoColor=161311" alt="Live App" />
     </a>
+    <a href="LICENSE">
+      <img src="https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge" alt="MIT License" />
+    </a>
   </p>
 
   <p>
@@ -65,6 +68,10 @@ EiClashTracker/
 For full technical details — including how syncing, database tables, security guards, sound effects, 3D rendering, local setup, and deployment work — see **[docs/DOCUMENTATION.md](docs/DOCUMENTATION.md)**.
 
 ---
+
+## License
+
+The EiClash source code is licensed under the **[MIT License](LICENSE)** — feel free to use or modify it while keeping the copyright notice and license file. Clash of Clans names, art, sceneries, and sound effects remain the property of Supercell.
 
 > **Fan Content Disclaimer:** This content is not affiliated with, endorsed, sponsored, or specifically approved by Supercell and Supercell is not responsible for it. For more information see Supercell's Fan Content Policy: [www.supercell.com/fan-content-policy](https://www.supercell.com/fan-content-policy).
 
