@@ -1,5 +1,5 @@
-import type { ActiveUpgrade, Dataset, HistoryEntry, ItemGroup, UpgradeKind, UpgradeStatus, ValueSource, Village } from './types';
-import { TOWN_HALL_ID, BUILDER_HALL_ID, absoluteMaxLevel, getItem, getLevel } from './dataset';
+import type { ActiveUpgrade, Dataset, HelperAssignments, HistoryEntry, ItemGroup, UpgradeKind, UpgradeStatus, ValueSource, Village } from './types';
+import { BUILDER_APPRENTICE_ID, LAB_ASSISTANT_ID, TOWN_HALL_ID, BUILDER_HALL_ID, absoluteMaxLevel, getItem, getLevel } from './dataset';
 import { compactGroups } from './export/parse';
 import { makeId } from './util';
 
@@ -110,17 +110,35 @@ export function startUpgrade(v: Village, ds: Dataset, opts: StartOptions): Upgra
   };
 }
 
+function clearHelperAssignmentForUpgrade(assignments: HelperAssignments | undefined, upgradeId: string): HelperAssignments | undefined {
+  if (!assignments) return undefined;
+  let changed = false;
+  const next: HelperAssignments = { ...assignments };
+  if (next.builderApprenticeUpgradeId === upgradeId) {
+    next.builderApprenticeUpgradeId = null;
+    next.builderApprenticeRecurrent = false;
+    changed = true;
+  }
+  if (next.labAssistantUpgradeId === upgradeId) {
+    next.labAssistantUpgradeId = null;
+    next.labAssistantRecurrent = false;
+    changed = true;
+  }
+  return changed ? next : assignments;
+}
+
 /** Cancel a running upgrade: level stays, upgrade is flagged stale/cancelled. */
 export function cancelUpgrade(v: Village, upgradeId: string, now: number, source: ValueSource = 'manual'): UpgradeOpResult {
   const u = v.upgrades.find((x) => x.id === upgradeId);
   if (!u) return { ok: false, error: 'Upgrade not found.' };
   if (u.status !== 'in_progress') return { ok: false, error: 'Upgrade is not running.' };
-  const upgrades = v.upgrades.map((x) => (x.id === upgradeId ? { ...x, status: 'stale' as const, staleReason: 'cancelled' as const, statusAt: now } : x));
+  const upgrades = v.upgrades.map((x) => (x.id === upgradeId ? { ...x, status: 'stale' as const, staleReason: 'cancelled' as const, statusAt: now, helperActive: undefined } : x));
   return {
     ok: true,
     village: {
       ...v,
       upgrades,
+      helperAssignments: clearHelperAssignmentForUpgrade(v.helperAssignments, upgradeId),
       groups: compactGroups(v.groups, upgrades),
       history: pushHistory(v, { at: now, action: 'cancel', source, itemId: u.itemId, upgradeId }),
     },
@@ -145,7 +163,7 @@ export function completeUpgrade(v: Village, upgradeId: string, now: number, sour
     if (u.kind === 'supercharge') return { ...g, supercharge: stamp };
     return { ...g, weapon: stamp };
   });
-  const upgrades = v.upgrades.map((x) => (x.id === upgradeId ? { ...x, status: 'confirmed_finished' as const, statusAt: now, source } : x));
+  const upgrades = v.upgrades.map((x) => (x.id === upgradeId ? { ...x, status: 'confirmed_finished' as const, statusAt: now, source, helperActive: undefined } : x));
   return {
     ok: true,
     village: {
@@ -154,6 +172,7 @@ export function completeUpgrade(v: Village, upgradeId: string, now: number, sour
       builderHall,
       groups: compactGroups(groups, upgrades),
       upgrades,
+      helperAssignments: clearHelperAssignmentForUpgrade(v.helperAssignments, upgradeId),
       history: pushHistory(v, { at: now, action: 'complete', source, itemId: u.itemId, upgradeId }),
     },
   };
@@ -226,6 +245,88 @@ export function setHelperLevel(
   };
 }
 
+/**
+ * Assign (or unassign when `upgradeId` is null) the Builder's Apprentice or Lab Assistant
+ * to an active Home Village upgrade, with an optional "keep assigned daily" flag.
+ */
+export function assignHelperToUpgrade(
+  v: Village,
+  ds: Dataset,
+  helperId: number,
+  upgradeId: string | null,
+  recurrent: boolean,
+  now: number,
+  source: ValueSource = 'manual',
+): UpgradeOpResult {
+  if (helperId !== BUILDER_APPRENTICE_ID && helperId !== LAB_ASSISTANT_ID) {
+    return { ok: false, error: `Helper id ${helperId} does not support upgrade assignments.` };
+  }
+  const helperItem = getItem(ds, helperId);
+  const helperName = helperItem?.name ?? (helperId === BUILDER_APPRENTICE_ID ? "Builder's Apprentice" : 'Lab Assistant');
+  const expectedQueue = helperId === BUILDER_APPRENTICE_ID ? 'builder' : 'lab';
+
+  let targetName: string | null = null;
+  if (upgradeId !== null) {
+    const u = v.upgrades.find((x) => x.id === upgradeId);
+    if (!u || u.status !== 'in_progress') {
+      return { ok: false, error: 'Selected upgrade is no longer running.' };
+    }
+    if (u.village !== 'home') {
+      return { ok: false, error: `${helperName} can only be assigned to Home Village upgrades.` };
+    }
+    const item = getItem(ds, u.itemId);
+    if (!item || item.queue !== expectedQueue) {
+      return {
+        ok: false,
+        error:
+          expectedQueue === 'builder'
+            ? `${helperName} can only assist builder/hero upgrades.`
+            : `${helperName} can only assist Laboratory upgrades.`,
+      };
+    }
+    targetName = `${item.name} Lv ${u.toLevel}`;
+  }
+
+  const nextAssignments: HelperAssignments = {
+    ...(v.helperAssignments ?? {}),
+  };
+  if (helperId === BUILDER_APPRENTICE_ID) {
+    nextAssignments.builderApprenticeUpgradeId = upgradeId;
+    nextAssignments.builderApprenticeRecurrent = upgradeId ? Boolean(recurrent) : false;
+  } else {
+    nextAssignments.labAssistantUpgradeId = upgradeId;
+    nextAssignments.labAssistantRecurrent = upgradeId ? Boolean(recurrent) : false;
+  }
+
+  const assignedIds = new Set(
+    [nextAssignments.builderApprenticeUpgradeId, nextAssignments.labAssistantUpgradeId].filter((id): id is string => Boolean(id)),
+  );
+  const upgrades = v.upgrades.map((u) => {
+    if (u.status !== 'in_progress') return u;
+    const isAssigned = assignedIds.has(u.id);
+    return isAssigned ? { ...u, helperActive: true } : { ...u, helperActive: undefined };
+  });
+
+  return {
+    ok: true,
+    village: {
+      ...v,
+      upgrades,
+      helperAssignments: nextAssignments,
+      history: pushHistory(v, {
+        at: now,
+        action: 'start',
+        source,
+        itemId: helperId,
+        upgradeId: upgradeId ?? undefined,
+        detail: targetName
+          ? `${helperName} assigned to ${targetName}${recurrent ? ' (daily)' : ''}`
+          : `${helperName} unassigned`,
+      }),
+    },
+  };
+}
+
 // ------------------------------------------------------------------ reimport ---
 
 export interface ReimportChange {
@@ -286,6 +387,35 @@ export function reconcileReimport(prev: Village, next: Village, now: number): { 
     }
   }
 
+  const mergedUpgrades = [...nextUpgrades, ...carried];
+  const activeIds = new Set(mergedUpgrades.filter((u) => u.status === 'in_progress').map((u) => u.id));
+  const idRemap = new Map<string, string>();
+  for (const old of prev.upgrades) {
+    if (old.status !== 'in_progress') continue;
+    const matched = nextUpgrades.find((n) => n.id === old.id);
+    if (matched) idRemap.set(old.id, matched.id);
+  }
+  const resolvedAssignments: HelperAssignments = {};
+  if (next.helperAssignments?.builderApprenticeUpgradeId) {
+    // Map new export's upgradeId if it was carried over under old.id
+    const carriedMatch = nextUpgrades.find(
+      (n) => n.id === next.helperAssignments?.builderApprenticeUpgradeId || n.helperActive && n.village === 'home',
+    );
+    resolvedAssignments.builderApprenticeUpgradeId = carriedMatch?.id ?? next.helperAssignments.builderApprenticeUpgradeId;
+    resolvedAssignments.builderApprenticeRecurrent = next.helperAssignments.builderApprenticeRecurrent;
+  } else if (prev.helperAssignments?.builderApprenticeUpgradeId && activeIds.has(prev.helperAssignments.builderApprenticeUpgradeId)) {
+    resolvedAssignments.builderApprenticeUpgradeId = prev.helperAssignments.builderApprenticeUpgradeId;
+    resolvedAssignments.builderApprenticeRecurrent = prev.helperAssignments.builderApprenticeRecurrent;
+  }
+  if (next.helperAssignments?.labAssistantUpgradeId) {
+    resolvedAssignments.labAssistantUpgradeId = next.helperAssignments.labAssistantUpgradeId;
+    resolvedAssignments.labAssistantRecurrent = next.helperAssignments.labAssistantRecurrent;
+  } else if (prev.helperAssignments?.labAssistantUpgradeId && activeIds.has(prev.helperAssignments.labAssistantUpgradeId)) {
+    resolvedAssignments.labAssistantUpgradeId = prev.helperAssignments.labAssistantUpgradeId;
+    resolvedAssignments.labAssistantRecurrent = prev.helperAssignments.labAssistantRecurrent;
+  }
+  const hasResolved = Boolean(resolvedAssignments.builderApprenticeUpgradeId || resolvedAssignments.labAssistantUpgradeId);
+
   return {
     changes,
     village: {
@@ -293,7 +423,8 @@ export function reconcileReimport(prev: Village, next: Village, now: number): { 
       id: prev.id,
       tag: next.tag ?? prev.tag,
       name: next.name ?? prev.name,
-      upgrades: [...nextUpgrades, ...carried],
+      upgrades: mergedUpgrades,
+      helperAssignments: hasResolved ? resolvedAssignments : undefined,
       history: history.slice(-HISTORY_LIMIT),
     },
   };
