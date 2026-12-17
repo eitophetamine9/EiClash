@@ -19,6 +19,7 @@ import {
   RefreshCw,
   Share2,
   Trash2,
+  Trophy,
   X,
 } from 'lucide-react';
 import {
@@ -93,6 +94,7 @@ import {
   type StoredSceneryMap,
 } from './sceneries';
 import { applyTheme, nextTheme, resolveInitialTheme, saveTheme, type ThemeMode } from './theme';
+import { AccountStatsPanel } from './components/AccountStatsPanel';
 import { ActiveTimers } from './components/ActiveTimers';
 import { ApiSyncBar } from './components/ApiSyncBar';
 import { AuthModal } from './components/AuthModal';
@@ -123,7 +125,7 @@ import { UpgradeBrowser } from './components/UpgradeBrowser';
 import { VillagEirChat } from './components/VillagEirChat';
 
 type SyncState = 'idle' | 'saving' | 'saved' | 'error';
-type DashboardTab = 'tracker' | 'advisor';
+type DashboardTab = 'tracker' | 'advisor' | 'account';
 
 export default function App() {
   const [shareRoute, setShareRoute] = useState<ShareRoute | null>(() =>
@@ -1411,6 +1413,20 @@ export default function App() {
                   <Compass className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Advisor &amp; Magic Items</span>
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={dashboardTab === 'account'}
+                  onClick={() => setDashboardTab('account')}
+                  className={`inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors sm:min-h-[38px] ${
+                    dashboardTab === 'account'
+                      ? 'bg-[var(--accent-primary)] text-[var(--text-on-primary)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Rank &amp; Loadout</span>
+                </button>
               </div>
             </div>
 
@@ -1466,7 +1482,16 @@ export default function App() {
                   <BobChecklist village={activeVillage} dataset={gameData.dataset} />
                 )}
 
-                {dashboardTab === 'advisor' ? (
+                {dashboardTab === 'account' ? (
+                  <AccountStatsPanel
+                    village={activeVillage}
+                    isSignedIn={Boolean(user)}
+                    now={now}
+                    syncing={apiSyncing}
+                    onSyncFromApi={() => void handleSyncFromApi()}
+                    onOpenAuth={() => setAuthModalOpen(true)}
+                  />
+                ) : dashboardTab === 'advisor' ? (
                   <>
                     <UpgradeAdvisor
                       village={activeVillage}

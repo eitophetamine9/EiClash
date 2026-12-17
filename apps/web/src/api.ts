@@ -6,6 +6,7 @@ import type {
   DiscountConfig,
   DiscountSelection,
   IdMap,
+  PlayerSnapshot,
   Village,
   VillageType,
 } from '@eiclashtracker/core';
@@ -937,6 +938,18 @@ export interface VillagEirChatResponse {
   guarded: boolean;
   reason?: string;
   provider: 'gemini' | 'groq' | 'openrouter' | 'builtin' | 'guard';
+}
+
+export async function fetchPlayerSnapshots(
+  villageId: string,
+  fetchImpl?: FetchLike,
+): Promise<PlayerSnapshot[]> {
+  const encodedId = encodeVillagePathId(villageId);
+  const res = await apiRequest<{ snapshots: PlayerSnapshot[] }>(
+    `/api/villages/${encodedId}/snapshots`,
+    { fetchImpl },
+  );
+  return Array.isArray(res.snapshots) ? res.snapshots : [];
 }
 
 export async function sendVillagEirChat(
