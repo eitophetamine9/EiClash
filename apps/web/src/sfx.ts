@@ -2,145 +2,143 @@ import { ASSETS_BASE_URL } from './assets';
 
 export const SFX_STORAGE_KEY = 'eiclash:sfx:v1';
 
-export type SfxEvent =
+export type SfxId =
   | 'pickup'
   | 'place'
-  | 'place_wall'
+  | 'wall'
   | 'erase'
   | 'invalid'
   | 'save'
   | 'fireball'
-  | 'bowler_bounce'
-  | 'giant_arrow'
-  | 'edrag_chain'
-  | 'spell_zap'
+  | 'bowler'
+  | 'arrow'
+  | 'edrag'
+  | 'spell_lightning'
   | 'spell_rage'
   | 'spell_heal'
   | 'spell_invis'
   | 'trap_bomb'
-  | 'star_earned';
+  | 'star';
 
-export interface SfxSpec {
+export interface SfxEntry {
   url: string;
   volume: number;
   cooldownMs: number;
-  /** Web Audio API synthesized fallback for Safari/iOS (no Ogg support) or offline playback. */
-  synth: {
+  fallback: {
+    freq: number;
+    endFreq?: number;
+    durationMs: number;
     type: OscillatorType;
-    freqStart: number;
-    freqEnd: number;
-    durationSec: number;
-    gain: number;
   };
 }
 
 const SFX_BASE = `${ASSETS_BASE_URL}/sfx`;
 
-export const SFX_CATALOG: Record<SfxEvent, SfxSpec> = {
+export const SFX_CATALOG: Record<SfxId, SfxEntry> = {
   pickup: {
     url: `${SFX_BASE}/ApprenticeBuilder_Activate.ogg`,
-    volume: 0.42,
-    cooldownMs: 90,
-    synth: { type: 'triangle', freqStart: 380, freqEnd: 560, durationSec: 0.08, gain: 0.14 },
+    volume: 0.35,
+    cooldownMs: 70,
+    fallback: { freq: 420, endFreq: 560, durationMs: 65, type: 'triangle' },
   },
   place: {
     url: `${SFX_BASE}/ApprenticeBuilder_Hammering1.ogg`,
-    volume: 0.55,
+    volume: 0.45,
     cooldownMs: 75,
-    synth: { type: 'sine', freqStart: 240, freqEnd: 120, durationSec: 0.11, gain: 0.22 },
+    fallback: { freq: 240, endFreq: 140, durationMs: 85, type: 'triangle' },
   },
-  place_wall: {
+  wall: {
     url: `${SFX_BASE}/ApprenticeBuilder_Hammering1.ogg`,
-    volume: 0.4,
-    cooldownMs: 65,
-    synth: { type: 'triangle', freqStart: 340, freqEnd: 200, durationSec: 0.07, gain: 0.15 },
+    volume: 0.32,
+    cooldownMs: 90,
+    fallback: { freq: 310, endFreq: 200, durationMs: 55, type: 'square' },
   },
   erase: {
     url: `${SFX_BASE}/arrow_hit_07.ogg`,
-    volume: 0.4,
-    cooldownMs: 80,
-    synth: { type: 'sawtooth', freqStart: 280, freqEnd: 110, durationSec: 0.09, gain: 0.12 },
+    volume: 0.32,
+    cooldownMs: 75,
+    fallback: { freq: 280, endFreq: 110, durationMs: 75, type: 'sawtooth' },
   },
   invalid: {
     url: `${SFX_BASE}/arrow_hit_07.ogg`,
-    volume: 0.32,
+    volume: 0.25,
     cooldownMs: 140,
-    synth: { type: 'square', freqStart: 170, freqEnd: 115, durationSec: 0.12, gain: 0.12 },
+    fallback: { freq: 165, endFreq: 115, durationMs: 120, type: 'sawtooth' },
   },
   save: {
     url: `${SFX_BASE}/BbStarBonus_StarHit_SFX.ogg`,
-    volume: 0.55,
-    cooldownMs: 300,
-    synth: { type: 'triangle', freqStart: 523, freqEnd: 784, durationSec: 0.18, gain: 0.18 },
+    volume: 0.4,
+    cooldownMs: 250,
+    fallback: { freq: 523, endFreq: 784, durationMs: 160, type: 'sine' },
   },
   fireball: {
     url: `${SFX_BASE}/Defence_GigaBomb_Blast.ogg`,
-    volume: 0.6,
-    cooldownMs: 220,
-    synth: { type: 'sawtooth', freqStart: 150, freqEnd: 42, durationSec: 0.28, gain: 0.25 },
+    volume: 0.55,
+    cooldownMs: 260,
+    fallback: { freq: 140, endFreq: 42, durationMs: 280, type: 'sawtooth' },
   },
-  bowler_bounce: {
+  bowler: {
     url: `${SFX_BASE}/ApprenticeBuilder_Hammering1.ogg`,
-    volume: 0.45,
-    cooldownMs: 160,
-    synth: { type: 'sine', freqStart: 190, freqEnd: 95, durationSec: 0.13, gain: 0.18 },
+    volume: 0.42,
+    cooldownMs: 180,
+    fallback: { freq: 190, endFreq: 95, durationMs: 120, type: 'triangle' },
   },
-  giant_arrow: {
+  arrow: {
     url: `${SFX_BASE}/arrow_hit_07.ogg`,
-    volume: 0.5,
-    cooldownMs: 220,
-    synth: { type: 'sawtooth', freqStart: 780, freqEnd: 240, durationSec: 0.16, gain: 0.14 },
+    volume: 0.42,
+    cooldownMs: 180,
+    fallback: { freq: 680, endFreq: 320, durationMs: 110, type: 'triangle' },
   },
-  edrag_chain: {
+  edrag: {
     url: `${SFX_BASE}/electro_dragon_sfx_atk_01.ogg`,
     volume: 0.45,
-    cooldownMs: 180,
-    synth: { type: 'square', freqStart: 620, freqEnd: 310, durationSec: 0.14, gain: 0.11 },
+    cooldownMs: 220,
+    fallback: { freq: 540, endFreq: 210, durationMs: 180, type: 'sawtooth' },
   },
-  spell_zap: {
+  spell_lightning: {
     url: `${SFX_BASE}/bottle_break_04_lightning_01.ogg`,
-    volume: 0.5,
-    cooldownMs: 180,
-    synth: { type: 'square', freqStart: 920, freqEnd: 280, durationSec: 0.16, gain: 0.14 },
+    volume: 0.45,
+    cooldownMs: 200,
+    fallback: { freq: 880, endFreq: 220, durationMs: 160, type: 'sawtooth' },
   },
   spell_rage: {
     url: `${SFX_BASE}/bottle_rage_magic_07v2.ogg`,
-    volume: 0.45,
-    cooldownMs: 240,
-    synth: { type: 'triangle', freqStart: 320, freqEnd: 520, durationSec: 0.2, gain: 0.15 },
+    volume: 0.42,
+    cooldownMs: 250,
+    fallback: { freq: 340, endFreq: 520, durationMs: 190, type: 'sine' },
   },
   spell_heal: {
     url: `${SFX_BASE}/bottle_heal_magic_03.ogg`,
-    volume: 0.45,
-    cooldownMs: 240,
-    synth: { type: 'sine', freqStart: 440, freqEnd: 660, durationSec: 0.2, gain: 0.15 },
+    volume: 0.42,
+    cooldownMs: 250,
+    fallback: { freq: 520, endFreq: 740, durationMs: 190, type: 'sine' },
   },
   spell_invis: {
     url: `${SFX_BASE}/archer_invis_01v2.ogg`,
-    volume: 0.45,
+    volume: 0.4,
     cooldownMs: 220,
-    synth: { type: 'sine', freqStart: 700, freqEnd: 480, durationSec: 0.18, gain: 0.12 },
+    fallback: { freq: 620, endFreq: 480, durationMs: 140, type: 'sine' },
   },
   trap_bomb: {
     url: `${SFX_BASE}/Defence_GigaBomb_Blast.ogg`,
-    volume: 0.52,
-    cooldownMs: 180,
-    synth: { type: 'sawtooth', freqStart: 130, freqEnd: 38, durationSec: 0.24, gain: 0.22 },
+    volume: 0.48,
+    cooldownMs: 220,
+    fallback: { freq: 120, endFreq: 45, durationMs: 220, type: 'sawtooth' },
   },
-  star_earned: {
+  star: {
     url: `${SFX_BASE}/BbStarBonus_StarHit_SFX.ogg`,
-    volume: 0.62,
+    volume: 0.55,
     cooldownMs: 320,
-    synth: { type: 'triangle', freqStart: 587, freqEnd: 880, durationSec: 0.22, gain: 0.2 },
+    fallback: { freq: 587, endFreq: 880, durationMs: 200, type: 'triangle' },
   },
 };
 
-interface StorageLike {
+interface SfxStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
 }
 
-function defaultStorage(): StorageLike | null {
+function defaultStorage(): SfxStorage | null {
   try {
     return typeof globalThis !== 'undefined' && 'localStorage' in globalThis
       ? globalThis.localStorage
@@ -150,142 +148,129 @@ function defaultStorage(): StorageLike | null {
   }
 }
 
-export function loadSfxMuted(storage: StorageLike | null = defaultStorage()): boolean {
+export function isSfxMuted(storage: SfxStorage | null = defaultStorage()): boolean {
   try {
-    const raw = storage?.getItem(SFX_STORAGE_KEY);
-    if (!raw) return false;
-    const parsed = JSON.parse(raw) as { muted?: unknown };
-    return parsed?.muted === true;
+    return storage?.getItem(SFX_STORAGE_KEY) === 'muted';
   } catch {
     return false;
   }
 }
 
-export function saveSfxMuted(muted: boolean, storage: StorageLike | null = defaultStorage()): void {
+export function setSfxMuted(muted: boolean, storage: SfxStorage | null = defaultStorage()): void {
   try {
-    storage?.setItem(SFX_STORAGE_KEY, JSON.stringify({ muted }));
+    storage?.setItem(SFX_STORAGE_KEY, muted ? 'muted' : 'on');
   } catch {
-    // Ignore storage quota errors
+    // Ignore storage errors
   }
 }
 
-export class SfxEngine {
-  private muted: boolean;
-  private lastPlayed = new Map<SfxEvent, number>();
-  private audioCtx: AudioContext | null = null;
-  private oggSupported: boolean | null = null;
-  private failedUrls = new Set<string>();
-  private readonly storage: StorageLike | null;
+let audioCtx: AudioContext | null = null;
+let oggSupported: boolean | null = null;
+const lastPlayedAt = new Map<SfxId, number>();
+const audioPool = new Map<SfxId, HTMLAudioElement[]>();
 
-  constructor(storage: StorageLike | null = defaultStorage()) {
-    this.storage = storage;
-    this.muted = loadSfxMuted(storage);
+function canPlayOgg(): boolean {
+  if (oggSupported !== null) return oggSupported;
+  if (typeof Audio === 'undefined') {
+    oggSupported = false;
+    return false;
   }
-
-  isMuted(): boolean {
-    return this.muted;
+  try {
+    const test = new Audio();
+    oggSupported = test.canPlayType('audio/ogg; codecs="vorbis"') !== '';
+  } catch {
+    oggSupported = false;
   }
+  return oggSupported;
+}
 
-  setMuted(muted: boolean): void {
-    this.muted = muted;
-    saveSfxMuted(muted, this.storage);
-  }
-
-  toggleMuted(): boolean {
-    this.setMuted(!this.muted);
-    return this.muted;
-  }
-
-  private canPlayOgg(): boolean {
-    if (this.oggSupported !== null) return this.oggSupported;
-    if (typeof Audio === 'undefined') {
-      this.oggSupported = false;
-      return false;
+function playSynthFallback(entry: SfxEntry): void {
+  if (typeof window === 'undefined') return;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return;
+  try {
+    if (!audioCtx) audioCtx = new AudioCtx();
+    if (audioCtx.state === 'suspended') {
+      void audioCtx.resume().catch(() => {});
     }
-    try {
-      const probe = new Audio();
-      const res = probe.canPlayType('audio/ogg; codecs="vorbis"');
-      this.oggSupported = res === 'probably' || res === 'maybe';
-    } catch {
-      this.oggSupported = false;
-    }
-    return this.oggSupported;
-  }
-
-  private playSynth(spec: SfxSpec): void {
-    if (typeof window === 'undefined') return;
-    const Ctor =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctor) return;
-    try {
-      if (!this.audioCtx) this.audioCtx = new Ctor();
-      if (this.audioCtx.state === 'suspended') {
-        void this.audioCtx.resume().catch(() => {});
-      }
-      const ctx = this.audioCtx;
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = spec.synth.type;
-      osc.frequency.setValueAtTime(spec.synth.freqStart, now);
+    const now = audioCtx.currentTime;
+    const durSec = entry.fallback.durationMs / 1000;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = entry.fallback.type;
+    osc.frequency.setValueAtTime(entry.fallback.freq, now);
+    if (entry.fallback.endFreq) {
       osc.frequency.exponentialRampToValueAtTime(
-        Math.max(20, spec.synth.freqEnd),
-        now + spec.synth.durationSec,
+        Math.max(20, entry.fallback.endFreq),
+        now + durSec,
       );
-      gain.gain.setValueAtTime(spec.synth.gain, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + spec.synth.durationSec);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + spec.synth.durationSec + 0.01);
-    } catch {
-      // Ignore Web Audio errors on restricted devices
     }
-  }
-
-  /**
-   * Play a sound effect with cooldown throttling.
-   * Returns `true` if playback was triggered, `false` if muted or throttled.
-   */
-  play(event: SfxEvent, nowMs: number = Date.now()): boolean {
-    if (this.muted) return false;
-    const spec = SFX_CATALOG[event];
-    if (!spec) return false;
-
-    const prev = this.lastPlayed.get(event) ?? -Infinity;
-    if (nowMs - prev < spec.cooldownMs) return false;
-    this.lastPlayed.set(event, nowMs);
-
-    // Prefer official ClashKing .ogg when supported and reachable; otherwise Web Audio fallback
-    if (this.canPlayOgg() && !this.failedUrls.has(spec.url) && typeof Audio !== 'undefined') {
-      try {
-        const audio = new Audio(spec.url);
-        audio.volume = spec.volume;
-        audio.preload = 'auto';
-        audio.addEventListener(
-          'error',
-          () => {
-            this.failedUrls.add(spec.url);
-            this.playSynth(spec);
-          },
-          { once: true },
-        );
-        const promise = audio.play();
-        if (promise && typeof promise.catch === 'function') {
-          void promise.catch(() => {
-            this.playSynth(spec);
-          });
-        }
-        return true;
-      } catch {
-        this.failedUrls.add(spec.url);
-      }
-    }
-
-    this.playSynth(spec);
-    return true;
+    gain.gain.setValueAtTime(entry.volume * 0.22, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + durSec);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + durSec);
+  } catch {
+    // Non-fatal audio error
   }
 }
 
-export const sfxEngine = new SfxEngine();
+export function shouldThrottleSfx(id: SfxId, nowMs = Date.now()): boolean {
+  const entry = SFX_CATALOG[id];
+  const prev = lastPlayedAt.get(id) ?? 0;
+  if (nowMs - prev < entry.cooldownMs) return true;
+  lastPlayedAt.set(id, nowMs);
+  return false;
+}
+
+export function resetSfxThrottle(): void {
+  lastPlayedAt.clear();
+}
+
+/**
+ * Play a Clash of Clans sound effect by id with cooldown throttling,
+ * mute check, `.ogg` playback pooling, and automatic Web Audio fallback.
+ */
+export function playSfx(id: SfxId, opts?: { muted?: boolean; nowMs?: number }): boolean {
+  const muted = opts?.muted ?? isSfxMuted();
+  if (muted) return false;
+  if (shouldThrottleSfx(id, opts?.nowMs)) return false;
+
+  const entry = SFX_CATALOG[id];
+  if (typeof window === 'undefined') return true;
+
+  if (canPlayOgg()) {
+    try {
+      let pool = audioPool.get(id);
+      if (!pool) {
+        pool = [];
+        audioPool.set(id, pool);
+      }
+      let el = pool.find((a) => a.paused || a.ended);
+      if (!el && pool.length < 3) {
+        el = new Audio(entry.url);
+        el.preload = 'auto';
+        pool.push(el);
+      }
+      if (!el) el = pool[0]!;
+      el.volume = entry.volume;
+      el.currentTime = 0;
+      const promise = el.play();
+      if (promise && typeof promise.catch === 'function') {
+        promise.catch(() => {
+          playSynthFallback(entry);
+        });
+      }
+      return true;
+    } catch {
+      playSynthFallback(entry);
+      return true;
+    }
+  }
+
+  playSynthFallback(entry);
+  return true;
+}

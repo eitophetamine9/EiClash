@@ -1,61 +1,58 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   SFX_CATALOG,
   SFX_STORAGE_KEY,
-  SfxEngine,
-  loadSfxMuted,
-  saveSfxMuted,
-  type SfxEvent,
+  isSfxMuted,
+  playSfx,
+  resetSfxThrottle,
+  setSfxMuted,
+  shouldThrottleSfx,
+  type SfxId,
 } from '../src/sfx';
 
-function createMemoryStorage() {
-  const map = new Map<string, string>();
-  return {
-    getItem: (k: string) => map.get(k) ?? null,
-    setItem: (k: string, v: string) => {
-      map.set(k, v);
-    },
-  };
-}
+describe('Clash of Clans SFX engine', () => {
+  beforeEach(() => {
+    resetSfxThrottle();
+  });
 
-describe('SfxEngine & official ClashKing SFX catalog', () => {
-  it('defines valid ClashKing .ogg URLs and Web Audio fallbacks for every event', () => {
-    const events = Object.keys(SFX_CATALOG) as SfxEvent[];
-    expect(events.length).toBeGreaterThanOrEqual(15);
-    for (const ev of events) {
-      const spec = SFX_CATALOG[ev];
-      expect(spec.url).toMatch(/^https:\/\/assets\.clashk\.ing\/sfx\/.+\.ogg$/);
-      expect(spec.volume).toBeGreaterThan(0);
-      expect(spec.volume).toBeLessThanOrEqual(1);
-      expect(spec.cooldownMs).toBeGreaterThan(0);
-      expect(spec.synth.durationSec).toBeGreaterThan(0);
+  it('defines valid ClashKingAssets .ogg URLs and Web Audio fallbacks for all SFX ids', () => {
+    const ids = Object.keys(SFX_CATALOG) as SfxId[];
+    expect(ids.length).toBeGreaterThanOrEqual(16);
+    for (const id of ids) {
+      const entry = SFX_CATALOG[id];
+      expect(entry.url).toMatch(/^https:\/\/assets\.clashk\.ing\/sfx\/.+\.ogg$/);
+      expect(entry.volume).toBeGreaterThan(0);
+      expect(entry.volume).toBeLessThanOrEqual(1);
+      expect(entry.cooldownMs).toBeGreaterThan(0);
+      expect(entry.fallback.freq).toBeGreaterThan(0);
     }
   });
 
-  it('persists mute preference in storage and suppresses playback when muted', () => {
-    const storage = createMemoryStorage();
-    expect(loadSfxMuted(storage)).toBe(false);
+  it('persists and reads mute preference safely', () => {
+    const map = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        map.set(k, v);
+      },
+    };
 
-    const engine = new SfxEngine(storage);
-    expect(engine.isMuted()).toBe(false);
-    expect(engine.play('place', 1000)).toBe(true);
-
-    expect(engine.toggleMuted()).toBe(true);
-    expect(loadSfxMuted(storage)).toBe(true);
-    expect(storage.getItem(SFX_STORAGE_KEY)).toBe('{"muted":true}');
-    expect(engine.play('place', 2000)).toBe(false);
-
-    saveSfxMuted(false, storage);
-    expect(loadSfxMuted(storage)).toBe(false);
+    expect(isSfxMuted(storage)).toBe(false);
+    setSfxMuted(true, storage);
+    expect(map.get(SFX_STORAGE_KEY)).toBe('muted');
+    expect(isSfxMuted(storage)).toBe(true);
+    setSfxMuted(false, storage);
+    expect(isSfxMuted(storage)).toBe(false);
   });
 
-  it('throttles rapid repeat events within their cooldown window', () => {
-    const storage = createMemoryStorage();
-    const engine = new SfxEngine(storage);
-    const cd = SFX_CATALOG.place.cooldownMs;
+  it('throttles rapid repeats within cooldownMs and respects muted flag', () => {
+    expect(shouldThrottleSfx('place', 1000)).toBe(false);
+    expect(shouldThrottleSfx('place', 1020)).toBe(true);
+    expect(shouldThrottleSfx('place', 1200)).toBe(false);
 
-    expect(engine.play('place', 10_000)).toBe(true);
-    expect(engine.play('place', 10_000 + Math.floor(cd / 2))).toBe(false);
-    expect(engine.play('place', 10_000 + cd + 1)).toBe(true);
+    resetSfxThrottle();
+    expect(playSfx('fireball', { muted: true, nowMs: 2000 })).toBe(false);
+    expect(playSfx('fireball', { muted: false, nowMs: 2000 })).toBe(true);
+    expect(playSfx('fireball', { muted: false, nowMs: 2050 })).toBe(false);
   });
 });
