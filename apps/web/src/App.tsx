@@ -792,6 +792,7 @@ export default function App() {
         combat={bundledCombatDataset}
         isSignedIn={Boolean(user)}
         activeScenery={sceneries[theme]}
+        onSelectScenery={handleSelectScenery}
         onExit={handleExitBaseStudio}
         onNotice={setNotice}
       />

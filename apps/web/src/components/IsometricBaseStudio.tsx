@@ -13,6 +13,7 @@ import {
   FolderOpen,
   Grid3X3,
   Hand,
+  Image as ImageIcon,
   Link2,
   Maximize2,
   MousePointer2,
@@ -84,7 +85,7 @@ import {
   getItemAssetUrl,
   getTownHallAssetUrl,
 } from '../assets';
-import { getSceneryPreset, type SceneryId } from '../sceneries';
+import { SCENERY_PRESETS, getSceneryPreset, type SceneryId } from '../sceneries';
 import { GameAsset } from './GameAsset';
 import { useIsometricAttackSim } from './IsometricAttackOverlay';
 import { QrCodeCard } from './QrCodeCanvas';
@@ -131,6 +132,7 @@ export interface IsometricBaseStudioProps {
   combat: CombatDataset;
   isSignedIn: boolean;
   activeScenery?: SceneryId;
+  onSelectScenery?: (sceneryId: SceneryId) => void;
   onExit: () => void;
   onNotice?: (message: string) => void;
   /** Optional Milestone 3 attack simulation slot rendered on top of the 3D isometric canvas. */
@@ -154,6 +156,7 @@ export function IsometricBaseStudio({
   combat,
   isSignedIn,
   activeScenery = 'default',
+  onSelectScenery,
   onExit,
   onNotice,
   renderAttackOverlay,
@@ -186,6 +189,27 @@ export function IsometricBaseStudio({
   const [placingItemId, setPlacingItemId] = useState<number | null>(null);
   const [wallAnchor, setWallAnchor] = useState<{ x: number; y: number } | null>(null);
   const [hoverTile, setHoverTile] = useState<{ x: number; y: number } | null>(null);
+
+  // Live dynamic 3D building drag state (no teleporting!)
+  const [buildingDrag, setBuildingDrag] = useState<{
+    uid: string;
+    itemId: number;
+    level: number;
+    width: number;
+    origX: number;
+    origY: number;
+    targetX: number;
+    targetY: number;
+    valid: boolean;
+  } | null>(null);
+  const pendingDragRef = useRef<{
+    building: PlacedBuilding;
+    startClientX: number;
+    startClientY: number;
+    offsetTileX: number;
+    offsetTileY: number;
+  } | null>(null);
+  const suppressClickRef = useRef<boolean>(false);
 
   // Camera pan & zoom
   const [zoom, setZoom] = useState<number>(1.05);
@@ -720,24 +744,62 @@ export function IsometricBaseStudio({
     [gridN],
   );
 
-  // Hover placement ghost validation
+  // Hover placement ghost validation + live 3D sprite metadata
   const hoverGhost = useMemo(() => {
-    if (!hoverTile || simOpen) return null;
+    if (!hoverTile || simOpen || buildingDrag) return null;
     if (tool === 'wall' && wallEntry) {
       const valid =
         isWithinBounds(hoverTile.x, hoverTile.y, 1, gridN) &&
         !hasCollision(layout.buildings, hoverTile.x, hoverTile.y, 1);
-      return { x: hoverTile.x, y: hoverTile.y, width: 1, valid };
+      return {
+        x: hoverTile.x,
+        y: hoverTile.y,
+        width: 1,
+        valid,
+        itemId: wallEntry.itemId,
+        level: wallEntry.defaultLevel,
+        isWall: true,
+      };
     }
     if (tool === 'place' && placingItemId !== null) {
+      const entry = inventory.find((e) => e.itemId === placingItemId);
       const w = getCombatProfile(combat, placingItemId)?.width ?? 3;
       const sx = Math.max(0, Math.min(gridN - w, hoverTile.x - Math.floor(w / 2)));
       const sy = Math.max(0, Math.min(gridN - w, hoverTile.y - Math.floor(w / 2)));
       const valid = isWithinBounds(sx, sy, w, gridN) && !hasCollision(layout.buildings, sx, sy, w);
-      return { x: sx, y: sy, width: w, valid };
+      return {
+        x: sx,
+        y: sy,
+        width: w,
+        valid,
+        itemId: placingItemId,
+        level: entry?.defaultLevel ?? 1,
+        isWall: false,
+      };
     }
     return null;
-  }, [hoverTile, simOpen, tool, wallEntry, placingItemId, combat, gridN, layout.buildings]);
+  }, [hoverTile, simOpen, buildingDrag, tool, wallEntry, placingItemId, inventory, combat, gridN, layout.buildings]);
+
+  // Live multi-tile wall-line preview while dragging/hovering from wallAnchor
+  const wallPreviewTiles = useMemo(() => {
+    if (tool !== 'wall' || !wallAnchor || !hoverTile || simOpen || !wallEntry) return [];
+    const dx = hoverTile.x - wallAnchor.x;
+    const dy = hoverTile.y - wallAnchor.y;
+    const horizontal = Math.abs(dx) >= Math.abs(dy);
+    const steps = horizontal ? Math.abs(dx) : Math.abs(dy);
+    const stepX = horizontal ? Math.sign(dx) : 0;
+    const stepY = horizontal ? 0 : Math.sign(dy);
+    const out: { x: number; y: number; valid: boolean }[] = [];
+    const limit = Math.min(steps + 1, Math.max(1, wallEntry.remainingCount + 1));
+    for (let i = 0; i < limit; i++) {
+      const tx = wallAnchor.x + stepX * i;
+      const ty = wallAnchor.y + stepY * i;
+      const valid =
+        isWithinBounds(tx, ty, 1, gridN) && !hasCollision(layout.buildings, tx, ty, 1);
+      out.push({ x: tx, y: ty, valid });
+    }
+    return out;
+  }, [tool, wallAnchor, hoverTile, simOpen, wallEntry, gridN, layout.buildings]);
 
   const hallSprite =
     villageType === 'builderBase'
@@ -974,13 +1036,23 @@ export function IsometricBaseStudio({
       aria-label="EiClash 3D Isometric Base Builder Studio"
       className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-[#090d16] text-slate-100 select-none"
     >
-      {/* Optional subtle official scenery ambiance behind the dark tactical studio */}
+      {/* Official Clash of Clans scenery backdrop behind the 3D tactical studio */}
       {sceneryPreset.thumbnailUrl && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 -z-10 bg-cover bg-center opacity-20 blur-[3px]"
-          style={{ backgroundImage: `url("${sceneryPreset.thumbnailUrl}")` }}
-        />
+        <>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 -z-10 bg-cover bg-center opacity-50 transition-all duration-300"
+            style={{ backgroundImage: `url("${sceneryPreset.thumbnailUrl}")` }}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 -z-10"
+            style={{
+              background:
+                'radial-gradient(circle at 46% 52%, rgba(9, 13, 22, 0.35) 0%, rgba(9, 13, 22, 0.82) 78%)',
+            }}
+          />
+        </>
       )}
 
       {/* TOP STUDIO BAR (Goofy Goblins style) */}
@@ -1124,6 +1196,46 @@ export function IsometricBaseStudio({
 
         {/* Right studio actions */}
         <div className="flex items-center gap-1.5">
+          {onSelectScenery && (
+            <div
+              className="hidden items-center gap-1.5 rounded-xl border border-slate-700/80 bg-[#12192b] py-1 pr-2 pl-1.5 md:flex"
+              title="Switch Official Clash of Clans Scenery"
+            >
+              {sceneryPreset.thumbnailUrl ? (
+                <img
+                  src={sceneryPreset.thumbnailUrl}
+                  alt=""
+                  width={22}
+                  height={22}
+                  aria-hidden="true"
+                  className="h-5.5 w-5.5 shrink-0 rounded-md object-cover ring-1 ring-white/20"
+                />
+              ) : (
+                <ImageIcon className="ml-1 h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
+              )}
+              <label htmlFor="studio-top-scenery" className="sr-only">
+                Studio Scenery
+              </label>
+              <select
+                id="studio-top-scenery"
+                aria-label="Studio Scenery"
+                value={activeScenery}
+                onChange={(e) => onSelectScenery(e.target.value as SceneryId)}
+                className="max-w-[126px] cursor-pointer bg-transparent text-xs font-semibold text-slate-200 focus:outline-none"
+              >
+                {SCENERY_PRESETS.map((preset) => (
+                  <option
+                    key={preset.id}
+                    value={preset.id}
+                    className="bg-[#0f1628] text-slate-100"
+                  >
+                    {preset.id === 'default' ? 'Scenery: Default' : preset.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <button
             type="button"
             onClick={() => setSimOpen((s) => !s)}
@@ -1177,6 +1289,30 @@ export function IsometricBaseStudio({
                 startPanX: pan.x,
                 startPanY: pan.y,
               };
+              return;
+            }
+            if (e.button === 0 && !simOpen && tool === 'select') {
+              const tile = clientToTile(e.clientX, e.clientY);
+              if (tile) {
+                const hit = [...depthSortedBuildings]
+                  .reverse()
+                  .find(
+                    (b) =>
+                      tile.x >= b.x &&
+                      tile.x < b.x + b.width &&
+                      tile.y >= b.y &&
+                      tile.y < b.y + b.width,
+                  );
+                if (hit) {
+                  pendingDragRef.current = {
+                    building: hit,
+                    startClientX: e.clientX,
+                    startClientY: e.clientY,
+                    offsetTileX: tile.x - hit.x,
+                    offsetTileY: tile.y - hit.y,
+                  };
+                }
+              }
             }
           }}
           onPointerMove={(e) => {
@@ -1190,10 +1326,83 @@ export function IsometricBaseStudio({
               });
               return;
             }
-            setHoverTile(clientToTile(e.clientX, e.clientY));
+
+            const tile = clientToTile(e.clientX, e.clientY);
+
+            // Promote pending building pointerdown into live 3D drag after 5px movement
+            if (pendingDragRef.current && !buildingDrag) {
+              const dx = e.clientX - pendingDragRef.current.startClientX;
+              const dy = e.clientY - pendingDragRef.current.startClientY;
+              if (Math.hypot(dx, dy) > 5) {
+                const b = pendingDragRef.current.building;
+                const tx = tile
+                  ? Math.max(0, Math.min(gridN - b.width, tile.x - pendingDragRef.current.offsetTileX))
+                  : b.x;
+                const ty = tile
+                  ? Math.max(0, Math.min(gridN - b.width, tile.y - pendingDragRef.current.offsetTileY))
+                  : b.y;
+                const valid =
+                  isWithinBounds(tx, ty, b.width, gridN) &&
+                  !hasCollision(layout.buildings, tx, ty, b.width, b.uid);
+                setSelectedUid(b.uid);
+                suppressClickRef.current = true;
+                setBuildingDrag({
+                  uid: b.uid,
+                  itemId: b.itemId,
+                  level: b.level,
+                  width: b.width,
+                  origX: b.x,
+                  origY: b.y,
+                  targetX: tx,
+                  targetY: ty,
+                  valid,
+                });
+                return;
+              }
+            }
+
+            if (buildingDrag && tile) {
+              const offX = pendingDragRef.current?.offsetTileX ?? Math.floor(buildingDrag.width / 2);
+              const offY = pendingDragRef.current?.offsetTileY ?? Math.floor(buildingDrag.width / 2);
+              const tx = Math.max(0, Math.min(gridN - buildingDrag.width, tile.x - offX));
+              const ty = Math.max(0, Math.min(gridN - buildingDrag.width, tile.y - offY));
+              if (tx !== buildingDrag.targetX || ty !== buildingDrag.targetY) {
+                const valid =
+                  isWithinBounds(tx, ty, buildingDrag.width, gridN) &&
+                  !hasCollision(layout.buildings, tx, ty, buildingDrag.width, buildingDrag.uid);
+                setBuildingDrag((prev) => (prev ? { ...prev, targetX: tx, targetY: ty, valid } : null));
+              }
+              return;
+            }
+
+            setHoverTile(tile);
           }}
           onPointerUp={() => {
             dragStateRef.current.active = false;
+            if (buildingDrag) {
+              if (
+                buildingDrag.valid &&
+                (buildingDrag.targetX !== buildingDrag.origX ||
+                  buildingDrag.targetY !== buildingDrag.origY)
+              ) {
+                const moved = moveBuilding(
+                  layout,
+                  buildingDrag.uid,
+                  buildingDrag.targetX,
+                  buildingDrag.targetY,
+                );
+                if (moved.ok) commitLayoutChange(moved.layout);
+              } else if (!buildingDrag.valid) {
+                onNotice?.('Cannot drop there — space is occupied.');
+              }
+              setBuildingDrag(null);
+            }
+            pendingDragRef.current = null;
+          }}
+          onPointerCancel={() => {
+            dragStateRef.current.active = false;
+            setBuildingDrag(null);
+            pendingDragRef.current = null;
           }}
           onPointerLeave={() => {
             dragStateRef.current.active = false;
@@ -1226,7 +1435,7 @@ export function IsometricBaseStudio({
                 {getItem(dataset, selectedBuilding.itemId)?.name ?? 'Building'} (Lv{' '}
                 {selectedBuilding.level})
               </span>
-              <span className="text-slate-400">· tap any open tile to move</span>
+              <span className="text-slate-400">· drag to move or tap an open tile</span>
               <button
                 type="button"
                 onClick={() => {
@@ -1247,11 +1456,16 @@ export function IsometricBaseStudio({
             viewBox={`${vbMinX} ${vbMinY} ${vbW} ${vbH}`}
             preserveAspectRatio="xMidYMid meet"
             className={`h-full w-full ${
-              tool === 'pan' ? 'cursor-grab active:cursor-grabbing' : 'cursor-crosshair'
+              buildingDrag
+                ? 'cursor-grabbing'
+                : tool === 'pan'
+                  ? 'cursor-grab active:cursor-grabbing'
+                  : 'cursor-crosshair'
             }`}
             onClick={(e) => {
-              if (dragStateRef.current.moved) {
+              if (dragStateRef.current.moved || suppressClickRef.current) {
                 dragStateRef.current.moved = false;
+                suppressClickRef.current = false;
                 return;
               }
               const tile = clientToTile(e.clientX, e.clientY);
@@ -1264,8 +1478,8 @@ export function IsometricBaseStudio({
               {/* Outer diamond board base with subtle 3D slab edge */}
               <polygon
                 points={outerDiamondPoints}
-                fill="#0d1424"
-                stroke="rgba(45, 212, 191, 0.45)"
+                fill={sceneryPreset.thumbnailUrl ? 'rgba(13, 20, 36, 0.78)' : '#0d1424'}
+                stroke="rgba(45, 212, 191, 0.55)"
                 strokeWidth={1.6}
               />
 
@@ -1309,6 +1523,7 @@ export function IsometricBaseStudio({
                 const isWall = profile?.category === 'wall';
                 const isTrap = profile?.category === 'trap';
                 const isSelected = b.uid === selectedUid;
+                const isBeingDragged = buildingDrag?.uid === b.uid;
                 const corners = buildingFootprintCorners(b.x, b.y, b.width);
                 const top = corners[0];
                 const right = corners[1];
@@ -1341,14 +1556,15 @@ export function IsometricBaseStudio({
                     right,
                   ]);
                   return (
-                    <g key={b.uid}>
+                    <g key={b.uid} opacity={isBeingDragged ? 0.25 : 1}>
                       <polygon points={leftFace} fill="#475569" />
                       <polygon points={rightFace} fill="#334155" />
                       <polygon
                         points={topPts}
                         fill={isSelected ? '#fbbf24' : '#94a3b8'}
-                        stroke="#cbd5e1"
-                        strokeWidth={0.4}
+                        stroke={isBeingDragged ? '#fbbf24' : '#cbd5e1'}
+                        strokeDasharray={isBeingDragged ? '3 2' : undefined}
+                        strokeWidth={isBeingDragged ? 1 : 0.4}
                       />
                     </g>
                   );
@@ -1372,7 +1588,7 @@ export function IsometricBaseStudio({
                 const spriteSize = b.width * ISO_TILE_W * 0.96;
 
                 return (
-                  <g key={b.uid} opacity={isDestroyed ? 0.22 : 1}>
+                  <g key={b.uid} opacity={isDestroyed ? 0.22 : isBeingDragged ? 0.26 : 1}>
                     <polygon points={leftBevel} fill="rgba(15, 23, 42, 0.9)" />
                     <polygon points={rightBevel} fill="rgba(30, 41, 59, 0.9)" />
                     <polygon
@@ -1385,6 +1601,7 @@ export function IsometricBaseStudio({
                             : 'rgba(148, 163, 184, 0.14)'
                       }
                       stroke={isSelected ? '#f5b942' : 'rgba(148, 163, 184, 0.45)'}
+                      strokeDasharray={isBeingDragged ? '4 3' : undefined}
                       strokeWidth={isSelected ? 1.8 : 0.8}
                     />
                     {spriteUrl && (
@@ -1528,18 +1745,130 @@ export function IsometricBaseStudio({
               {/* Milestone 3 3D Isometric Attack Simulator Overlay */}
               {attackHook?.svgLayer}
 
-              {/* Live isometric placement ghost */}
-              {hoverGhost && (
-                <polygon
-                  points={cornersToSvgPoints(
-                    buildingFootprintCorners(hoverGhost.x, hoverGhost.y, hoverGhost.width),
-                  )}
-                  fill={hoverGhost.valid ? 'rgba(16, 185, 129, 0.30)' : 'rgba(244, 63, 94, 0.32)'}
-                  stroke={hoverGhost.valid ? '#34d399' : '#fb7185'}
-                  strokeWidth={1.8}
-                  pointerEvents="none"
-                />
-              )}
+              {/* Live multi-tile isometric wall-line preview */}
+              {wallPreviewTiles.length > 0 &&
+                wallPreviewTiles.map((wt, idx) => (
+                  <polygon
+                    key={`wp-${idx}`}
+                    points={cornersToSvgPoints(buildingFootprintCorners(wt.x, wt.y, 1))}
+                    fill={wt.valid ? 'rgba(52, 211, 153, 0.34)' : 'rgba(244, 63, 94, 0.36)'}
+                    stroke={wt.valid ? '#34d399' : '#fb7185'}
+                    strokeWidth={1.3}
+                    pointerEvents="none"
+                  />
+                ))}
+
+              {/* Live isometric placement ghost with real 3D sprite preview */}
+              {hoverGhost &&
+                (() => {
+                  const corners = buildingFootprintCorners(
+                    hoverGhost.x,
+                    hoverGhost.y,
+                    hoverGhost.width,
+                  );
+                  const top = corners[0];
+                  const right = corners[1];
+                  const bottom = corners[2];
+                  const left = corners[3];
+                  const cx = (left.sx + right.sx) / 2;
+                  const cy = (top.sy + bottom.sy) / 2;
+                  const dsItem = getItem(dataset, hoverGhost.itemId);
+                  const spriteUrl =
+                    !hoverGhost.isWall && dsItem
+                      ? getItemAssetUrl(dsItem, { level: hoverGhost.level })
+                      : null;
+                  const spriteSize = hoverGhost.width * ISO_TILE_W * 0.96;
+                  return (
+                    <g pointerEvents="none">
+                      <polygon
+                        points={cornersToSvgPoints(corners)}
+                        fill={
+                          hoverGhost.valid
+                            ? 'rgba(16, 185, 129, 0.30)'
+                            : 'rgba(244, 63, 94, 0.34)'
+                        }
+                        stroke={hoverGhost.valid ? '#34d399' : '#fb7185'}
+                        strokeWidth={1.8}
+                      />
+                      {spriteUrl && (
+                        <image
+                          href={spriteUrl}
+                          x={cx - spriteSize / 2}
+                          y={cy - spriteSize * 0.68}
+                          width={spriteSize}
+                          height={spriteSize}
+                          opacity={hoverGhost.valid ? 0.85 : 0.45}
+                          preserveAspectRatio="xMidYMid meet"
+                        />
+                      )}
+                    </g>
+                  );
+                })()}
+
+              {/* Live floating 3D dragged building following pointer in real time */}
+              {buildingDrag &&
+                (() => {
+                  const corners = buildingFootprintCorners(
+                    buildingDrag.targetX,
+                    buildingDrag.targetY,
+                    buildingDrag.width,
+                  );
+                  const top = corners[0];
+                  const right = corners[1];
+                  const bottom = corners[2];
+                  const left = corners[3];
+                  const cx = (left.sx + right.sx) / 2;
+                  const cy = (top.sy + bottom.sy) / 2;
+                  const profile = getCombatProfile(combat, buildingDrag.itemId);
+                  const isWall = profile?.category === 'wall';
+                  const dsItem = getItem(dataset, buildingDrag.itemId);
+                  const spriteUrl =
+                    !isWall && dsItem
+                      ? getItemAssetUrl(dsItem, { level: buildingDrag.level })
+                      : null;
+                  const spriteSize = buildingDrag.width * ISO_TILE_W * 0.98;
+                  const lift = 6;
+
+                  return (
+                    <g pointerEvents="none">
+                      {/* Ground footprint highlight */}
+                      <polygon
+                        points={cornersToSvgPoints(corners)}
+                        fill={
+                          buildingDrag.valid
+                            ? 'rgba(16, 185, 129, 0.32)'
+                            : 'rgba(244, 63, 94, 0.36)'
+                        }
+                        stroke={buildingDrag.valid ? '#34d399' : '#fb7185'}
+                        strokeWidth={2.2}
+                      />
+                      {isWall ? (
+                        <polygon
+                          points={cornersToSvgPoints([
+                            { sx: top.sx, sy: top.sy - 6 - lift },
+                            { sx: right.sx, sy: right.sy - 6 - lift },
+                            { sx: bottom.sx, sy: bottom.sy - 6 - lift },
+                            { sx: left.sx, sy: left.sy - 6 - lift },
+                          ])}
+                          fill={buildingDrag.valid ? '#34d399' : '#fb7185'}
+                          stroke="#ffffff"
+                          strokeWidth={0.8}
+                          opacity={0.9}
+                        />
+                      ) : spriteUrl ? (
+                        <image
+                          href={spriteUrl}
+                          x={cx - spriteSize / 2}
+                          y={cy - spriteSize * 0.64 - lift}
+                          width={spriteSize}
+                          height={spriteSize}
+                          opacity={buildingDrag.valid ? 0.96 : 0.55}
+                          preserveAspectRatio="xMidYMid meet"
+                        />
+                      ) : null}
+                    </g>
+                  );
+                })()}
             </g>
           </svg>
 
