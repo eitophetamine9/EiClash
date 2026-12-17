@@ -6,8 +6,10 @@ import {
   type BaseLayoutRecord,
   type Dataset,
   type DiscountSelection,
+  type HeroEquippedGear,
   type NotificationChannel,
   type NotificationEventKind,
+  type PlayerSnapshot,
   type Village,
   type VillageType,
 } from '@eiclashtracker/core';
@@ -32,6 +34,7 @@ import {
   type PublicShareRecord,
   type PublicUser,
   type PushSubscriptionRecord,
+  type RecordPlayerSnapshotInput,
   type SessionRecord,
   type SessionWithUser,
   type StoredUser,
@@ -1414,5 +1417,145 @@ export class PostgresRepository implements StoreRepository {
       cocLayoutUrl: r.coc_layout_url,
       updatedAt: toIso(r.updated_at),
     };
+  }
+
+  async recordPlayerSnapshot(input: RecordPlayerSnapshotInput): Promise<PlayerSnapshot | null> {
+    const day = input.recordedAt.toISOString().slice(0, 10);
+    interface SnapshotRow {
+      id: string;
+      village_id: string;
+      recorded_at: Date | string;
+      town_hall: number;
+      trophies: number;
+      best_trophies: number;
+      builder_base_trophies: number;
+      war_stars: number;
+      attack_wins: number;
+      defense_wins: number;
+      donations: number;
+      league_name: string | null;
+      active_super_troops: string[];
+      equipped_gear: HeroEquippedGear[];
+    }
+    const result = await this.pool.query<SnapshotRow>(
+      `
+        INSERT INTO player_snapshots (
+          id, user_id, village_id, recorded_day, recorded_at,
+          town_hall, trophies, best_trophies, builder_base_trophies,
+          war_stars, attack_wins, defense_wins, donations,
+          league_name, active_super_troops, equipped_gear
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::jsonb, $16::jsonb)
+        ON CONFLICT (user_id, village_id, recorded_day) DO UPDATE SET
+          recorded_at = EXCLUDED.recorded_at,
+          town_hall = EXCLUDED.town_hall,
+          trophies = EXCLUDED.trophies,
+          best_trophies = EXCLUDED.best_trophies,
+          builder_base_trophies = EXCLUDED.builder_base_trophies,
+          war_stars = EXCLUDED.war_stars,
+          attack_wins = EXCLUDED.attack_wins,
+          defense_wins = EXCLUDED.defense_wins,
+          donations = EXCLUDED.donations,
+          league_name = EXCLUDED.league_name,
+          active_super_troops = EXCLUDED.active_super_troops,
+          equipped_gear = EXCLUDED.equipped_gear
+        RETURNING
+          id, village_id, recorded_at, town_hall, trophies, best_trophies,
+          builder_base_trophies, war_stars, attack_wins, defense_wins,
+          donations, league_name, active_super_troops, equipped_gear
+      `,
+      [
+        input.id,
+        input.userId,
+        input.villageId,
+        day,
+        input.recordedAt,
+        input.townHall,
+        input.trophies,
+        input.bestTrophies,
+        input.builderBaseTrophies,
+        input.warStars,
+        input.attackWins,
+        input.defenseWins,
+        input.donations,
+        input.leagueName,
+        JSON.stringify(input.activeSuperTroops),
+        JSON.stringify(input.equippedGear),
+      ],
+    );
+    const r = result.rows[0];
+    if (!r) return null;
+    return {
+      id: r.id,
+      villageId: r.village_id,
+      recordedAt: toIso(r.recorded_at),
+      townHall: r.town_hall,
+      trophies: r.trophies,
+      bestTrophies: r.best_trophies,
+      builderBaseTrophies: r.builder_base_trophies,
+      warStars: r.war_stars,
+      attackWins: r.attack_wins,
+      defenseWins: r.defense_wins,
+      donations: r.donations,
+      leagueName: r.league_name,
+      activeSuperTroops: Array.isArray(r.active_super_troops) ? r.active_super_troops : [],
+      equippedGear: Array.isArray(r.equipped_gear) ? r.equipped_gear : [],
+    };
+  }
+
+  async listPlayerSnapshots(
+    userId: string,
+    villageId: string,
+    limit = 90,
+  ): Promise<PlayerSnapshot[]> {
+    interface SnapshotRow {
+      id: string;
+      village_id: string;
+      recorded_at: Date | string;
+      town_hall: number;
+      trophies: number;
+      best_trophies: number;
+      builder_base_trophies: number;
+      war_stars: number;
+      attack_wins: number;
+      defense_wins: number;
+      donations: number;
+      league_name: string | null;
+      active_super_troops: string[];
+      equipped_gear: HeroEquippedGear[];
+    }
+    const result = await this.pool.query<SnapshotRow>(
+      `
+        SELECT
+          id, village_id, recorded_at, town_hall, trophies, best_trophies,
+          builder_base_trophies, war_stars, attack_wins, defense_wins,
+          donations, league_name, active_super_troops, equipped_gear
+        FROM (
+          SELECT *
+          FROM player_snapshots
+          WHERE user_id = $1 AND village_id = $2
+          ORDER BY recorded_at DESC
+          LIMIT $3
+        ) recent
+        ORDER BY recorded_at ASC
+      `,
+      [userId, villageId, Math.max(1, Math.min(365, Math.trunc(limit)))],
+    );
+    return result.rows.map((r) => ({
+      id: r.id,
+      villageId: r.village_id,
+      recordedAt: toIso(r.recorded_at),
+      townHall: r.town_hall,
+      trophies: r.trophies,
+      bestTrophies: r.best_trophies,
+      builderBaseTrophies: r.builder_base_trophies,
+      warStars: r.war_stars,
+      attackWins: r.attack_wins,
+      defenseWins: r.defense_wins,
+      donations: r.donations,
+      leagueName: r.league_name,
+      activeSuperTroops: Array.isArray(r.active_super_troops) ? r.active_super_troops : [],
+      equippedGear: Array.isArray(r.equipped_gear) ? r.equipped_gear : [],
+    }));
   }
 }

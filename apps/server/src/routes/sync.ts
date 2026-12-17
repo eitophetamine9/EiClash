@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   computeNextPollAt,
   mergeApiPlayer,
@@ -130,6 +131,27 @@ export function registerSyncRoutes(app: FastifyInstance, deps: SyncRouteDeps): v
           const nextPoll = computeNextPollAt(mergedVillage, dataset, now);
           await repo.updatePollSchedule(user.id, villageId, nextPoll?.at ?? null, now, null);
 
+          if (mergedVillage.playerProfile) {
+            const p = mergedVillage.playerProfile;
+            await repo.recordPlayerSnapshot({
+              id: randomUUID(),
+              userId: user.id,
+              villageId,
+              recordedAt: new Date(now),
+              townHall: mergedVillage.townHall.value,
+              trophies: p.trophies ?? 0,
+              bestTrophies: p.bestTrophies ?? p.trophies ?? 0,
+              builderBaseTrophies: p.builderBaseTrophies ?? 0,
+              warStars: p.warStars ?? 0,
+              attackWins: p.attackWins ?? 0,
+              defenseWins: p.defenseWins ?? 0,
+              donations: p.donations ?? 0,
+              leagueName: p.league?.name ?? null,
+              activeSuperTroops: p.activeSuperTroops,
+              equippedGear: p.equippedGear,
+            });
+          }
+
           return reply.code(200).send({
             record,
             summary,
@@ -156,6 +178,28 @@ export function registerSyncRoutes(app: FastifyInstance, deps: SyncRouteDeps): v
           }
           throw err;
         }
+      },
+    );
+
+    protectedScope.get<{ Params: { villageId: string } }>(
+      '/api/villages/:villageId/snapshots',
+      async (request, reply) => {
+        const user = request.authUser!;
+        const resolved = await resolveUserVillageParam(repo, user.id, request.params.villageId);
+        if (!resolved.ok) {
+          return reply.code(400).send({
+            error: 'VALIDATION_ERROR',
+            message: 'Invalid villageId parameter.',
+          });
+        }
+        if (!resolved.record) {
+          return reply.code(404).send({
+            error: 'VILLAGE_NOT_FOUND',
+            message: 'Village not found.',
+          });
+        }
+        const snapshots = await repo.listPlayerSnapshots(user.id, resolved.villageId, 90);
+        return reply.code(200).send({ snapshots });
       },
     );
   });
