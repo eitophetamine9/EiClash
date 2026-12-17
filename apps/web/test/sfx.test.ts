@@ -3,8 +3,10 @@ import {
   SFX_CATALOG,
   SFX_STORAGE_KEY,
   isSfxMuted,
+  playBuildingSfx,
   playSfx,
   resetSfxThrottle,
+  resolveBuildingSfxUrl,
   setSfxMuted,
   shouldThrottleSfx,
   type SfxId,
@@ -28,6 +30,22 @@ describe('Clash of Clans SFX engine', () => {
     }
   });
 
+  it('maps buildings to their authentic Clash of Clans pickup and placement .ogg sound effects', () => {
+    expect(resolveBuildingSfxUrl('Cannon', 'place')).toContain('cannon_drop2.ogg');
+    expect(resolveBuildingSfxUrl('Cannon', 'pickup')).toContain('cannon_pickup3.ogg');
+    expect(resolveBuildingSfxUrl('Archer Tower', 'place')).toContain('archer_tower_place_02.ogg');
+    expect(resolveBuildingSfxUrl('Inferno Tower', 'place')).toContain('darktower_place_01.ogg');
+    expect(resolveBuildingSfxUrl('Monolith', 'place')).toContain('monolith_place_01.ogg');
+    expect(resolveBuildingSfxUrl('Town Hall', 'place')).toContain('town_hall_placing_04.ogg');
+    expect(resolveBuildingSfxUrl('Clan Castle', 'place')).toContain('alliance_build_drop_04.ogg');
+    expect(resolveBuildingSfxUrl('Gold Storage', 'place')).toContain('golden_haus_drop_02.ogg');
+    expect(resolveBuildingSfxUrl('Wall', 'place', 'wall')).toContain('wall_place_01.ogg');
+    expect(resolveBuildingSfxUrl('Hidden Tesla', 'place')).toContain('tesla_drop_09.ogg');
+
+    expect(playBuildingSfx('Inferno Tower', 'place', { muted: false, nowMs: 1000 })).toBe(true);
+    expect(playBuildingSfx('Inferno Tower', 'place', { muted: true, nowMs: 2000 })).toBe(false);
+  });
+
   it('persists and reads mute preference safely', () => {
     const map = new Map<string, string>();
     const storage = {
@@ -46,9 +64,9 @@ describe('Clash of Clans SFX engine', () => {
   });
 
   it('throttles rapid repeats within cooldownMs and respects muted flag', () => {
-    expect(shouldThrottleSfx('place', 1000)).toBe(false);
-    expect(shouldThrottleSfx('place', 1020)).toBe(true);
-    expect(shouldThrottleSfx('place', 1200)).toBe(false);
+    expect(shouldThrottleSfx('place', 75, 1000)).toBe(false);
+    expect(shouldThrottleSfx('place', 75, 1020)).toBe(true);
+    expect(shouldThrottleSfx('place', 75, 1200)).toBe(false);
 
     resetSfxThrottle();
     expect(playSfx('fireball', { muted: true, nowMs: 2000 })).toBe(false);
