@@ -21,6 +21,7 @@ import {
   Swords,
   Trash2,
   Trophy,
+  Users,
   X,
 } from 'lucide-react';
 import {
@@ -123,6 +124,9 @@ const ArmyComposer = lazy(() =>
 const BobChecklist = lazy(() =>
   import('./components/BobChecklist').then((m) => ({ default: m.BobChecklist })),
 );
+const ClanHub = lazy(() =>
+  import('./components/ClanHub').then((m) => ({ default: m.ClanHub })),
+);
 const InteractiveTutorial = lazy(() =>
   import('./components/InteractiveTutorial').then((m) => ({ default: m.InteractiveTutorial })),
 );
@@ -161,7 +165,7 @@ function LazyPanelFallback({ label = 'Loading…' }: { label?: string }) {
 }
 
 type SyncState = 'idle' | 'saving' | 'saved' | 'error';
-type DashboardTab = 'tracker' | 'advisor' | 'account' | 'army';
+type DashboardTab = 'tracker' | 'advisor' | 'account' | 'army' | 'clan';
 
 export default function App() {
   const [shareRoute, setShareRoute] = useState<ShareRoute | null>(() =>
@@ -1495,6 +1499,20 @@ export default function App() {
                   <Swords className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Army Composer</span>
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={dashboardTab === 'clan'}
+                  onClick={() => setDashboardTab('clan')}
+                  className={`inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors sm:min-h-[38px] ${
+                    dashboardTab === 'clan'
+                      ? 'bg-[var(--accent-primary)] text-[var(--text-on-primary)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Clan &amp; War</span>
+                </button>
               </div>
             </div>
 
@@ -1552,7 +1570,11 @@ export default function App() {
                   </Suspense>
                 )}
 
-                {dashboardTab === 'army' ? (
+                {dashboardTab === 'clan' ? (
+                  <Suspense fallback={<LazyPanelFallback label="Loading Clan & War Hub…" />}>
+                    <ClanHub village={activeVillage} />
+                  </Suspense>
+                ) : dashboardTab === 'army' ? (
                   <Suspense fallback={<LazyPanelFallback label="Loading Army Composer…" />}>
                     <ArmyComposer village={activeVillage} onNotice={setNotice} />
                   </Suspense>

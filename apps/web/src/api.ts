@@ -966,3 +966,96 @@ export async function sendVillagEirChat(
     fetchImpl,
   });
 }
+
+// ------------------------------------------------------------------ Clans ---
+
+export interface ClanMemberInfo {
+  tag: string;
+  name: string;
+  role: string;
+  townHallLevel: number;
+  expLevel: number;
+  trophies: number;
+  builderBaseTrophies: number;
+  clanRank: number;
+  donations: number;
+  donationsReceived: number;
+}
+
+export interface ClanProfileResponse {
+  clan: {
+    tag: string;
+    name: string;
+    description?: string;
+    clanLevel: number;
+    clanPoints: number;
+    warWins: number;
+    warWinStreak: number;
+    warTies?: number;
+    warLosses?: number;
+    isWarLogPublic: boolean;
+    members: number;
+    warLeague?: { id?: number; name: string };
+    badgeUrls?: { small?: string; medium?: string; large?: string };
+    memberList: ClanMemberInfo[];
+  };
+  cached: boolean;
+  cacheExpiresAt: number;
+}
+
+export interface ClanWarMemberInfo {
+  tag: string;
+  name: string;
+  townhallLevel: number;
+  mapPosition: number;
+  attacks?: { defenderTag: string; stars: number; destructionPercentage: number }[];
+}
+
+export interface ClanWarResponse {
+  war: {
+    state: string;
+    teamSize?: number;
+    attacksPerMember?: number;
+    clan?: {
+      tag: string;
+      name: string;
+      badgeUrls?: { small?: string; medium?: string };
+      clanLevel: number;
+      attacks: number;
+      stars: number;
+      destructionPercentage: number;
+      members?: ClanWarMemberInfo[];
+    };
+    opponent?: {
+      tag: string;
+      name: string;
+      badgeUrls?: { small?: string; medium?: string };
+      clanLevel: number;
+      attacks: number;
+      stars: number;
+      destructionPercentage: number;
+    };
+  } | null;
+  privateWarLog: boolean;
+  cached: boolean;
+}
+
+function cleanClanPathTag(rawTag: string): string {
+  return encodeURIComponent(rawTag.trim().replace(/^#/, ''));
+}
+
+export async function fetchClanProfile(
+  clanTag: string,
+  fetchImpl?: FetchLike,
+): Promise<ClanProfileResponse> {
+  return apiRequest<ClanProfileResponse>(`/api/clans/${cleanClanPathTag(clanTag)}`, { fetchImpl });
+}
+
+export async function fetchClanCurrentWar(
+  clanTag: string,
+  fetchImpl?: FetchLike,
+): Promise<ClanWarResponse> {
+  return apiRequest<ClanWarResponse>(`/api/clans/${cleanClanPathTag(clanTag)}/currentwar`, {
+    fetchImpl,
+  });
+}
