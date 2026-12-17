@@ -88,7 +88,7 @@ import {
   getTownHallAssetUrl,
 } from '../assets';
 import { SCENERY_PRESETS, getSceneryPreset, type SceneryId } from '../sceneries';
-import { isSfxMuted, playSfx, setSfxMuted } from '../sfx';
+import { isSfxMuted, playBuildingSfx, playSfx, setSfxMuted } from '../sfx';
 import { GameAsset } from './GameAsset';
 import { useIsometricAttackSim } from './IsometricAttackOverlay';
 import { QrCodeCard } from './QrCodeCanvas';
@@ -243,7 +243,20 @@ export function IsometricBaseStudio({
   const [shareModalOpen, setShareModalOpen] = useState<boolean>(false);
   const [simOpen, setSimOpen] = useState<boolean>(false);
   const [sfxMuted, setSfxMutedState] = useState<boolean>(() => isSfxMuted());
+  const [studioScenery, setStudioScenery] = useState<SceneryId>(activeScenery);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    setStudioScenery(activeScenery);
+  }, [activeScenery]);
+
+  const handleStudioSceneryChange = useCallback(
+    (nextId: SceneryId) => {
+      setStudioScenery(nextId);
+      onSelectScenery?.(nextId);
+    },
+    [onSelectScenery],
+  );
 
   const toggleSfxMute = useCallback(() => {
     setSfxMutedState((prev) => {
@@ -254,11 +267,23 @@ export function IsometricBaseStudio({
     });
   }, []);
 
+  const triggerBuildingSound = useCallback(
+    (itemId: number, action: 'pickup' | 'place') => {
+      const dsItem = getItem(dataset, itemId);
+      const profile = getCombatProfile(combat, itemId);
+      const name = dsItem?.name ?? profile?.name ?? 'Building';
+      const category = dsItem?.category ?? profile?.category;
+      playBuildingSfx(name, action, { category, muted: sfxMuted });
+    },
+    [dataset, combat, sfxMuted],
+  );
+
   const svgRef = useRef<SVGSVGElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const maxHall = dataset.maxHall[villageType];
-  const sceneryPreset = useMemo(() => getSceneryPreset(activeScenery), [activeScenery]);
+  const sceneryPreset = useMemo(() => getSceneryPreset(studioScenery), [studioScenery]);
+  const boardTheme = sceneryPreset.boardTheme;
 
   // Load saved layouts from cloud (if signed in + village loaded) or browser localStorage
   useEffect(() => {
@@ -576,7 +601,7 @@ export function IsometricBaseStudio({
         });
         if (res.ok) {
           commitLayoutChange(res.layout);
-          playSfx('wall', { muted: sfxMuted });
+          triggerBuildingSound(wallEntry.itemId, 'place');
         } else {
           playSfx('invalid', { muted: sfxMuted });
         }
@@ -593,7 +618,7 @@ export function IsometricBaseStudio({
         });
         if (drawn.placedCount > 0) {
           commitLayoutChange(drawn.layout);
-          playSfx('wall', { muted: sfxMuted });
+          triggerBuildingSound(wallEntry.itemId, 'place');
         } else {
           playSfx('invalid', { muted: sfxMuted });
         }
@@ -626,7 +651,7 @@ export function IsometricBaseStudio({
       });
       if (res.ok) {
         commitLayoutChange(res.layout);
-        playSfx('place', { muted: sfxMuted });
+        triggerBuildingSound(entry.itemId, 'place');
         setSelectedUid(res.placed?.uid ?? null);
         if (entry.remainingCount <= 1) {
           setPlacingItemId(null);
@@ -647,7 +672,7 @@ export function IsometricBaseStudio({
       );
     if (hit) {
       setSelectedUid(hit.uid === selectedUid ? null : hit.uid);
-      playSfx('pickup', { muted: sfxMuted });
+      triggerBuildingSound(hit.itemId, 'pickup');
       return;
     }
 
@@ -663,7 +688,7 @@ export function IsometricBaseStudio({
       const moved = moveBuilding(layout, selectedBuilding.uid, tx, ty);
       if (moved.ok) {
         commitLayoutChange(moved.layout);
-        playSfx('place', { muted: sfxMuted });
+        triggerBuildingSound(selectedBuilding.itemId, 'place');
       } else {
         playSfx('invalid', { muted: sfxMuted });
         onNotice?.(moved.error);
@@ -774,10 +799,38 @@ export function IsometricBaseStudio({
     return lines;
   }, [gridN]);
 
+  const outerDiamondCorners = useMemo(() => buildingFootprintCorners(0, 0, gridN), [gridN]);
   const outerDiamondPoints = useMemo(
-    () => cornersToSvgPoints(buildingFootprintCorners(0, 0, gridN)),
+    () => cornersToSvgPoints(outerDiamondCorners),
+    [outerDiamondCorners],
+  );
+  // Wider surrounding scenery island diamond (3-tile unbuildable scenery rim around the 44×44 grid)
+  const islandMargin = 3.5;
+  const islandCorners = useMemo(
+    () => buildingFootprintCorners(-islandMargin, -islandMargin, gridN + islandMargin * 2),
     [gridN],
   );
+  const islandPoints = useMemo(() => cornersToSvgPoints(islandCorners), [islandCorners]);
+  const islandSlabLeft = useMemo(() => {
+    const [, , bottom, left] = islandCorners;
+    const depth = 16;
+    return cornersToSvgPoints([
+      left,
+      bottom,
+      { sx: bottom.sx, sy: bottom.sy + depth },
+      { sx: left.sx, sy: left.sy + depth },
+    ]);
+  }, [islandCorners]);
+  const islandSlabRight = useMemo(() => {
+    const [, right, bottom] = islandCorners;
+    const depth = 16;
+    return cornersToSvgPoints([
+      right,
+      bottom,
+      { sx: bottom.sx, sy: bottom.sy + depth },
+      { sx: right.sx, sy: right.sy + depth },
+    ]);
+  }, [islandCorners]);
 
   // Hover placement ghost validation + live 3D sprite metadata
   const hoverGhost = useMemo(() => {
@@ -944,6 +997,7 @@ export function IsometricBaseStudio({
               setSelectedUid(null);
               setWallAnchor(null);
               setMobilePaletteOpen(false);
+              triggerBuildingSound(wallEntry.itemId, 'pickup');
             }}
             className={`mt-2.5 flex w-full cursor-pointer items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-40 ${
               tool === 'wall'
@@ -1019,6 +1073,7 @@ export function IsometricBaseStudio({
                       setPlacingItemId(entry.itemId);
                       setTool('place');
                       setMobilePaletteOpen(false);
+                      triggerBuildingSound(entry.itemId, 'pickup');
                     }}
                     className={`flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                       active
@@ -1231,45 +1286,43 @@ export function IsometricBaseStudio({
 
         {/* Right studio actions */}
         <div className="flex items-center gap-1.5">
-          {onSelectScenery && (
-            <div
-              className="hidden items-center gap-1.5 rounded-xl border border-slate-700/80 bg-[#12192b] py-1 pr-2 pl-1.5 md:flex"
-              title="Switch Official Clash of Clans Scenery"
+          <div
+            className="flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-[#12192b] py-1 pr-1.5 pl-1.5 sm:pr-2"
+            title="Switch Official Clash of Clans Scenery"
+          >
+            {sceneryPreset.thumbnailUrl ? (
+              <img
+                src={sceneryPreset.thumbnailUrl}
+                alt=""
+                width={22}
+                height={22}
+                aria-hidden="true"
+                className="h-5.5 w-5.5 shrink-0 rounded-md object-cover ring-1 ring-white/20"
+              />
+            ) : (
+              <ImageIcon className="ml-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
+            )}
+            <label htmlFor="studio-top-scenery" className="sr-only">
+              Studio Scenery
+            </label>
+            <select
+              id="studio-top-scenery"
+              aria-label="Studio Scenery"
+              value={studioScenery}
+              onChange={(e) => handleStudioSceneryChange(e.target.value as SceneryId)}
+              className="max-w-[84px] cursor-pointer bg-transparent text-xs font-semibold text-slate-200 focus:outline-none sm:max-w-[130px]"
             >
-              {sceneryPreset.thumbnailUrl ? (
-                <img
-                  src={sceneryPreset.thumbnailUrl}
-                  alt=""
-                  width={22}
-                  height={22}
-                  aria-hidden="true"
-                  className="h-5.5 w-5.5 shrink-0 rounded-md object-cover ring-1 ring-white/20"
-                />
-              ) : (
-                <ImageIcon className="ml-1 h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
-              )}
-              <label htmlFor="studio-top-scenery" className="sr-only">
-                Studio Scenery
-              </label>
-              <select
-                id="studio-top-scenery"
-                aria-label="Studio Scenery"
-                value={activeScenery}
-                onChange={(e) => onSelectScenery(e.target.value as SceneryId)}
-                className="max-w-[126px] cursor-pointer bg-transparent text-xs font-semibold text-slate-200 focus:outline-none"
-              >
-                {SCENERY_PRESETS.map((preset) => (
-                  <option
-                    key={preset.id}
-                    value={preset.id}
-                    className="bg-[#0f1628] text-slate-100"
-                  >
-                    {preset.id === 'default' ? 'Scenery: Default' : preset.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+              {SCENERY_PRESETS.map((preset) => (
+                <option
+                  key={preset.id}
+                  value={preset.id}
+                  className="bg-[#0f1628] text-slate-100"
+                >
+                  {preset.id === 'default' ? 'Scenery: Default' : preset.name}
+                </option>
+              ))}
+            </select>
+          </div>
 
           <button
             type="button"
@@ -1395,7 +1448,7 @@ export function IsometricBaseStudio({
                   !hasCollision(layout.buildings, tx, ty, b.width, b.uid);
                 setSelectedUid(b.uid);
                 suppressClickRef.current = true;
-                playSfx('pickup', { muted: sfxMuted });
+                triggerBuildingSound(b.itemId, 'pickup');
                 setBuildingDrag({
                   uid: b.uid,
                   itemId: b.itemId,
@@ -1443,7 +1496,7 @@ export function IsometricBaseStudio({
                 );
                 if (moved.ok) {
                   commitLayoutChange(moved.layout);
-                  playSfx('place', { muted: sfxMuted });
+                  triggerBuildingSound(buildingDrag.itemId, 'place');
                 }
               } else if (!buildingDrag.valid) {
                 playSfx('invalid', { muted: sfxMuted });
@@ -1527,18 +1580,57 @@ export function IsometricBaseStudio({
               if (tile) handleTileTap(tile);
             }}
           >
+            <defs>
+              <clipPath id="studio-island-clip">
+                <polygon points={islandPoints} />
+              </clipPath>
+              <clipPath id="studio-board-clip">
+                <polygon points={outerDiamondPoints} />
+              </clipPath>
+            </defs>
+
             <g
               transform={`translate(${pan.x} ${pan.y}) translate(0 ${boardH / 2}) scale(${zoom}) translate(0 ${-boardH / 2})`}
             >
-              {/* Outer diamond board base with subtle 3D slab edge */}
+              {/* 3D isometric slab bevel under the entire village island */}
+              <polygon points={islandSlabLeft} fill={boardTheme.slabLeft} />
+              <polygon points={islandSlabRight} fill={boardTheme.slabRight} />
+
+              {/* Outer scenery island rim (surrounding unbuildable grass/snow/lava/obsidian) */}
               <polygon
-                points={outerDiamondPoints}
-                fill={sceneryPreset.thumbnailUrl ? 'rgba(13, 20, 36, 0.78)' : '#0d1424'}
-                stroke="rgba(45, 212, 191, 0.55)"
-                strokeWidth={1.6}
+                points={islandPoints}
+                fill={boardTheme.outerTrim}
+                stroke={boardTheme.borderStroke}
+                strokeOpacity={0.45}
+                strokeWidth={1.2}
               />
 
-              {/* 44×44 Isometric gridlines */}
+              {/* Official Clash of Clans Scenery artwork mapped directly onto the island & main grid */}
+              {sceneryPreset.thumbnailUrl && (
+                <g clipPath="url(#studio-island-clip)" pointerEvents="none">
+                  <image
+                    href={sceneryPreset.thumbnailUrl}
+                    x={-halfBoardW - islandMargin * ISO_TILE_W}
+                    y={-islandMargin * ISO_TILE_H}
+                    width={(gridN + islandMargin * 2) * ISO_TILE_W}
+                    height={(gridN + islandMargin * 2) * ISO_TILE_H}
+                    preserveAspectRatio="xMidYMid slice"
+                    opacity={boardTheme.textureOpacity}
+                  />
+                  {/* Subtle dark edge shade on the outer unbuildable rim so the 44×44 playfield pops */}
+                  <polygon points={islandPoints} fill="rgba(5, 8, 16, 0.28)" />
+                </g>
+              )}
+
+              {/* 44×44 Buildable Diamond Ground Plane with scenery tint */}
+              <polygon
+                points={outerDiamondPoints}
+                fill={sceneryPreset.thumbnailUrl ? boardTheme.boardTint : boardTheme.boardFallback}
+                stroke={boardTheme.borderStroke}
+                strokeWidth={1.8}
+              />
+
+              {/* 44×44 Isometric gridlines styled for high contrast on the active scenery */}
               {gridLines.map((ln, idx) => (
                 <line
                   key={idx}
@@ -1546,8 +1638,8 @@ export function IsometricBaseStudio({
                   y1={ln.y1}
                   x2={ln.x2}
                   y2={ln.y2}
-                  stroke={ln.major ? 'rgba(148, 163, 184, 0.22)' : 'rgba(148, 163, 184, 0.09)'}
-                  strokeWidth={ln.major ? 0.9 : 0.6}
+                  stroke={ln.major ? boardTheme.gridMajor : boardTheme.gridMinor}
+                  strokeWidth={ln.major ? 0.95 : 0.6}
                   pointerEvents="none"
                 />
               ))}

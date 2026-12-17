@@ -17,6 +17,27 @@ export type SceneryId =
   | 'hog_mountain_scenery'
   | 'anime_scenery';
 
+export interface SceneryBoardTheme {
+  /** Wider surrounding rim diamond color (outer unbuildable meadow/cliff/lava/snow). */
+  outerTrim: string;
+  /** Translucent tint laid over the clipped official scenery texture inside the 44×44 grid. */
+  boardTint: string;
+  /** Solid fallback fill when no scenery image is active. */
+  boardFallback: string;
+  /** Minor 1-tile gridline stroke. */
+  gridMinor: string;
+  /** Major 4-tile gridline stroke. */
+  gridMajor: string;
+  /** Perimeter outline of the 44×44 buildable diamond. */
+  borderStroke: string;
+  /** Left 3D beveled cliff/slab edge under the diamond board. */
+  slabLeft: string;
+  /** Right 3D beveled cliff/slab edge under the diamond board. */
+  slabRight: string;
+  /** Opacity of the official scenery artwork rendered directly inside the main grid (0–1). */
+  textureOpacity: number;
+}
+
 export interface SceneryPreset {
   id: SceneryId;
   name: string;
@@ -25,6 +46,8 @@ export interface SceneryPreset {
   thumbnailUrl: string | null;
   iconUrl: string | null;
   swatch: string;
+  /** Terrain colors & grid styling applied directly to the 44×44 Base Builder diamond grid. */
+  boardTheme: SceneryBoardTheme;
   /** Optional CSS variable overrides harmonizing borders/accents/scrim with the official scenery. */
   cssVars?: Record<string, string>;
 }
@@ -41,10 +64,21 @@ export const SCENERY_PRESETS: SceneryPreset[] = [
     id: 'default',
     name: 'Default',
     mode: 'both',
-    tagline: 'Clean theme backdrop (no scenery image)',
+    tagline: 'Clean tactical dark grid (no scenery image)',
     thumbnailUrl: null,
     iconUrl: null,
     swatch: '#a855f7',
+    boardTheme: {
+      outerTrim: '#0a101d',
+      boardTint: 'rgba(13, 20, 36, 0)',
+      boardFallback: '#0d1424',
+      gridMinor: 'rgba(148, 163, 184, 0.11)',
+      gridMajor: 'rgba(148, 163, 184, 0.26)',
+      borderStroke: 'rgba(45, 212, 191, 0.55)',
+      slabLeft: '#0a1120',
+      slabRight: '#152038',
+      textureOpacity: 0,
+    },
   },
   // --- Official Dark Mode Sceneries ---
   {
@@ -54,6 +88,17 @@ export const SCENERY_PRESETS: SceneryPreset[] = [
     tagline: 'Obsidian cliffs & moonlit steel',
     ...sceneryUrls('shadow_scenery'),
     swatch: '#64748b',
+    boardTheme: {
+      outerTrim: '#141926',
+      boardTint: 'rgba(15, 20, 34, 0.38)',
+      boardFallback: '#1a2030',
+      gridMinor: 'rgba(203, 213, 225, 0.18)',
+      gridMajor: 'rgba(226, 232, 240, 0.36)',
+      borderStroke: 'rgba(148, 163, 184, 0.72)',
+      slabLeft: '#0f131f',
+      slabRight: '#242c40',
+      textureOpacity: 0.92,
+    },
     cssVars: {
       '--scenery-scrim': 'rgba(8, 10, 18, 0.78)',
       '--accent-primary': '#94a3b8',
@@ -68,6 +113,17 @@ export const SCENERY_PRESETS: SceneryPreset[] = [
     tagline: 'Medieval twilight & torchlight gold',
     ...sceneryUrls('dark_ages_scenery'),
     swatch: '#d97706',
+    boardTheme: {
+      outerTrim: '#1e261b',
+      boardTint: 'rgba(26, 30, 18, 0.34)',
+      boardFallback: '#283220',
+      gridMinor: 'rgba(253, 230, 138, 0.18)',
+      gridMajor: 'rgba(251, 191, 36, 0.38)',
+      borderStroke: 'rgba(245, 158, 11, 0.75)',
+      slabLeft: '#1b2016',
+      slabRight: '#333b28',
+      textureOpacity: 0.92,
+    },
     cssVars: {
       '--scenery-scrim': 'rgba(14, 10, 18, 0.77)',
       '--accent-primary': '#fbbf24',
@@ -82,6 +138,17 @@ export const SCENERY_PRESETS: SceneryPreset[] = [
     tagline: 'Neon gridlines, cyan & synth magenta',
     ...sceneryUrls('cyber_scenery'),
     swatch: '#06b6d4',
+    boardTheme: {
+      outerTrim: '#091128',
+      boardTint: 'rgba(8, 15, 36, 0.38)',
+      boardFallback: '#0d193a',
+      gridMinor: 'rgba(34, 211, 238, 0.22)',
+      gridMajor: 'rgba(34, 211, 238, 0.48)',
+      borderStroke: 'rgba(34, 211, 238, 0.85)',
+      slabLeft: '#08122b',
+      slabRight: '#152954',
+      textureOpacity: 0.92,
+    },
     cssVars: {
       '--scenery-scrim': 'rgba(7, 10, 22, 0.78)',
       '--accent-primary': '#22d3ee',
@@ -96,6 +163,17 @@ export const SCENERY_PRESETS: SceneryPreset[] = [
     tagline: 'Astral nebula & starlight violet',
     ...sceneryUrls('cosmic_scenery'),
     swatch: '#818cf8',
+    boardTheme: {
+      outerTrim: '#140f30',
+      boardTint: 'rgba(24, 16, 56, 0.34)',
+      boardFallback: '#1d1542',
+      gridMinor: 'rgba(196, 181, 253, 0.20)',
+      gridMajor: 'rgba(167, 139, 250, 0.44)',
+      borderStroke: 'rgba(167, 139, 250, 0.82)',
+      slabLeft: '#120d2c',
+      slabRight: '#2a1f5c',
+      textureOpacity: 0.94,
+    },
     cssVars: {
       '--scenery-scrim': 'rgba(10, 8, 24, 0.76)',
       '--accent-primary': '#a78bfa',
@@ -110,6 +188,17 @@ export const SCENERY_PRESETS: SceneryPreset[] = [
     tagline: 'Haunted plum & jack-o-lantern amber',
     ...sceneryUrls('pumpkin_graveyard'),
     swatch: '#f97316',
+    boardTheme: {
+      outerTrim: '#142420',
+      boardTint: 'rgba(18, 30, 28, 0.32)',
+      boardFallback: '#1c2f2a',
+      gridMinor: 'rgba(253, 186, 116, 0.18)',
+      gridMajor: 'rgba(251, 146, 60, 0.42)',
+      borderStroke: 'rgba(249, 115, 22, 0.80)',
+      slabLeft: '#131d1c',
+      slabRight: '#263834',
+      textureOpacity: 0.94,
+    },
     cssVars: {
       '--scenery-scrim': 'rgba(16, 9, 22, 0.78)',
       '--accent-primary': '#fb923c',
@@ -124,6 +213,17 @@ export const SCENERY_PRESETS: SceneryPreset[] = [
     tagline: 'Volcanic obsidian & molten ember',
     ...sceneryUrls('inferno_war_base_scenery'),
     swatch: '#ef4444',
+    boardTheme: {
+      outerTrim: '#2b120d',
+      boardTint: 'rgba(42, 14, 10, 0.30)',
+      boardFallback: '#361610',
+      gridMinor: 'rgba(252, 165, 165, 0.18)',
+      gridMajor: 'rgba(248, 113, 113, 0.42)',
+      borderStroke: 'rgba(239, 68, 68, 0.85)',
+      slabLeft: '#260d09',
+      slabRight: '#471b12',
+      textureOpacity: 0.94,
+    },
     cssVars: {
       '--scenery-scrim': 'rgba(18, 8, 10, 0.80)',
       '--accent-primary': '#f87171',
@@ -139,6 +239,17 @@ export const SCENERY_PRESETS: SceneryPreset[] = [
     tagline: 'Sunlit emerald grass & village gold',
     ...sceneryUrls('classic_scenery'),
     swatch: '#16a34a',
+    boardTheme: {
+      outerTrim: '#356125',
+      boardTint: 'rgba(54, 104, 34, 0.24)',
+      boardFallback: '#487f31',
+      gridMinor: 'rgba(255, 255, 255, 0.22)',
+      gridMajor: 'rgba(254, 240, 138, 0.45)',
+      borderStroke: 'rgba(250, 204, 21, 0.85)',
+      slabLeft: '#2d4f1e',
+      slabRight: '#4e7535',
+      textureOpacity: 0.95,
+    },
     cssVars: {
       '--scenery-scrim': 'rgba(250, 246, 238, 0.82)',
     },
@@ -150,6 +261,17 @@ export const SCENERY_PRESETS: SceneryPreset[] = [
     tagline: 'Alpine snowfields & glacier sky',
     ...sceneryUrls('epic_winter_scenery'),
     swatch: '#0284c7',
+    boardTheme: {
+      outerTrim: '#8cb3d9',
+      boardTint: 'rgba(204, 228, 248, 0.22)',
+      boardFallback: '#c8def2',
+      gridMinor: 'rgba(15, 23, 42, 0.18)',
+      gridMajor: 'rgba(3, 105, 161, 0.42)',
+      borderStroke: 'rgba(56, 189, 248, 0.92)',
+      slabLeft: '#5f87b0',
+      slabRight: '#85add4',
+      textureOpacity: 0.95,
+    },
     cssVars: {
       '--scenery-scrim': 'rgba(244, 249, 255, 0.84)',
       '--accent-primary': '#0284c7',
@@ -164,6 +286,17 @@ export const SCENERY_PRESETS: SceneryPreset[] = [
     tagline: 'Arcane crystals & gilded clouds',
     ...sceneryUrls('magic_scenery'),
     swatch: '#9333ea',
+    boardTheme: {
+      outerTrim: '#2e5746',
+      boardTint: 'rgba(48, 28, 84, 0.24)',
+      boardFallback: '#3c6b56',
+      gridMinor: 'rgba(243, 232, 255, 0.22)',
+      gridMajor: 'rgba(233, 213, 255, 0.48)',
+      borderStroke: 'rgba(192, 132, 252, 0.88)',
+      slabLeft: '#263f38',
+      slabRight: '#446b5c',
+      textureOpacity: 0.95,
+    },
     cssVars: {
       '--scenery-scrim': 'rgba(250, 246, 255, 0.84)',
       '--accent-primary': '#7e22ce',
@@ -178,6 +311,17 @@ export const SCENERY_PRESETS: SceneryPreset[] = [
     tagline: 'Golden sunrise peaks & jade pines',
     ...sceneryUrls('hog_mountain_scenery'),
     swatch: '#d97706',
+    boardTheme: {
+      outerTrim: '#4d6127',
+      boardTint: 'rgba(72, 86, 32, 0.24)',
+      boardFallback: '#5e7830',
+      gridMinor: 'rgba(255, 251, 235, 0.22)',
+      gridMajor: 'rgba(253, 224, 71, 0.46)',
+      borderStroke: 'rgba(251, 191, 36, 0.88)',
+      slabLeft: '#3e4d1e',
+      slabRight: '#6b7e34',
+      textureOpacity: 0.95,
+    },
     cssVars: {
       '--scenery-scrim': 'rgba(253, 248, 238, 0.83)',
     },
@@ -189,6 +333,17 @@ export const SCENERY_PRESETS: SceneryPreset[] = [
     tagline: 'Vibrant sky-blue & sakura bloom',
     ...sceneryUrls('anime_scenery'),
     swatch: '#db2777',
+    boardTheme: {
+      outerTrim: '#487f39',
+      boardTint: 'rgba(66, 122, 54, 0.20)',
+      boardFallback: '#5a9946',
+      gridMinor: 'rgba(255, 255, 255, 0.24)',
+      gridMajor: 'rgba(249, 168, 212, 0.52)',
+      borderStroke: 'rgba(244, 114, 182, 0.90)',
+      slabLeft: '#3a662d',
+      slabRight: '#629c4c',
+      textureOpacity: 0.95,
+    },
     cssVars: {
       '--scenery-scrim': 'rgba(255, 247, 252, 0.84)',
       '--accent-primary': '#be185d',
