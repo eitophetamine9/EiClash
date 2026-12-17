@@ -30,6 +30,8 @@ import {
   Swords,
   Trash2,
   Undo2,
+  Volume2,
+  VolumeX,
   Wand2,
   Wrench,
   X,
@@ -86,6 +88,7 @@ import {
   getTownHallAssetUrl,
 } from '../assets';
 import { SCENERY_PRESETS, getSceneryPreset, type SceneryId } from '../sceneries';
+import { isSfxMuted, playSfx, setSfxMuted } from '../sfx';
 import { GameAsset } from './GameAsset';
 import { useIsometricAttackSim } from './IsometricAttackOverlay';
 import { QrCodeCard } from './QrCodeCanvas';
@@ -239,7 +242,17 @@ export function IsometricBaseStudio({
   const [toolsMenuOpen, setToolsMenuOpen] = useState<boolean>(false);
   const [shareModalOpen, setShareModalOpen] = useState<boolean>(false);
   const [simOpen, setSimOpen] = useState<boolean>(false);
+  const [sfxMuted, setSfxMutedState] = useState<boolean>(() => isSfxMuted());
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const toggleSfxMute = useCallback(() => {
+    setSfxMutedState((prev) => {
+      const next = !prev;
+      setSfxMuted(next);
+      if (!next) playSfx('pickup', { muted: false });
+      return next;
+    });
+  }, []);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -404,8 +417,12 @@ export function IsometricBaseStudio({
   }, [activeRecord]);
 
   // Integrated Milestone 3 3D Isometric Attack Simulator (built-in + optional custom override)
-  const builtInAttack = useIsometricAttackSim(layout, combat, simOpen && !renderAttackOverlay, () =>
-    setSimOpen(false),
+  const builtInAttack = useIsometricAttackSim(
+    layout,
+    combat,
+    simOpen && !renderAttackOverlay,
+    () => setSimOpen(false),
+    sfxMuted,
   );
   const attackHook = useMemo(() => {
     if (!simOpen) return null;
@@ -537,6 +554,7 @@ export function IsometricBaseStudio({
         );
       if (hit) {
         commitLayoutChange(removeBuilding(layout, hit.uid));
+        playSfx('erase', { muted: sfxMuted });
         if (selectedUid === hit.uid) setSelectedUid(null);
       }
       return;
@@ -556,7 +574,12 @@ export function IsometricBaseStudio({
           x: tile.x,
           y: tile.y,
         });
-        if (res.ok) commitLayoutChange(res.layout);
+        if (res.ok) {
+          commitLayoutChange(res.layout);
+          playSfx('wall', { muted: sfxMuted });
+        } else {
+          playSfx('invalid', { muted: sfxMuted });
+        }
         setWallAnchor(tile);
       } else {
         const drawn = placeWallLine(layout, combat, {
@@ -568,7 +591,12 @@ export function IsometricBaseStudio({
           level: wallEntry.defaultLevel,
           maxWalls: wallEntry.remainingCount,
         });
-        if (drawn.placedCount > 0) commitLayoutChange(drawn.layout);
+        if (drawn.placedCount > 0) {
+          commitLayoutChange(drawn.layout);
+          playSfx('wall', { muted: sfxMuted });
+        } else {
+          playSfx('invalid', { muted: sfxMuted });
+        }
         setWallAnchor(null);
       }
       return;
@@ -598,12 +626,14 @@ export function IsometricBaseStudio({
       });
       if (res.ok) {
         commitLayoutChange(res.layout);
+        playSfx('place', { muted: sfxMuted });
         setSelectedUid(res.placed?.uid ?? null);
         if (entry.remainingCount <= 1) {
           setPlacingItemId(null);
           setTool('select');
         }
       } else {
+        playSfx('invalid', { muted: sfxMuted });
         onNotice?.(res.error);
       }
       return;
@@ -617,6 +647,7 @@ export function IsometricBaseStudio({
       );
     if (hit) {
       setSelectedUid(hit.uid === selectedUid ? null : hit.uid);
+      playSfx('pickup', { muted: sfxMuted });
       return;
     }
 
@@ -632,7 +663,9 @@ export function IsometricBaseStudio({
       const moved = moveBuilding(layout, selectedBuilding.uid, tx, ty);
       if (moved.ok) {
         commitLayoutChange(moved.layout);
+        playSfx('place', { muted: sfxMuted });
       } else {
+        playSfx('invalid', { muted: sfxMuted });
         onNotice?.(moved.error);
       }
     }
@@ -669,6 +702,7 @@ export function IsometricBaseStudio({
         saveStudioLayouts(storageScope, nextList);
         setActiveLayoutId(saved.id);
         setDirty(false);
+        playSfx('save', { muted: sfxMuted });
         onNotice?.(`Saved "${saved.name}" to your account.`);
       } else {
         const localId = activeLayoutId ?? `local-${Date.now()}`;
@@ -688,6 +722,7 @@ export function IsometricBaseStudio({
         saveStudioLayouts(storageScope, nextList);
         setActiveLayoutId(localId);
         setDirty(false);
+        playSfx('save', { muted: sfxMuted });
         onNotice?.(`Saved "${rec.name}" locally in this browser.`);
       }
     } catch {
@@ -1238,6 +1273,20 @@ export function IsometricBaseStudio({
 
           <button
             type="button"
+            onClick={toggleSfxMute}
+            aria-label={sfxMuted ? 'Unmute sound effects' : 'Mute sound effects'}
+            title={sfxMuted ? 'Unmute SFX' : 'Mute SFX'}
+            className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border transition-colors ${
+              sfxMuted
+                ? 'border-slate-700/80 bg-[#12192b] text-slate-400 hover:text-white'
+                : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+            }`}
+          >
+            {sfxMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+          </button>
+
+          <button
+            type="button"
             onClick={() => setSimOpen((s) => !s)}
             className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-bold transition-colors ${
               simOpen
@@ -1346,6 +1395,7 @@ export function IsometricBaseStudio({
                   !hasCollision(layout.buildings, tx, ty, b.width, b.uid);
                 setSelectedUid(b.uid);
                 suppressClickRef.current = true;
+                playSfx('pickup', { muted: sfxMuted });
                 setBuildingDrag({
                   uid: b.uid,
                   itemId: b.itemId,
@@ -1391,8 +1441,12 @@ export function IsometricBaseStudio({
                   buildingDrag.targetX,
                   buildingDrag.targetY,
                 );
-                if (moved.ok) commitLayoutChange(moved.layout);
+                if (moved.ok) {
+                  commitLayoutChange(moved.layout);
+                  playSfx('place', { muted: sfxMuted });
+                }
               } else if (!buildingDrag.valid) {
+                playSfx('invalid', { muted: sfxMuted });
                 onNotice?.('Cannot drop there — space is occupied.');
               }
               setBuildingDrag(null);
@@ -1440,6 +1494,7 @@ export function IsometricBaseStudio({
                 type="button"
                 onClick={() => {
                   commitLayoutChange(removeBuilding(layout, selectedBuilding.uid));
+                  playSfx('erase', { muted: sfxMuted });
                   setSelectedUid(null);
                 }}
                 className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-rose-500/20 px-2 py-1 text-[11px] font-bold text-rose-300 hover:bg-rose-500 hover:text-white"
