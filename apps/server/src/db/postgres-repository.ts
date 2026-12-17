@@ -30,6 +30,7 @@ import {
   type NotificationDeliveryRecord,
   type NotificationPreferencesRecord,
   type NotificationUserTarget,
+  type PublicBaseLayoutFilter,
   type PublicBaseLayoutShareRecord,
   type PublicShareRecord,
   type PublicUser,
@@ -1253,11 +1254,14 @@ export class PostgresRepository implements StoreRepository {
       layout_json: BaseLayoutData;
       coc_layout_url: string | null;
       share_token: string | null;
+      is_public: boolean;
+      tags: string[];
+      clone_count: number;
       updated_at: Date | string;
     }
     const result = await this.pool.query<BaseLayoutRow>(
       `
-        SELECT id, village_id, name, category, village_type, layout_json, coc_layout_url, share_token, updated_at
+        SELECT id, village_id, name, category, village_type, layout_json, coc_layout_url, share_token, is_public, tags, clone_count, updated_at
         FROM base_layouts
         WHERE user_id = $1 AND village_id = $2
         ORDER BY updated_at DESC, id ASC
@@ -1273,6 +1277,9 @@ export class PostgresRepository implements StoreRepository {
       layout: r.layout_json,
       cocLayoutUrl: r.coc_layout_url,
       shareToken: r.share_token,
+      isPublic: Boolean(r.is_public),
+      tags: Array.isArray(r.tags) ? r.tags : [],
+      cloneCount: r.clone_count ?? 0,
       updatedAt: toIso(r.updated_at),
     }));
   }
@@ -1291,11 +1298,14 @@ export class PostgresRepository implements StoreRepository {
       layout_json: BaseLayoutData;
       coc_layout_url: string | null;
       share_token: string | null;
+      is_public: boolean;
+      tags: string[];
+      clone_count: number;
       updated_at: Date | string;
     }
     const result = await this.pool.query<BaseLayoutRow>(
       `
-        SELECT id, village_id, name, category, village_type, layout_json, coc_layout_url, share_token, updated_at
+        SELECT id, village_id, name, category, village_type, layout_json, coc_layout_url, share_token, is_public, tags, clone_count, updated_at
         FROM base_layouts
         WHERE id = $1 AND user_id = $2 AND village_id = $3
         LIMIT 1
@@ -1313,6 +1323,9 @@ export class PostgresRepository implements StoreRepository {
       layout: r.layout_json,
       cocLayoutUrl: r.coc_layout_url,
       shareToken: r.share_token,
+      isPublic: Boolean(r.is_public),
+      tags: Array.isArray(r.tags) ? r.tags : [],
+      cloneCount: r.clone_count ?? 0,
       updatedAt: toIso(r.updated_at),
     };
   }
@@ -1327,6 +1340,9 @@ export class PostgresRepository implements StoreRepository {
       layout_json: BaseLayoutData;
       coc_layout_url: string | null;
       share_token: string | null;
+      is_public: boolean;
+      tags: string[];
+      clone_count: number;
       updated_at: Date | string;
     }
     const villageExists = await this.pool.query(
@@ -1338,9 +1354,9 @@ export class PostgresRepository implements StoreRepository {
     const result = await this.pool.query<BaseLayoutRow>(
       `
         INSERT INTO base_layouts (
-          id, user_id, village_id, name, category, village_type, layout_json, coc_layout_url, share_token, updated_at
+          id, user_id, village_id, name, category, village_type, layout_json, coc_layout_url, share_token, is_public, tags, updated_at
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, NOW())
+        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11::jsonb, NOW())
         ON CONFLICT (id) DO UPDATE
           SET name = EXCLUDED.name,
               category = EXCLUDED.category,
@@ -1348,9 +1364,11 @@ export class PostgresRepository implements StoreRepository {
               layout_json = EXCLUDED.layout_json,
               coc_layout_url = EXCLUDED.coc_layout_url,
               share_token = COALESCE(base_layouts.share_token, EXCLUDED.share_token),
+              is_public = EXCLUDED.is_public,
+              tags = EXCLUDED.tags,
               updated_at = NOW()
         WHERE base_layouts.user_id = $2 AND base_layouts.village_id = $3
-        RETURNING id, village_id, name, category, village_type, layout_json, coc_layout_url, share_token, updated_at
+        RETURNING id, village_id, name, category, village_type, layout_json, coc_layout_url, share_token, is_public, tags, clone_count, updated_at
       `,
       [
         input.id,
@@ -1362,6 +1380,8 @@ export class PostgresRepository implements StoreRepository {
         JSON.stringify(input.layout),
         input.cocLayoutUrl,
         input.shareToken,
+        Boolean(input.isPublic),
+        JSON.stringify(input.tags ?? []),
       ],
     );
     const r = result.rows[0];
@@ -1375,6 +1395,9 @@ export class PostgresRepository implements StoreRepository {
       layout: r.layout_json,
       cocLayoutUrl: r.coc_layout_url,
       shareToken: r.share_token,
+      isPublic: Boolean(r.is_public),
+      tags: Array.isArray(r.tags) ? r.tags : [],
+      cloneCount: r.clone_count ?? 0,
       updatedAt: toIso(r.updated_at),
     };
   }
@@ -1395,11 +1418,13 @@ export class PostgresRepository implements StoreRepository {
       village_type: VillageType;
       layout_json: BaseLayoutData;
       coc_layout_url: string | null;
+      tags: string[];
+      clone_count: number;
       updated_at: Date | string;
     }
     const result = await this.pool.query<PublicLayoutRow>(
       `
-        SELECT share_token, name, category, village_type, layout_json, coc_layout_url, updated_at
+        SELECT share_token, name, category, village_type, layout_json, coc_layout_url, tags, clone_count, updated_at
         FROM base_layouts
         WHERE share_token = $1
         LIMIT 1
@@ -1415,6 +1440,96 @@ export class PostgresRepository implements StoreRepository {
       villageType: r.village_type,
       layout: r.layout_json,
       cocLayoutUrl: r.coc_layout_url,
+      tags: Array.isArray(r.tags) ? r.tags : [],
+      cloneCount: r.clone_count ?? 0,
+      updatedAt: toIso(r.updated_at),
+    };
+  }
+
+  async listPublicBaseLayouts(
+    filter: PublicBaseLayoutFilter = {},
+  ): Promise<PublicBaseLayoutShareRecord[]> {
+    interface PublicLayoutRow {
+      share_token: string;
+      name: string;
+      category: BaseLayoutCategory;
+      village_type: VillageType;
+      layout_json: BaseLayoutData;
+      coc_layout_url: string | null;
+      tags: string[];
+      clone_count: number;
+      updated_at: Date | string;
+    }
+    const clauses: string[] = ['is_public = TRUE', 'share_token IS NOT NULL'];
+    const params: unknown[] = [];
+    if (filter.villageType) {
+      params.push(filter.villageType);
+      clauses.push(`village_type = $${params.length}`);
+    }
+    if (filter.category) {
+      params.push(filter.category);
+      clauses.push(`category = $${params.length}`);
+    }
+    if (filter.townHallLevel) {
+      params.push(filter.townHallLevel);
+      clauses.push(`(layout_json->>'townHallLevel')::int = $${params.length}`);
+    }
+    params.push(Math.max(1, Math.min(60, Math.trunc(filter.limit ?? 30))));
+    const result = await this.pool.query<PublicLayoutRow>(
+      `
+        SELECT share_token, name, category, village_type, layout_json, coc_layout_url, tags, clone_count, updated_at
+        FROM base_layouts
+        WHERE ${clauses.join(' AND ')}
+        ORDER BY clone_count DESC, updated_at DESC
+        LIMIT $${params.length}
+      `,
+      params,
+    );
+    return result.rows.map((r) => ({
+      token: r.share_token,
+      name: r.name,
+      category: r.category,
+      villageType: r.village_type,
+      layout: r.layout_json,
+      cocLayoutUrl: r.coc_layout_url,
+      tags: Array.isArray(r.tags) ? r.tags : [],
+      cloneCount: r.clone_count ?? 0,
+      updatedAt: toIso(r.updated_at),
+    }));
+  }
+
+  async incrementPublicLayoutCloneCount(token: string): Promise<PublicBaseLayoutShareRecord | null> {
+    interface PublicLayoutRow {
+      share_token: string;
+      name: string;
+      category: BaseLayoutCategory;
+      village_type: VillageType;
+      layout_json: BaseLayoutData;
+      coc_layout_url: string | null;
+      tags: string[];
+      clone_count: number;
+      updated_at: Date | string;
+    }
+    const result = await this.pool.query<PublicLayoutRow>(
+      `
+        UPDATE base_layouts
+        SET clone_count = clone_count + 1
+        WHERE share_token = $1 AND is_public = TRUE
+        RETURNING share_token, name, category, village_type, layout_json, coc_layout_url, tags, clone_count, updated_at
+      `,
+      [token],
+    );
+    const r = result.rows[0];
+    if (!r) return null;
+    return {
+      token: r.share_token,
+      name: r.name,
+      category: r.category,
+      villageType: r.village_type,
+      layout: r.layout_json,
+      cocLayoutUrl: r.coc_layout_url,
+      tags: Array.isArray(r.tags) ? r.tags : [],
+      cloneCount: r.clone_count ?? 0,
       updatedAt: toIso(r.updated_at),
     };
   }

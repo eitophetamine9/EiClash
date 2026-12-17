@@ -26,6 +26,8 @@ function validateLayoutPayload(body: unknown):
       villageType: VillageType;
       layout: BaseLayoutData;
       cocLayoutUrl: string | null;
+      isPublic: boolean;
+      tags: string[];
     }
   | { ok: false; error: string } {
   if (!body || typeof body !== 'object') {
@@ -69,6 +71,14 @@ function validateLayoutPayload(body: unknown):
     cocLayoutUrl = check.parsed.url;
   }
 
+  const isPublic = b.isPublic === true;
+  const tags: string[] = Array.isArray(b.tags)
+    ? b.tags
+        .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
+        .map((t) => t.trim().toLowerCase().slice(0, 24))
+        .slice(0, 5)
+    : [];
+
   return {
     ok: true,
     name,
@@ -84,6 +94,8 @@ function validateLayoutPayload(body: unknown):
       buildings: layout.buildings,
     },
     cocLayoutUrl,
+    isPublic,
+    tags,
   };
 }
 
@@ -111,6 +123,47 @@ export function registerLayoutRoutes(
     }
     return reply.code(200).send(found);
   });
+
+  // Public opt-in Community Base Gallery browse endpoint
+  app.get<{
+    Querystring: { villageType?: string; th?: string; category?: string; limit?: string };
+  }>('/api/layouts/public', async (request, reply) => {
+    const q = request.query ?? {};
+    const villageType = VALID_VILLAGE_TYPES.has(q.villageType as VillageType)
+      ? (q.villageType as VillageType)
+      : undefined;
+    const category = VALID_CATEGORIES.has(q.category as BaseLayoutCategory)
+      ? (q.category as BaseLayoutCategory)
+      : undefined;
+    const thNum = q.th ? Number.parseInt(q.th, 10) : NaN;
+    const townHallLevel = Number.isFinite(thNum) && thNum >= 1 && thNum <= 25 ? thNum : undefined;
+    const limNum = q.limit ? Number.parseInt(q.limit, 10) : NaN;
+    const limit = Number.isFinite(limNum) && limNum >= 1 ? Math.min(60, limNum) : 30;
+
+    const layouts = await repo.listPublicBaseLayouts({
+      villageType,
+      category,
+      townHallLevel,
+      limit,
+    });
+    return reply.code(200).send({ layouts });
+  });
+
+  // Record a community base clone into a user's Studio
+  app.post<{ Params: { token: string } }>(
+    '/api/layouts/public/:token/clone',
+    async (request, reply) => {
+      const token = request.params.token?.trim();
+      if (!token || token.length > 128) {
+        return reply.code(404).send({ error: 'NOT_FOUND', message: 'Public layout not found.' });
+      }
+      const updated = await repo.incrementPublicLayoutCloneCount(token);
+      if (!updated) {
+        return reply.code(404).send({ error: 'NOT_FOUND', message: 'Public layout not found.' });
+      }
+      return reply.code(200).send({ layout: updated });
+    },
+  );
 
   // Authenticated CRUD endpoints for a user's saved village layouts
   app.register(async (protectedScope) => {
@@ -171,6 +224,8 @@ export function registerLayoutRoutes(
           layout: parsed.layout,
           cocLayoutUrl: parsed.cocLayoutUrl,
           shareToken: generateLayoutShareToken(),
+          isPublic: parsed.isPublic,
+          tags: parsed.tags,
         });
         if (!created) {
           return reply.code(404).send({
@@ -220,6 +275,8 @@ export function registerLayoutRoutes(
           layout: parsed.layout,
           cocLayoutUrl: parsed.cocLayoutUrl,
           shareToken: generateLayoutShareToken(),
+          isPublic: parsed.isPublic,
+          tags: parsed.tags,
         });
         if (!saved) {
           return reply.code(404).send({

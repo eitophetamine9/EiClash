@@ -24,6 +24,7 @@ import {
   type NotificationDeliveryRecord,
   type NotificationPreferencesRecord,
   type NotificationUserTarget,
+  type PublicBaseLayoutFilter,
   type PublicBaseLayoutShareRecord,
   type PublicShareRecord,
   type PublicUser,
@@ -613,7 +614,10 @@ export class MemoryRepository implements StoreRepository {
       villageType: input.villageType,
       layout: structuredClone(input.layout),
       cocLayoutUrl: input.cocLayoutUrl,
-      shareToken: input.shareToken ?? existing?.record.shareToken ?? null,
+      shareToken: existing?.record.shareToken ?? input.shareToken ?? null,
+      isPublic: input.isPublic ?? existing?.record.isPublic ?? false,
+      tags: input.tags ? [...input.tags] : existing?.record.tags ?? [],
+      cloneCount: existing?.record.cloneCount ?? 0,
       updatedAt: new Date().toISOString(),
     };
     this.baseLayouts.set(input.id, { userId: input.userId, record });
@@ -636,6 +640,54 @@ export class MemoryRepository implements StoreRepository {
           villageType: entry.record.villageType,
           layout: structuredClone(entry.record.layout),
           cocLayoutUrl: entry.record.cocLayoutUrl,
+          tags: [...(entry.record.tags ?? [])],
+          cloneCount: entry.record.cloneCount ?? 0,
+          updatedAt: entry.record.updatedAt,
+        };
+      }
+    }
+    return null;
+  }
+
+  async listPublicBaseLayouts(
+    filter: PublicBaseLayoutFilter = {},
+  ): Promise<PublicBaseLayoutShareRecord[]> {
+    const out: PublicBaseLayoutShareRecord[] = [];
+    for (const entry of this.baseLayouts.values()) {
+      const r = entry.record;
+      if (!r.isPublic || !r.shareToken) continue;
+      if (filter.villageType && r.villageType !== filter.villageType) continue;
+      if (filter.category && r.category !== filter.category) continue;
+      if (filter.townHallLevel && r.layout.townHallLevel !== filter.townHallLevel) continue;
+      out.push({
+        token: r.shareToken,
+        name: r.name,
+        category: r.category,
+        villageType: r.villageType,
+        layout: structuredClone(r.layout),
+        cocLayoutUrl: r.cocLayoutUrl,
+        tags: [...(r.tags ?? [])],
+        cloneCount: r.cloneCount ?? 0,
+        updatedAt: r.updatedAt,
+      });
+    }
+    out.sort((a, b) => (b.cloneCount ?? 0) - (a.cloneCount ?? 0) || Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+    return out.slice(0, filter.limit ?? 30);
+  }
+
+  async incrementPublicLayoutCloneCount(token: string): Promise<PublicBaseLayoutShareRecord | null> {
+    for (const entry of this.baseLayouts.values()) {
+      if (entry.record.shareToken === token && entry.record.isPublic) {
+        entry.record.cloneCount = (entry.record.cloneCount ?? 0) + 1;
+        return {
+          token,
+          name: entry.record.name,
+          category: entry.record.category,
+          villageType: entry.record.villageType,
+          layout: structuredClone(entry.record.layout),
+          cocLayoutUrl: entry.record.cocLayoutUrl,
+          tags: [...(entry.record.tags ?? [])],
+          cloneCount: entry.record.cloneCount,
           updatedAt: entry.record.updatedAt,
         };
       }

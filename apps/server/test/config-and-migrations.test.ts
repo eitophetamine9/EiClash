@@ -93,6 +93,7 @@ describe('SQL migration runner', () => {
       '004_share_links.sql',
       '005_base_layouts.sql',
       '006_player_snapshots.sql',
+      '007_public_layouts.sql',
     ]);
     expect(executed).toContain('BEGIN');
     expect(executed).toContain('COMMIT');
