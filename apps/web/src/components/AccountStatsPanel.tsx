@@ -499,8 +499,9 @@ export function AccountStatsPanel({
           )}
 
           <p className="mt-3 text-[11px] text-[var(--text-muted)]">
-            Supercell’s official API does not expose past battle logs — use the Army Composer (coming
-            in Milestone 3) to log your favorite War &amp; Farming armies.
+            Supercell’s official API does not expose past battle logs — use the{' '}
+            <strong className="text-[var(--text-primary)]">Army Composer</strong> tab to save &amp;
+            log your most-used War and Farming armies, Heroes, and Pets.
           </p>
         </div>
       </div>
