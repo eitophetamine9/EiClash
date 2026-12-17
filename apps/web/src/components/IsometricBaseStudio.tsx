@@ -13,6 +13,7 @@ import {
   FolderOpen,
   Grid3X3,
   Hand,
+  Image as ImageIcon,
   Link2,
   Maximize2,
   MousePointer2,
@@ -84,7 +85,7 @@ import {
   getItemAssetUrl,
   getTownHallAssetUrl,
 } from '../assets';
-import { getSceneryPreset, type SceneryId } from '../sceneries';
+import { SCENERY_PRESETS, getSceneryPreset, type SceneryId } from '../sceneries';
 import { GameAsset } from './GameAsset';
 import { useIsometricAttackSim } from './IsometricAttackOverlay';
 import { QrCodeCard } from './QrCodeCanvas';
@@ -131,6 +132,7 @@ export interface IsometricBaseStudioProps {
   combat: CombatDataset;
   isSignedIn: boolean;
   activeScenery?: SceneryId;
+  onSelectScenery?: (sceneryId: SceneryId) => void;
   onExit: () => void;
   onNotice?: (message: string) => void;
   /** Optional Milestone 3 attack simulation slot rendered on top of the 3D isometric canvas. */
@@ -154,6 +156,7 @@ export function IsometricBaseStudio({
   combat,
   isSignedIn,
   activeScenery = 'default',
+  onSelectScenery,
   onExit,
   onNotice,
   renderAttackOverlay,
@@ -1033,13 +1036,23 @@ export function IsometricBaseStudio({
       aria-label="EiClash 3D Isometric Base Builder Studio"
       className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-[#090d16] text-slate-100 select-none"
     >
-      {/* Optional subtle official scenery ambiance behind the dark tactical studio */}
+      {/* Official Clash of Clans scenery backdrop behind the 3D tactical studio */}
       {sceneryPreset.thumbnailUrl && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 -z-10 bg-cover bg-center opacity-20 blur-[3px]"
-          style={{ backgroundImage: `url("${sceneryPreset.thumbnailUrl}")` }}
-        />
+        <>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 -z-10 bg-cover bg-center opacity-50 transition-all duration-300"
+            style={{ backgroundImage: `url("${sceneryPreset.thumbnailUrl}")` }}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 -z-10"
+            style={{
+              background:
+                'radial-gradient(circle at 46% 52%, rgba(9, 13, 22, 0.35) 0%, rgba(9, 13, 22, 0.82) 78%)',
+            }}
+          />
+        </>
       )}
 
       {/* TOP STUDIO BAR (Goofy Goblins style) */}
@@ -1183,6 +1196,46 @@ export function IsometricBaseStudio({
 
         {/* Right studio actions */}
         <div className="flex items-center gap-1.5">
+          {onSelectScenery && (
+            <div
+              className="hidden items-center gap-1.5 rounded-xl border border-slate-700/80 bg-[#12192b] py-1 pr-2 pl-1.5 md:flex"
+              title="Switch Official Clash of Clans Scenery"
+            >
+              {sceneryPreset.thumbnailUrl ? (
+                <img
+                  src={sceneryPreset.thumbnailUrl}
+                  alt=""
+                  width={22}
+                  height={22}
+                  aria-hidden="true"
+                  className="h-5.5 w-5.5 shrink-0 rounded-md object-cover ring-1 ring-white/20"
+                />
+              ) : (
+                <ImageIcon className="ml-1 h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
+              )}
+              <label htmlFor="studio-top-scenery" className="sr-only">
+                Studio Scenery
+              </label>
+              <select
+                id="studio-top-scenery"
+                aria-label="Studio Scenery"
+                value={activeScenery}
+                onChange={(e) => onSelectScenery(e.target.value as SceneryId)}
+                className="max-w-[126px] cursor-pointer bg-transparent text-xs font-semibold text-slate-200 focus:outline-none"
+              >
+                {SCENERY_PRESETS.map((preset) => (
+                  <option
+                    key={preset.id}
+                    value={preset.id}
+                    className="bg-[#0f1628] text-slate-100"
+                  >
+                    {preset.id === 'default' ? 'Scenery: Default' : preset.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <button
             type="button"
             onClick={() => setSimOpen((s) => !s)}
@@ -1425,8 +1478,8 @@ export function IsometricBaseStudio({
               {/* Outer diamond board base with subtle 3D slab edge */}
               <polygon
                 points={outerDiamondPoints}
-                fill="#0d1424"
-                stroke="rgba(45, 212, 191, 0.45)"
+                fill={sceneryPreset.thumbnailUrl ? 'rgba(13, 20, 36, 0.78)' : '#0d1424'}
+                stroke="rgba(45, 212, 191, 0.55)"
                 strokeWidth={1.6}
               />
 
