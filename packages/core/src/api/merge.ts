@@ -7,7 +7,7 @@
 // equipment — matched BY NAME and tagged `source: 'api'`.
 // ============================================================================
 
-import type { ActiveUpgrade, Category, Dataset, DatasetItem, HistoryEntry, ItemGroup, Sourced, Village, VillageType } from '../types';
+import type { ActiveUpgrade, Category, Dataset, DatasetItem, HeroEquippedGear, HistoryEntry, ItemGroup, PlayerProfileStats, Sourced, Village, VillageType } from '../types';
 import { BUILDER_HALL_ID, TOWN_HALL_ID, getItem } from '../dataset';
 import { compactGroups } from '../export/parse';
 import { HISTORY_LIMIT } from '../upgrades';
@@ -212,6 +212,83 @@ export function mergeApiPlayer(village: Village, apiPlayer: ApiPlayerPayload, da
     }
   }
 
+  // ---- 5. extract rank, clan, active hero equipment & super troops profile
+  const equippedGear: HeroEquippedGear[] = [];
+  for (const h of Array.isArray(apiPlayer.heroes) ? apiPlayer.heroes : []) {
+    if (h.village !== 'home' || !Array.isArray(h.equipment) || h.equipment.length === 0) continue;
+    equippedGear.push({
+      heroName: h.name,
+      heroLevel: h.level,
+      equipment: h.equipment.map((eq) => ({
+        name: eq.name,
+        level: eq.level,
+        maxLevel: eq.maxLevel,
+      })),
+    });
+  }
+  const activeSuperTroops: string[] = [];
+  for (const t of Array.isArray(apiPlayer.troops) ? apiPlayer.troops : []) {
+    if (t.superTroopIsActive && !activeSuperTroops.includes(t.name)) {
+      activeSuperTroops.push(t.name);
+    }
+  }
+  const playerProfile: PlayerProfileStats = {
+    syncedAt: now,
+    ...(apiPlayer.expLevel !== undefined ? { expLevel: apiPlayer.expLevel } : {}),
+    ...(apiPlayer.trophies !== undefined ? { trophies: apiPlayer.trophies } : {}),
+    ...(apiPlayer.bestTrophies !== undefined ? { bestTrophies: apiPlayer.bestTrophies } : {}),
+    ...(apiPlayer.builderBaseTrophies !== undefined ? { builderBaseTrophies: apiPlayer.builderBaseTrophies } : {}),
+    ...(apiPlayer.bestBuilderBaseTrophies !== undefined ? { bestBuilderBaseTrophies: apiPlayer.bestBuilderBaseTrophies } : {}),
+    ...(apiPlayer.warStars !== undefined ? { warStars: apiPlayer.warStars } : {}),
+    ...(apiPlayer.attackWins !== undefined ? { attackWins: apiPlayer.attackWins } : {}),
+    ...(apiPlayer.defenseWins !== undefined ? { defenseWins: apiPlayer.defenseWins } : {}),
+    ...(apiPlayer.donations !== undefined ? { donations: apiPlayer.donations } : {}),
+    ...(apiPlayer.donationsReceived !== undefined ? { donationsReceived: apiPlayer.donationsReceived } : {}),
+    ...(apiPlayer.league
+      ? {
+          league: {
+            id: apiPlayer.league.id,
+            name: apiPlayer.league.name,
+            iconUrl: apiPlayer.league.iconUrls?.medium ?? apiPlayer.league.iconUrls?.small ?? apiPlayer.league.iconUrls?.tiny,
+          },
+        }
+      : {}),
+    ...(apiPlayer.builderBaseLeague
+      ? {
+          builderBaseLeague: {
+            id: apiPlayer.builderBaseLeague.id,
+            name: apiPlayer.builderBaseLeague.name,
+            iconUrl: apiPlayer.builderBaseLeague.iconUrls?.medium ?? apiPlayer.builderBaseLeague.iconUrls?.small,
+          },
+        }
+      : {}),
+    ...(apiPlayer.legendStatistics?.legendTrophies !== undefined
+      ? { legendTrophies: apiPlayer.legendStatistics.legendTrophies }
+      : {}),
+    ...(apiPlayer.legendStatistics?.currentSeason?.rank !== undefined
+      ? { legendCurrentSeasonRank: apiPlayer.legendStatistics.currentSeason.rank }
+      : {}),
+    ...(apiPlayer.legendStatistics?.currentSeason?.trophies !== undefined
+      ? { legendCurrentSeasonTrophies: apiPlayer.legendStatistics.currentSeason.trophies }
+      : {}),
+    ...(apiPlayer.legendStatistics?.bestSeason?.trophies !== undefined
+      ? { legendBestSeasonTrophies: apiPlayer.legendStatistics.bestSeason.trophies }
+      : {}),
+    ...(apiPlayer.clan
+      ? {
+          clan: {
+            tag: normalizeTag(apiPlayer.clan.tag) ?? apiPlayer.clan.tag,
+            name: apiPlayer.clan.name,
+            clanLevel: apiPlayer.clan.clanLevel,
+            badgeUrl: apiPlayer.clan.badgeUrls?.medium ?? apiPlayer.clan.badgeUrls?.small ?? apiPlayer.clan.badgeUrls?.large,
+            role: apiPlayer.role,
+          },
+        }
+      : {}),
+    equippedGear,
+    activeSuperTroops,
+  };
+
   const tag = village.tag ?? normalizeTag(apiPlayer.tag) ?? undefined;
   const next: Village = {
     ...village,
@@ -222,6 +299,7 @@ export function mergeApiPlayer(village: Village, apiPlayer: ApiPlayerPayload, da
     groups: compactGroups(groups, upgrades),
     upgrades,
     history: [...village.history, ...history].slice(-HISTORY_LIMIT),
+    playerProfile,
     lastApiSyncAt: now,
   };
   delete next.lastApiError;

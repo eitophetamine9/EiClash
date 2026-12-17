@@ -208,6 +208,66 @@ export interface HistoryEntry {
   detail?: string;
 }
 
+export interface PlayerLeagueInfo {
+  id?: number;
+  name: string;
+  iconUrl?: string;
+}
+
+export interface PlayerClanInfo {
+  tag: string;
+  name: string;
+  clanLevel?: number;
+  badgeUrl?: string;
+  role?: string;
+}
+
+export interface HeroEquippedGear {
+  heroName: string;
+  heroLevel: number;
+  equipment: { name: string; level: number; maxLevel: number }[];
+}
+
+export interface PlayerProfileStats {
+  syncedAt: number;
+  expLevel?: number;
+  trophies?: number;
+  bestTrophies?: number;
+  builderBaseTrophies?: number;
+  bestBuilderBaseTrophies?: number;
+  warStars?: number;
+  attackWins?: number;
+  defenseWins?: number;
+  donations?: number;
+  donationsReceived?: number;
+  league?: PlayerLeagueInfo;
+  builderBaseLeague?: PlayerLeagueInfo;
+  legendTrophies?: number;
+  legendCurrentSeasonRank?: number;
+  legendCurrentSeasonTrophies?: number;
+  legendBestSeasonTrophies?: number;
+  clan?: PlayerClanInfo;
+  equippedGear: HeroEquippedGear[];
+  activeSuperTroops: string[];
+}
+
+export interface PlayerSnapshot {
+  id: string;
+  villageId: string;
+  recordedAt: string;
+  townHall: number;
+  trophies: number;
+  bestTrophies: number;
+  builderBaseTrophies: number;
+  warStars: number;
+  attackWins: number;
+  defenseWins: number;
+  donations: number;
+  leagueName: string | null;
+  activeSuperTroops: string[];
+  equippedGear: HeroEquippedGear[];
+}
+
 export interface HelperAssignments {
   /** Active Home Village builder/hero upgrade id assigned to the Builder's Apprentice. */
   builderApprenticeUpgradeId?: string | null;
@@ -241,6 +301,8 @@ export interface Village {
   boosts?: Record<string, number>;
   /** Active Helper Hut assignments (Builder's Apprentice & Lab Assistant). */
   helperAssignments?: HelperAssignments;
+  /** Latest player rank, clan, equipped gear & super-troop profile from the official API. */
+  playerProfile?: PlayerProfileStats;
   /** Epoch ms of the last successful official-API sync (server-owned). */
   lastApiSyncAt?: number;
   /** Error code/message from the last failed official-API sync, cleared on success (server-owned). */

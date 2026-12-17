@@ -8,8 +8,10 @@ import {
   type BaseLayoutRecord,
   type Dataset,
   type DiscountSelection,
+  type HeroEquippedGear,
   type NotificationChannel,
   type NotificationEventKind,
+  type PlayerSnapshot,
   type Village,
   type VillageType,
 } from '@eiclashtracker/core';
@@ -288,6 +290,24 @@ export function shouldOverwriteVillage(
   return incomingRecency > existingRecency;
 }
 
+export interface RecordPlayerSnapshotInput {
+  id: string;
+  userId: string;
+  villageId: string;
+  recordedAt: Date;
+  townHall: number;
+  trophies: number;
+  bestTrophies: number;
+  builderBaseTrophies: number;
+  warStars: number;
+  attackWins: number;
+  defenseWins: number;
+  donations: number;
+  leagueName: string | null;
+  activeSuperTroops: string[];
+  equippedGear: HeroEquippedGear[];
+}
+
 export interface StoreRepository {
   readonly kind: 'postgres' | 'memory';
 
@@ -379,4 +399,10 @@ export interface StoreRepository {
 
   /** Public read-only lookup of a shared base layout by share token. */
   getBaseLayoutByShareToken(token: string): Promise<PublicBaseLayoutShareRecord | null>;
+
+  /** Upserts today's daily rank/stats snapshot for a village. */
+  recordPlayerSnapshot(input: RecordPlayerSnapshotInput): Promise<PlayerSnapshot | null>;
+
+  /** Lists historical rank/stats snapshots for a village (oldest to newest). */
+  listPlayerSnapshots(userId: string, villageId: string, limit?: number): Promise<PlayerSnapshot[]>;
 }

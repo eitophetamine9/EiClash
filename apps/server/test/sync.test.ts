@@ -177,6 +177,11 @@ describe('Phase 3 sync routes and background poller', () => {
           name: 'Chief Main',
           townHallLevel: 16,
           builderHallLevel: 10,
+          trophies: 5210,
+          bestTrophies: 5600,
+          builderBaseTrophies: 3800,
+          warStars: 1200,
+          league: { id: 29000022, name: 'Legend League' },
           heroes: [{ name: 'Barbarian King', level: 90, maxLevel: 95, village: 'home' }],
           troops: [{ name: 'Barbarian', level: 10, maxLevel: 12, village: 'home' }],
           spells: [],
@@ -242,6 +247,19 @@ describe('Phase 3 sync routes and background poller', () => {
       expect(res2.statusCode).toBe(200);
       expect(res2.json<{ cached: boolean }>().cached).toBe(true);
       expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      // Daily rank snapshot is recorded and served via GET /api/villages/:villageId/snapshots
+      const snapRes = await app.inject({
+        method: 'GET',
+        url: `/api/villages/${encodeURIComponent(v.id)}/snapshots`,
+        headers: { cookie },
+      });
+      expect(snapRes.statusCode).toBe(200);
+      const snapBody = snapRes.json<{ snapshots: { trophies: number; warStars: number; leagueName: string }[] }>();
+      expect(snapBody.snapshots).toHaveLength(1);
+      expect(snapBody.snapshots[0]?.trophies).toBe(5210);
+      expect(snapBody.snapshots[0]?.warStars).toBe(1200);
+      expect(snapBody.snapshots[0]?.leagueName).toBe('Legend League');
     } finally {
       await app.close();
     }

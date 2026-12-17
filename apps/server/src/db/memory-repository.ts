@@ -4,6 +4,7 @@ import {
   type BaseLayoutRecord,
   type Dataset,
   type DiscountSelection,
+  type PlayerSnapshot,
   type Village,
 } from '@eiclashtracker/core';
 import {
@@ -27,6 +28,7 @@ import {
   type PublicShareRecord,
   type PublicUser,
   type PushSubscriptionRecord,
+  type RecordPlayerSnapshotInput,
   type SessionRecord,
   type SessionWithUser,
   type StoredUser,
@@ -62,6 +64,7 @@ export class MemoryRepository implements StoreRepository {
   private readonly deliveryUniqueKeys = new Set<string>();
   private readonly sharesByToken = new Map<string, VillageShareRecord>();
   private readonly baseLayouts = new Map<string, { userId: string; record: BaseLayoutRecord }>();
+  private readonly playerSnapshots = new Map<string, { userId: string; day: string; record: PlayerSnapshot }>();
 
   constructor(private readonly dataset?: Dataset) {}
 
@@ -638,5 +641,46 @@ export class MemoryRepository implements StoreRepository {
       }
     }
     return null;
+  }
+
+  async recordPlayerSnapshot(input: RecordPlayerSnapshotInput): Promise<PlayerSnapshot | null> {
+    if (!this.villages.has(villageKey(input.userId, input.villageId))) {
+      return null;
+    }
+    const day = input.recordedAt.toISOString().slice(0, 10);
+    const key = `${input.userId}::${input.villageId}::${day}`;
+    const record: PlayerSnapshot = {
+      id: this.playerSnapshots.get(key)?.record.id ?? input.id,
+      villageId: input.villageId,
+      recordedAt: input.recordedAt.toISOString(),
+      townHall: input.townHall,
+      trophies: input.trophies,
+      bestTrophies: input.bestTrophies,
+      builderBaseTrophies: input.builderBaseTrophies,
+      warStars: input.warStars,
+      attackWins: input.attackWins,
+      defenseWins: input.defenseWins,
+      donations: input.donations,
+      leagueName: input.leagueName,
+      activeSuperTroops: [...input.activeSuperTroops],
+      equippedGear: structuredClone(input.equippedGear),
+    };
+    this.playerSnapshots.set(key, { userId: input.userId, day, record });
+    return structuredClone(record);
+  }
+
+  async listPlayerSnapshots(
+    userId: string,
+    villageId: string,
+    limit = 90,
+  ): Promise<PlayerSnapshot[]> {
+    const out: PlayerSnapshot[] = [];
+    for (const entry of this.playerSnapshots.values()) {
+      if (entry.userId === userId && entry.record.villageId === villageId) {
+        out.push(structuredClone(entry.record));
+      }
+    }
+    out.sort((a, b) => Date.parse(a.recordedAt) - Date.parse(b.recordedAt));
+    return out.slice(-Math.max(1, limit));
   }
 }
