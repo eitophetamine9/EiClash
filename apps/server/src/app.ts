@@ -6,6 +6,7 @@ import { loadConfig, type ServerConfig } from './config';
 import { loadDatasetAssets, type DatasetAssets } from './dataset';
 import type { StoreRepository } from './db/repository';
 import { NotificationChannels } from './notifications/channels';
+import { registerAiRoutes } from './routes/ai';
 import { registerAuthRoutes } from './routes/auth';
 import { registerHealthAndDatasetRoutes } from './routes/health-dataset';
 import { registerLayoutRoutes } from './routes/layouts';
@@ -82,6 +83,11 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     repo: options.repo,
     config,
     channels: notificationChannels,
+  });
+  registerAiRoutes(app, {
+    config,
+    dataset: assets.parsedDataset,
+    nowFn: options.nowFn,
   });
 
   app.setErrorHandler((err, _request, reply) => {
