@@ -18,6 +18,7 @@ import {
   Plus,
   RefreshCw,
   Share2,
+  Swords,
   Trash2,
   Trophy,
   X,
@@ -116,6 +117,9 @@ import { UpgradeBrowser } from './components/UpgradeBrowser';
 const AccountStatsPanel = lazy(() =>
   import('./components/AccountStatsPanel').then((m) => ({ default: m.AccountStatsPanel })),
 );
+const ArmyComposer = lazy(() =>
+  import('./components/ArmyComposer').then((m) => ({ default: m.ArmyComposer })),
+);
 const BobChecklist = lazy(() =>
   import('./components/BobChecklist').then((m) => ({ default: m.BobChecklist })),
 );
@@ -157,7 +161,7 @@ function LazyPanelFallback({ label = 'Loading…' }: { label?: string }) {
 }
 
 type SyncState = 'idle' | 'saving' | 'saved' | 'error';
-type DashboardTab = 'tracker' | 'advisor' | 'account';
+type DashboardTab = 'tracker' | 'advisor' | 'account' | 'army';
 
 export default function App() {
   const [shareRoute, setShareRoute] = useState<ShareRoute | null>(() =>
@@ -1477,6 +1481,20 @@ export default function App() {
                   <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Rank &amp; Loadout</span>
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={dashboardTab === 'army'}
+                  onClick={() => setDashboardTab('army')}
+                  className={`inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors sm:min-h-[38px] ${
+                    dashboardTab === 'army'
+                      ? 'bg-[var(--accent-primary)] text-[var(--text-on-primary)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Swords className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Army Composer</span>
+                </button>
               </div>
             </div>
 
@@ -1534,7 +1552,11 @@ export default function App() {
                   </Suspense>
                 )}
 
-                {dashboardTab === 'account' ? (
+                {dashboardTab === 'army' ? (
+                  <Suspense fallback={<LazyPanelFallback label="Loading Army Composer…" />}>
+                    <ArmyComposer village={activeVillage} onNotice={setNotice} />
+                  </Suspense>
+                ) : dashboardTab === 'account' ? (
                   <Suspense fallback={<LazyPanelFallback label="Loading Rank & Loadout…" />}>
                     <AccountStatsPanel
                       village={activeVillage}
