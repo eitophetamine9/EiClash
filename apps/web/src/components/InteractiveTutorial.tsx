@@ -16,7 +16,7 @@ interface Rect {
 }
 
 const SPOT_PAD = 10;
-const CARD_WIDTH = 360;
+const CARD_WIDTH = 392;
 const CARD_GAP = 14;
 
 function isTypingTarget(el: EventTarget | null): boolean {
@@ -241,8 +241,8 @@ export function InteractiveTutorial({ onClose, initialStep = 0 }: InteractiveTut
           )}
         </div>
 
-        <div className="mt-4 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1" role="tablist" aria-label="Tour steps">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex shrink-0 items-center gap-0.5" role="tablist" aria-label="Tour steps">
             {TOUR_STEPS.map((s, i) => (
               <button
                 key={s.id}
@@ -251,27 +251,27 @@ export function InteractiveTutorial({ onClose, initialStep = 0 }: InteractiveTut
                 aria-selected={i === index}
                 aria-label={`Go to step ${i + 1}: ${s.title}`}
                 onClick={() => setIndex(i)}
-                className="group inline-flex h-11 w-6 cursor-pointer items-center justify-center sm:h-8"
+                className="group inline-flex h-9 w-4 cursor-pointer items-center justify-center sm:h-8"
               >
                 <span
-                  className={`block h-2 rounded-full transition-all duration-300 ${
+                  className={`block h-1.5 rounded-full transition-all duration-300 ${
                     i === index
-                      ? 'w-5 bg-[var(--accent-gold)]'
+                      ? 'w-3.5 bg-[var(--accent-gold)]'
                       : i < index
-                        ? 'w-2 bg-[var(--accent-gold)]/55'
-                        : 'w-2 bg-[var(--border-strong)] group-hover:bg-[var(--text-muted)]'
+                        ? 'w-1.5 bg-[var(--accent-gold)]/55'
+                        : 'w-1.5 bg-[var(--border-strong)] group-hover:bg-[var(--text-muted)]'
                   }`}
                 />
               </button>
             ))}
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
             {!isLast && (
               <button
                 type="button"
                 onClick={() => onClose(false)}
-                className="inline-flex min-h-[44px] cursor-pointer items-center rounded-xl px-2.5 text-xs font-semibold text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)] sm:min-h-[38px]"
+                className="inline-flex min-h-[40px] cursor-pointer items-center rounded-xl px-2 text-xs font-semibold text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)] sm:min-h-[36px]"
               >
                 Skip
               </button>
@@ -280,7 +280,7 @@ export function InteractiveTutorial({ onClose, initialStep = 0 }: InteractiveTut
               <button
                 type="button"
                 onClick={back}
-                className="press-scale inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[var(--border-subtle)] px-3 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] sm:min-h-[38px]"
+                className="press-scale inline-flex min-h-[40px] cursor-pointer items-center gap-1 rounded-xl border border-[var(--border-subtle)] px-2.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] sm:min-h-[36px]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                 Back
@@ -290,7 +290,7 @@ export function InteractiveTutorial({ onClose, initialStep = 0 }: InteractiveTut
               ref={primaryRef}
               type="button"
               onClick={next}
-              className="press-scale inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl bg-[var(--accent-gold)] px-3.5 text-xs font-bold text-[var(--text-on-accent)] transition-colors hover:bg-[var(--accent-gold-hover)] sm:min-h-[38px]"
+              className="press-scale inline-flex min-h-[40px] cursor-pointer items-center gap-1 rounded-xl bg-[var(--accent-gold)] px-3 text-xs font-bold text-[var(--text-on-accent)] transition-colors hover:bg-[var(--accent-gold-hover)] sm:min-h-[36px]"
             >
               {isLast ? (
                 <>
