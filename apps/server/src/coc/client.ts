@@ -38,8 +38,92 @@ export interface CocApiStatus {
   lastError: string | null;
 }
 
+export interface CocApiClanMember {
+  tag: string;
+  name: string;
+  role: string;
+  townHallLevel: number;
+  expLevel: number;
+  trophies: number;
+  builderBaseTrophies: number;
+  clanRank: number;
+  donations: number;
+  donationsReceived: number;
+  league?: { name: string; iconUrls?: { small?: string; tiny?: string; medium?: string } };
+}
+
+export interface CocApiClanProfile {
+  tag: string;
+  name: string;
+  description?: string;
+  clanLevel: number;
+  clanPoints: number;
+  clanBuilderBasePoints?: number;
+  warWins: number;
+  warWinStreak: number;
+  warTies?: number;
+  warLosses?: number;
+  isWarLogPublic: boolean;
+  members: number;
+  warLeague?: { id?: number; name: string };
+  badgeUrls?: { small?: string; medium?: string; large?: string };
+  memberList: CocApiClanMember[];
+}
+
+export interface CocApiWarMember {
+  tag: string;
+  name: string;
+  townhallLevel: number;
+  mapPosition: number;
+  attacks?: { defenderTag: string; stars: number; destructionPercentage: number }[];
+  opponentAttacks?: number;
+  bestOpponentAttack?: { stars: number; destructionPercentage: number };
+}
+
+export interface CocApiCurrentWar {
+  state: string;
+  teamSize?: number;
+  attacksPerMember?: number;
+  preparationStartTime?: string;
+  startTime?: string;
+  endTime?: string;
+  clan?: {
+    tag: string;
+    name: string;
+    badgeUrls?: { small?: string; medium?: string };
+    clanLevel: number;
+    attacks: number;
+    stars: number;
+    destructionPercentage: number;
+    members?: CocApiWarMember[];
+  };
+  opponent?: {
+    tag: string;
+    name: string;
+    badgeUrls?: { small?: string; medium?: string };
+    clanLevel: number;
+    attacks: number;
+    stars: number;
+    destructionPercentage: number;
+    members?: CocApiWarMember[];
+  };
+}
+
 export interface FetchPlayerResult {
   player: ApiPlayerPayload;
+  cached: boolean;
+  cacheExpiresAt: number;
+}
+
+export interface FetchClanResult {
+  clan: CocApiClanProfile;
+  cached: boolean;
+  cacheExpiresAt: number;
+}
+
+export interface FetchClanWarResult {
+  war: CocApiCurrentWar | null;
+  privateWarLog: boolean;
   cached: boolean;
   cacheExpiresAt: number;
 }
@@ -123,6 +207,7 @@ export class CocApiClient {
   // Response cache & in-flight deduplication
   private readonly cache = new Map<string, CacheEntry>();
   private readonly inFlight = new Map<string, Promise<FetchPlayerResult>>();
+  private readonly clanCache = new Map<string, { data: unknown; expiresAt: number }>();
 
   // Circuit breaker & health state
   private circuitOpenUntil: number | null = null;
@@ -296,6 +381,165 @@ export class CocApiClient {
     } finally {
       this.inFlight.delete(tag);
     }
+  }
+
+  /** Fetch a Clash of Clans clan profile + member roster with caching and rate limiting. */
+  async fetchClan(rawTag: string): Promise<FetchClanResult> {
+    if (!this.apiKey) {
+      throw new CocApiError(
+        'API_NOT_CONFIGURED',
+        503,
+        'Official Clash of Clans API key is not configured on this server.',
+      );
+    }
+    const tag = normalizeTag(rawTag);
+    if (!tag) {
+      throw new CocApiError('INVALID_TAG', 400, `Invalid Clash of Clans clan tag: ${rawTag}`);
+    }
+    const cacheKey = `clan:${tag}`;
+    const now = this.nowFn();
+    const hit = this.clanCache.get(cacheKey);
+    if (hit && hit.expiresAt > now) {
+      return {
+        clan: structuredClone(hit.data as CocApiClanProfile),
+        cached: true,
+        cacheExpiresAt: hit.expiresAt,
+      };
+    }
+
+    this.assertCircuitClosed();
+    await this.acquireToken();
+
+    const url = `${this.baseUrl}/clans/${encodeURIComponent(tag)}`;
+    let response: Response;
+    try {
+      response = await this.fetchFn(url, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${this.apiKey}`, Accept: 'application/json' },
+      });
+    } catch {
+      throw new CocApiError('API_UPSTREAM_ERROR', 502, 'Could not reach the Clash of Clans API.');
+    }
+
+    if (response.status === 404) {
+      throw new CocApiError('PLAYER_NOT_FOUND', 404, `No Clash of Clans clan found for tag ${tag}.`);
+    }
+    if (response.status === 403) {
+      this.openCircuit('API_KEY_REJECTED', this.circuitCooldown403Ms);
+      throw new CocApiError(
+        'API_KEY_REJECTED',
+        503,
+        'Clash of Clans API key or server IP was rejected.',
+        this.circuitCooldown403Ms,
+      );
+    }
+    if (response.status === 503) {
+      this.openCircuit('API_MAINTENANCE', this.circuitCooldown503Ms);
+      throw new CocApiError(
+        'API_MAINTENANCE',
+        503,
+        'Clash of Clans API is currently under maintenance.',
+        this.circuitCooldown503Ms,
+      );
+    }
+    if (response.status === 429) {
+      throw new CocApiError('API_RATE_LIMITED', 429, 'Clash of Clans API rate limit exceeded.');
+    }
+    if (!response.ok) {
+      throw new CocApiError(
+        'API_UPSTREAM_ERROR',
+        502,
+        `Clash of Clans API returned HTTP ${response.status}.`,
+      );
+    }
+
+    const clan = (await response.json()) as CocApiClanProfile;
+    const ttlMs = parseCacheControlMaxAgeMs(
+      response.headers.get('cache-control'),
+      this.defaultCacheTtlMs,
+    );
+    const expiresAt = this.nowFn() + ttlMs;
+    if (ttlMs > 0) this.clanCache.set(cacheKey, { data: clan, expiresAt });
+    return { clan: structuredClone(clan), cached: false, cacheExpiresAt: expiresAt };
+  }
+
+  /** Fetch a clan's current war, gracefully handling private war logs (HTTP 403 accessDenied). */
+  async fetchClanCurrentWar(rawTag: string): Promise<FetchClanWarResult> {
+    if (!this.apiKey) {
+      throw new CocApiError(
+        'API_NOT_CONFIGURED',
+        503,
+        'Official Clash of Clans API key is not configured on this server.',
+      );
+    }
+    const tag = normalizeTag(rawTag);
+    if (!tag) {
+      throw new CocApiError('INVALID_TAG', 400, `Invalid Clash of Clans clan tag: ${rawTag}`);
+    }
+    const cacheKey = `war:${tag}`;
+    const now = this.nowFn();
+    const hit = this.clanCache.get(cacheKey);
+    if (hit && hit.expiresAt > now) {
+      const val = hit.data as { war: CocApiCurrentWar | null; privateWarLog: boolean };
+      return {
+        war: structuredClone(val.war),
+        privateWarLog: val.privateWarLog,
+        cached: true,
+        cacheExpiresAt: hit.expiresAt,
+      };
+    }
+
+    this.assertCircuitClosed();
+    await this.acquireToken();
+
+    const url = `${this.baseUrl}/clans/${encodeURIComponent(tag)}/currentwar`;
+    let response: Response;
+    try {
+      response = await this.fetchFn(url, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${this.apiKey}`, Accept: 'application/json' },
+      });
+    } catch {
+      throw new CocApiError('API_UPSTREAM_ERROR', 502, 'Could not reach the Clash of Clans API.');
+    }
+
+    if (response.status === 403) {
+      const errBody = (await response.json().catch(() => null)) as { reason?: string } | null;
+      // Supercell returns 403 { reason: "accessDenied" } when a clan's war log is private
+      if (errBody?.reason === 'accessDenied') {
+        const expiresAt = this.nowFn() + 120_000;
+        this.clanCache.set(cacheKey, { data: { war: null, privateWarLog: true }, expiresAt });
+        return { war: null, privateWarLog: true, cached: false, cacheExpiresAt: expiresAt };
+      }
+      this.openCircuit('API_KEY_REJECTED', this.circuitCooldown403Ms);
+      throw new CocApiError(
+        'API_KEY_REJECTED',
+        503,
+        'Clash of Clans API key or server IP was rejected.',
+        this.circuitCooldown403Ms,
+      );
+    }
+    if (response.status === 404) {
+      throw new CocApiError('PLAYER_NOT_FOUND', 404, `No Clash of Clans clan found for tag ${tag}.`);
+    }
+    if (!response.ok) {
+      throw new CocApiError(
+        'API_UPSTREAM_ERROR',
+        502,
+        `Clash of Clans API returned HTTP ${response.status}.`,
+      );
+    }
+
+    const war = (await response.json()) as CocApiCurrentWar;
+    const ttlMs = parseCacheControlMaxAgeMs(
+      response.headers.get('cache-control'),
+      this.defaultCacheTtlMs,
+    );
+    const expiresAt = this.nowFn() + ttlMs;
+    if (ttlMs > 0) {
+      this.clanCache.set(cacheKey, { data: { war, privateWarLog: false }, expiresAt });
+    }
+    return { war: structuredClone(war), privateWarLog: false, cached: false, cacheExpiresAt: expiresAt };
   }
 
   private async executeFetchWithRetry(tag: string): Promise<FetchPlayerResult> {

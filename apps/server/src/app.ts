@@ -8,6 +8,7 @@ import type { StoreRepository } from './db/repository';
 import { NotificationChannels } from './notifications/channels';
 import { registerAiRoutes } from './routes/ai';
 import { registerAuthRoutes } from './routes/auth';
+import { registerClanRoutes } from './routes/clan';
 import { registerHealthAndDatasetRoutes } from './routes/health-dataset';
 import { registerLayoutRoutes } from './routes/layouts';
 import { registerNotificationRoutes } from './routes/notifications';
@@ -89,6 +90,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     dataset: assets.parsedDataset,
     nowFn: options.nowFn,
   });
+  registerClanRoutes(app, { cocClient });
 
   app.setErrorHandler((err, _request, reply) => {
     const fastifyErr = err as { statusCode?: number; code?: string; message?: string };
