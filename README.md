@@ -38,6 +38,7 @@
 - **Progress, Discounts & Helper Hut:** Tracks **Home Village** (TH1–19 + Supercharges) and **Builder Base** (BH1–10) with **Gold Pass / Hammer Jam** discounts, **Builder's Apprentice & Lab Assistant** daily time savings and active upgrade assignments (with daily recurring toggle & timer badges), and **owned-only Hero Equipment** tracking.
 - **Account Rank Progression & Active Loadout:** Tracks live Home & Builder Base **Trophies, League badges, Legend stats, War Stars, Donations**, daily **Rank History** charts persisted in Neon Postgres, **Currently Equipped Hero Equipment**, and **Active Super Troops** directly from the official API.
 - **Army Composer, Super Troop Planner & Copy Links:** Build TH-capped Troop, Super Troop, Spell, Siege, and Hero/Pet armies with official Clash of Clans `CopyArmy` deep links & QR codes, import existing CoC army links, track 2-slot Super Troop DE costs, and log attacks to see your **Most Used Armies, Troops, Heroes, and Pets**.
+- **Clan Dashboard & War Tracker:** Inspect any Clan (or auto-load yours from API sync) to view CWL League, war win streak, sortable Member Roster (by TH, Trophies, Donations, Rank), and live Clan War scoreboard with remaining attacks per member.
 - **Upgrade Advisor, Magic Items & Economy:** Switch between **Strategic Rush**, **Balanced**, and **Full Max** recommendations, find top-value targets for **Books, CWL Hammers, Potions, Runes, and Wall Rings**, project **Shiny / Glowy / Starry Ore** timelines, check **War & CWL hero readiness**, and track the **6th Builder (B.O.B)** unlock checklist.
 - **3D Isometric Base Builder Studio & Attack Simulator:** Standalone full-viewport 44×44 diamond 3D studio (separate from the tracker, accessible from the landing page and `/base-builder`) with `< Town Hall 1–19 >` / Builder Hall presets on the go or 1-click real village sync, **real-time 3D building drag-and-drop** (live floating sprite with valid/invalid collision glow, live placement & multi-tile wall-line previews), an **in-studio Official Scenery selector**, **official Clash of Clans SFX** (building placement, walls, erase, and frame-synced battle audio with Web Audio fallback & mute toggle), depth-sorted ClashKing sprites, 3D walls, floating shortcut dock, **DPS heatmaps**, **range/blind-spot rings**, **Zap/EQ clusters**, **1-tile E-Drag chain gaps**, **Fireball value**, persistent Neon/localStorage slots, scannable **QR codes** (EiClash `/share/layout/:token` & official CoC `OpenLayout` links), and **3D isometric attack replays** (arcing Super Bowler 3-bounce boulders, 5.5-tile Fireball blast, Giant Arrow corridor, Spiky Ball ricochets, E-Drag chains, spell ellipses, elevated air units, and defense/trap fire).
 - **VillagEirAI Assistant:** Floating Home Village Villager chatbot strictly scoped to Clash of Clans & EiClash with 3-layer **security prompt guards** (blocks prompt injection, jailbreaks, Fair Play violations, and off-topic queries), optional free-tier LLM providers (`Gemini Free`, `Groq Free`, `OpenRouter :free`), and a built-in \$0 Clash of Clans knowledge & live dataset fallback.
@@ -75,14 +76,14 @@ EiClashTracker/
     │   ├── src/
     │   │   ├── ai/ auth/ coc/ notifications/
     │   │   ├── db/ (pool, repos, migrations 001–006)
-    │   │   └── routes/ (ai, auth, villages, sync, shares, layouts, notifications)
-    │   └── test/                       # 50 server integration tests
+    │   │   └── routes/ (ai, auth, clan, villages, sync, shares, layouts, notifications)
+    │   └── test/                       # 51 server integration tests
     └── web/                            # React 19 + Vite 8 + Tailwind CSS v4
         ├── public/ (manifest.webmanifest, sw.js)   # Installable PWA + Web Push Service Worker
         ├── src/
         │   ├── App.tsx / api.ts / assets.ts / sceneries.ts / sfx.ts / planner.ts / storage.ts
         │   └── components/
-        │       ├── ProgressOverview.tsx / HelperHutBar.tsx / DiscountBar.tsx / AccountStatsPanel.tsx
+        │       ├── ProgressOverview.tsx / HelperHutBar.tsx / DiscountBar.tsx / AccountStatsPanel.tsx / ClanHub.tsx
         │       ├── ActiveTimers.tsx / TimelinePlanner.tsx / UpgradeBrowser.tsx
         │       ├── UpgradeAdvisor.tsx / MagicItemAdvisor.tsx / BobChecklist.tsx / ArmyComposer.tsx
         │       ├── OreAndCwlPanel.tsx / IsometricBaseStudio.tsx / IsometricAttackOverlay.tsx
