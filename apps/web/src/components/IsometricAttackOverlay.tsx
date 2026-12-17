@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw, Star, X } from 'lucide-react';
 import {
   ATTACK_ARCHETYPES,
@@ -12,6 +12,7 @@ import {
   type SimulationFrame,
   type SimulationResult,
 } from '@eiclashtracker/core';
+import { playSfx } from '../sfx';
 
 const SPELL_COLORS: Record<string, { fill: string; stroke: string }> = {
   rage: { fill: 'rgba(168, 85, 247, 0.24)', stroke: '#c084fc' },
@@ -373,6 +374,7 @@ export function useIsometricAttackSim(
   combat: CombatDataset,
   simOpen: boolean,
   onCloseSim: () => void,
+  sfxMuted = false,
 ) {
   const [archetype, setArchetype] = useState<AttackArchetypeId>('super_bowler_smash');
   const [entryAngleDeg, setEntryAngleDeg] = useState<number>(225);
@@ -419,6 +421,50 @@ export function useIsometricAttackSim(
     simOpen && simResult
       ? (simResult.frames[Math.min(frameIndex, simResult.frames.length - 1)] ?? null)
       : null;
+
+  // Frame-synced battle SFX during active playback (silent while scrubbing)
+  const prevStarsRef = useRef<number>(0);
+  const lastAudioFrameRef = useRef<number>(-1);
+
+  useEffect(() => {
+    prevStarsRef.current = 0;
+    lastAudioFrameRef.current = -1;
+  }, [simResult]);
+
+  useEffect(() => {
+    if (!simOpen || !playing || !currentFrame || sfxMuted) return;
+    if (frameIndex <= lastAudioFrameRef.current) return;
+    lastAudioFrameRef.current = frameIndex;
+
+    if (currentFrame.stars > prevStarsRef.current) {
+      prevStarsRef.current = currentFrame.stars;
+      playSfx('star', { muted: sfxMuted });
+    }
+
+    for (const eff of currentFrame.effects) {
+      if (eff.kind === 'fireball_explosion' && eff.phase === 'impact') {
+        playSfx('fireball', { muted: sfxMuted });
+      } else if (eff.kind === 'super_bowler_bounce') {
+        playSfx('bowler', { muted: sfxMuted });
+      } else if (eff.kind === 'giant_arrow') {
+        playSfx('arrow', { muted: sfxMuted });
+      } else if (eff.kind === 'chain_lightning') {
+        playSfx('edrag', { muted: sfxMuted });
+      } else if (eff.kind === 'trap_trigger') {
+        playSfx('trap_bomb', { muted: sfxMuted });
+      } else if (eff.kind === 'spell_ring') {
+        if (eff.spell === 'lightning' || eff.spell === 'earthquake') {
+          playSfx('spell_lightning', { muted: sfxMuted });
+        } else if (eff.spell === 'rage') {
+          playSfx('spell_rage', { muted: sfxMuted });
+        } else if (eff.spell === 'heal') {
+          playSfx('spell_heal', { muted: sfxMuted });
+        } else if (eff.spell === 'invis') {
+          playSfx('spell_invis', { muted: sfxMuted });
+        }
+      }
+    }
+  }, [simOpen, playing, frameIndex, currentFrame, sfxMuted]);
 
   const buildingStatusMap = useMemo(() => {
     const map = new Map<string, { hpRatio: number; destroyed: boolean }>();
