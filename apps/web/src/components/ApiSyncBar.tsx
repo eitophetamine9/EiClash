@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Check,
+  ClipboardCheck,
   CloudDownload,
   Edit3,
   Loader2,
@@ -10,6 +11,7 @@ import {
   Tag,
   WifiOff,
   X,
+  Zap,
 } from 'lucide-react';
 import { formatRelativeTime, normalizeTag } from '@eiclashtracker/core';
 import { toEpochMs, type ApiSyncedVillage, type SyncStatus } from '../api';
@@ -27,6 +29,9 @@ interface ApiSyncBarProps {
   onSaveTag: (normalizedTag: string | null) => Promise<boolean>;
   onSyncFromApi: () => void;
   onReimport: () => void;
+  onClipboardSync?: () => void;
+  onOpenAutoSync?: () => void;
+  autoApiSyncEnabled?: boolean;
   onOpenAuth: () => void;
 }
 
@@ -43,6 +48,9 @@ export function ApiSyncBar({
   onSaveTag,
   onSyncFromApi,
   onReimport,
+  onClipboardSync,
+  onOpenAutoSync,
+  autoApiSyncEnabled = true,
   onOpenAuth,
 }: ApiSyncBarProps) {
   const [editingTag, setEditingTag] = useState(false);
@@ -238,6 +246,36 @@ export function ApiSyncBar({
             </button>
           )}
 
+          {onClipboardSync && (
+            <button
+              type="button"
+              onClick={onClipboardSync}
+              title="Read Clash of Clans JSON straight from your clipboard (or press Ctrl+V anywhere)"
+              className="press-scale inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-gold)] bg-[var(--accent-gold-soft)] px-3 py-2 text-xs font-semibold text-[var(--accent-gold-text)] transition-colors hover:bg-[var(--accent-gold)] hover:text-[var(--text-on-accent)] sm:min-h-[38px]"
+            >
+              <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              Paste Sync
+            </button>
+          )}
+
+          {onOpenAutoSync && (
+            <button
+              type="button"
+              onClick={onOpenAutoSync}
+              title="Configure Auto-Sync, Helper-adjusted timers & iPhone/Android 1-tap Shortcuts"
+              className="press-scale inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-sunken)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-gold)] hover:text-[var(--accent-gold-text)] sm:min-h-[38px]"
+            >
+              <Zap className="h-3.5 w-3.5 text-[var(--accent-gold)]" aria-hidden="true" />
+              <span>Auto-Sync</span>
+              {autoApiSyncEnabled && (
+                <span
+                  className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--status-success)]"
+                  aria-hidden="true"
+                />
+              )}
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onReimport}
@@ -252,11 +290,12 @@ export function ApiSyncBar({
       {/* Concise scope note + optional graceful degradation notice */}
       <div className="mt-3 flex flex-col gap-1.5 border-t border-[var(--border-subtle)]/70 pt-2.5 text-xs sm:flex-row sm:items-center sm:justify-between">
         <p className="text-[var(--text-muted)]">
-          API sync only updates heroes, troops, spells &amp; equipment.{' '}
-          <strong className="font-semibold text-[var(--text-secondary)]">
-            Manually re-import your village JSON
-          </strong>{' '}
-          for buildings, walls &amp; accurate timers (boosts and Helpers can shift running timers).
+          Heroes, troops, spells &amp; equipment auto-sync via Supercell&apos;s API. For buildings &amp;
+          exact timers, press{' '}
+          <strong className="font-semibold text-[var(--text-secondary)]">Ctrl+V anywhere</strong>,
+          tap <strong className="font-semibold text-[var(--text-secondary)]">Paste Sync</strong>, or
+          link a phone Shortcut in{' '}
+          <strong className="font-semibold text-[var(--text-secondary)]">Auto-Sync</strong>.
         </p>
 
         {statusNote && (

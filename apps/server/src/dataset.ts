@@ -1,4 +1,4 @@
-import type { Dataset, DiscountConfig } from '@eiclashtracker/core';
+import type { Dataset, DiscountConfig, IdMap } from '@eiclashtracker/core';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -17,6 +17,7 @@ export interface DatasetAssets {
   dataset: LoadedJsonAsset;
   parsedDataset: Dataset;
   idMap: LoadedJsonAsset;
+  parsedIdMap: IdMap;
   discounts: LoadedJsonAsset;
   parsedDiscounts: DiscountConfig;
 }
@@ -62,12 +63,15 @@ export function loadDatasetAssets(overrideDir?: string): DatasetAssets {
   const dataDir = resolveDataDir(overrideDir);
   const dataset = loadJsonAsset(resolve(dataDir, 'upgrades.json'));
   const parsedDataset = JSON.parse(dataset.body.toString('utf8')) as Dataset;
+  const idMap = loadJsonAsset(resolve(dataDir, 'id-map.json'));
+  const parsedIdMap = JSON.parse(idMap.body.toString('utf8')) as IdMap;
   const discounts = loadJsonAsset(resolve(dataDir, 'discounts.json'));
   const parsedDiscounts = JSON.parse(discounts.body.toString('utf8')) as DiscountConfig;
   return {
     dataset,
     parsedDataset,
-    idMap: loadJsonAsset(resolve(dataDir, 'id-map.json')),
+    idMap,
+    parsedIdMap,
     discounts,
     parsedDiscounts,
   };

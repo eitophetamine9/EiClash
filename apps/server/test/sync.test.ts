@@ -260,6 +260,49 @@ describe('Phase 3 sync routes and background poller', () => {
       expect(snapBody.snapshots[0]?.trophies).toBe(5210);
       expect(snapBody.snapshots[0]?.warStars).toBe(1200);
       expect(snapBody.snapshots[0]?.leagueName).toBe('Legend League');
+
+      // Personal Auto-Sync Webhook (for iOS Shortcuts / Android MacroDroid)
+      const createHook = await app.inject({
+        method: 'POST',
+        url: `/api/villages/${encodeURIComponent(v.id)}/sync-webhook`,
+        headers: { cookie },
+      });
+      expect(createHook.statusCode).toBe(201);
+      const hookToken = createHook.json<{ webhook: { token: string } }>().webhook.token;
+      expect(hookToken.length).toBeGreaterThanOrEqual(24);
+
+      const pushRes = await app.inject({
+        method: 'POST',
+        url: `/api/sync/webhook/${hookToken}`,
+        payload: {
+          tag: '#2PP',
+          buildings: [
+            { data: 1000001, lvl: 16 },
+            { data: 1000008, lvl: 16, timer: 3600 },
+          ],
+        },
+      });
+      expect(pushRes.statusCode).toBe(200);
+      const pushBody = pushRes.json<{ ok: boolean; townHall: number; activeUpgrades: number; apiSynced: boolean }>();
+      expect(pushBody.ok).toBe(true);
+      expect(pushBody.townHall).toBe(16);
+      expect(pushBody.activeUpgrades).toBe(1);
+      expect(pushBody.apiSynced).toBe(true);
+
+      // Revoking webhook immediately invalidates the token
+      const delHook = await app.inject({
+        method: 'DELETE',
+        url: `/api/villages/${encodeURIComponent(v.id)}/sync-webhook`,
+        headers: { cookie },
+      });
+      expect(delHook.statusCode).toBe(204);
+
+      const afterRevoke = await app.inject({
+        method: 'POST',
+        url: `/api/sync/webhook/${hookToken}`,
+        payload: { buildings: [{ data: 1000001, lvl: 16 }] },
+      });
+      expect(afterRevoke.statusCode).toBe(404);
     } finally {
       await app.close();
     }

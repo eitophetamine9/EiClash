@@ -34,6 +34,7 @@ import {
   type SessionWithUser,
   type StoredUser,
   type StoreRepository,
+  type SyncWebhookRecord,
   type UpdateNotificationPreferencesInput,
   type UpsertBaseLayoutInput,
   type UpsertPushSubscriptionInput,
@@ -66,6 +67,7 @@ export class MemoryRepository implements StoreRepository {
   private readonly sharesByToken = new Map<string, VillageShareRecord>();
   private readonly baseLayouts = new Map<string, { userId: string; record: BaseLayoutRecord }>();
   private readonly playerSnapshots = new Map<string, { userId: string; day: string; record: PlayerSnapshot }>();
+  private readonly syncWebhooks = new Map<string, SyncWebhookRecord>();
 
   constructor(private readonly dataset?: Dataset) {}
 
@@ -734,5 +736,53 @@ export class MemoryRepository implements StoreRepository {
     }
     out.sort((a, b) => Date.parse(a.recordedAt) - Date.parse(b.recordedAt));
     return out.slice(-Math.max(1, limit));
+  }
+
+  async getSyncWebhook(userId: string, villageId: string): Promise<SyncWebhookRecord | null> {
+    for (const rec of this.syncWebhooks.values()) {
+      if (rec.userId === userId && rec.villageId === villageId) return structuredClone(rec);
+    }
+    return null;
+  }
+
+  async upsertSyncWebhook(
+    userId: string,
+    villageId: string,
+    token: string,
+  ): Promise<SyncWebhookRecord | null> {
+    if (!this.villages.has(villageKey(userId, villageId))) return null;
+    for (const [oldTok, rec] of this.syncWebhooks.entries()) {
+      if (rec.userId === userId && rec.villageId === villageId) {
+        this.syncWebhooks.delete(oldTok);
+      }
+    }
+    const created: SyncWebhookRecord = {
+      token,
+      userId,
+      villageId,
+      createdAt: new Date().toISOString(),
+      lastUsedAt: null,
+    };
+    this.syncWebhooks.set(token, created);
+    return structuredClone(created);
+  }
+
+  async deleteSyncWebhook(userId: string, villageId: string): Promise<boolean> {
+    for (const [tok, rec] of this.syncWebhooks.entries()) {
+      if (rec.userId === userId && rec.villageId === villageId) {
+        return this.syncWebhooks.delete(tok);
+      }
+    }
+    return false;
+  }
+
+  async findSyncWebhookByToken(token: string): Promise<SyncWebhookRecord | null> {
+    const rec = this.syncWebhooks.get(token);
+    return rec ? structuredClone(rec) : null;
+  }
+
+  async touchSyncWebhook(token: string, now = new Date()): Promise<void> {
+    const rec = this.syncWebhooks.get(token);
+    if (rec) rec.lastUsedAt = now.toISOString();
   }
 }

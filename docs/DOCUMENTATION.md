@@ -26,7 +26,13 @@ EiClash solves this with a tagged hybrid data model (`packages/core/src/types.ts
 - **In-Game JSON Export (`packages/core/src/export/parse.ts`):** Source of truth for buildings, walls, traps, supercharges, Helper Hut levels (`93000000` Builder's Apprentice, `93000001` Lab Assistant), Helper assignments (`helper_timer` / `recurrent_helper`), and active upgrade timers (`endsAt = timerBase + timer * 1000`). Unknown IDs are preserved verbatim in `unknownIds` instead of guessing.
 - **Official API Merge (`packages/core/src/api/merge.ts`):** Matches heroes, troops, spells, pets, sieges, and owned equipment by name and merges newer API levels over the export. Also extracts `playerProfile` (trophies, leagues, Legend stats, war stars, clan, `heroes[].equipment`, and `troops[].superTroopIsActive`).
 - **Event-Driven Confirmation (`packages/core/src/api/scheduler.ts`):** Schedules a background API check shortly after a hero/lab upgrade's `endsAt`. If the API reports the higher level, the upgrade transitions to `confirmed_finished`; if it remains unchanged past the grace window, it is flagged `stale` (`cancelled`).
-- **Manual Re-Import Guidance:** Because Builder/Research Potions and Helper Hut boosts shorten remaining timers in-game without appearing in the official API, the UI explicitly prompts users to manually re-import their village JSON for exact countdowns.
+- **Automated Resync Suite (`packages/core/src/auto-sync.ts`, `apps/server/src/routes/sync.ts`, `apps/web/src/components/AutoSyncModal.tsx`):** Because Supercell's API never exposes buildings, walls, or builder timers, EiClash combines six ToS-compliant automation layers:
+  1. **Automatic Official API Sync & Cloud Tab Refresh:** Quietly refreshes heroes, troops, spells, equipment, and trophies on village load/switch and browser `visibilitychange` / `focus` (throttled to Supercell's `Cache-Control` TTL / 2 min), while pulling any newer cloud syncs pushed from another device or mobile shortcut.
+  2. **Personal Revocable Auto-Sync Webhook (`POST /api/sync/webhook/:token`):** Accepts raw JSON, `{ export }`, or `text/plain` clipboard bodies from **iPhone Apple Shortcuts** (Back-Tap / Action Button) or **Android MacroDroid / HTTP Shortcuts**, parses & reconciles upgrades into Neon PostgreSQL, and chains an official Supercell API merge automatically.
+  3. **Zero-Friction Paste-Anywhere (`Ctrl+V` / `⌘V`) & 1-Tap Clipboard Sync:** Uses `looksLikeVillageExport` + the Web Clipboard API (`navigator.clipboard.readText()`) with graceful modal fallback.
+  4. **Helper-Adjusted Live Countdowns (`effectiveUpgradeEndsAt`):** Factors daily recurring Builder's Apprentice & Lab Assistant boosts into running countdowns so timers stay accurate between exports.
+  5. **Opt-In Auto-Advance Elapsed Timers (`autoAdvanceFinishedUpgrades`) & Batch Complete:** Automatically promotes finished timers when countdowns reach zero (with a 1-click Undo banner) plus a 1-tap "Complete all X finished" button in `ActiveTimers`.
+  6. **Manual Re-Import Fallback:** Remains first-class for exact countdowns after Builder/Research Potions or Book/Hammer usage.
 
 ---
 
@@ -42,7 +48,7 @@ EiClash solves this with a tagged hybrid data model (`packages/core/src/types.ts
 - **Health & Dataset (`health-dataset.ts`):** `GET /api/health`, `GET /api/dataset`, `GET /api/id-map`, `GET /api/discounts` (with ETag & 304 support).
 - **Auth (`auth.ts`):** `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` (scrypt password hashing + HMAC-SHA256 `httpOnly` `SameSite=Lax` session cookies).
 - **Villages (`villages.ts`):** Multi-village CRUD (`/api/villages`, `/api/villages/:villageId`, `/api/villages/migrate`, Builder Base & summary routes). Note: frontend encodes `#` in `:villageId` safely via `encodeVillagePathId` and backend normalizes via `resolveUserVillageParam`.
-- **Official Sync & Snapshots (`sync.ts`):** `GET /api/sync/status`, `PUT /api/villages/:villageId/tag`, `POST /api/villages/:villageId/sync` (merges player + records daily `player_snapshots`), `GET /api/villages/:villageId/snapshots`.
+- **Official Sync, Snapshots & Personal Webhooks (`sync.ts`):** `GET /api/sync/status`, `PUT /api/villages/:villageId/tag`, `POST /api/villages/:villageId/sync` (merges player + records daily `player_snapshots`), `GET /api/villages/:villageId/snapshots`, authenticated `GET/POST/DELETE /api/villages/:villageId/sync-webhook`, and public token-authenticated `POST /api/sync/webhook/:token`.
 - **Clan & War (`clan.ts`):** `GET /api/clans/:clanTag`, `GET /api/clans/:clanTag/currentwar`.
 - **Base Layouts & Community Gallery (`layouts.ts`):** Authenticated CRUD `/api/villages/:villageId/layouts`, public share lookup `GET /api/share/layout/:token`, public gallery browse `GET /api/layouts/public`, and clone counter `POST /api/layouts/public/:token/clone`.
 - **Progress Shares (`shares.ts`):** Create, revoke, and fetch sanitized read-only village share links (`/api/share/:token`).
@@ -64,6 +70,7 @@ Migrations live in `apps/server/src/db/migrations/` and run transactionally via 
 | `005_base_layouts.sql` | `base_layouts` (44×44 layout JSONB, optional validated CoC `OpenLayout` URL, share token) |
 | `006_player_snapshots.sql` | `player_snapshots` (deduplicated daily rank, trophy, war-star, equipped gear & super troop history) |
 | `007_public_layouts.sql` | `is_public`, `tags`, `clone_count` columns + partial index for Community Gallery browsing |
+| `008_sync_webhooks.sql` | `village_sync_webhooks` (per-village revocable 24-byte `base64url` tokens + `last_used_at` for mobile Shortcut / MacroDroid background sync) |
 
 ---
 
@@ -108,7 +115,7 @@ npm run dev
 ### Verification Commands
 ```bash
 npm run typecheck      # TypeScript check across core, server, and web
-npm test               # Vitest suite (162 tests: 71 core, 51 server, 40 web)
+npm test               # Vitest suite (168 tests: 74 core, 51 server, 43 web)
 npm run build          # Production builds for server (dist/) and web (dist/)
 ```
 

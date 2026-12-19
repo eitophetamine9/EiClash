@@ -16,7 +16,9 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  effectiveUpgradeEndsAt,
   formatCountdown,
+  formatDuration,
   formatRelativeTime,
   getItem,
   remainingMs,
@@ -25,6 +27,7 @@ import {
   type ActiveUpgrade,
   type Dataset,
   type HelperAssignments,
+  type Village,
   type VillageHelpersSummary,
   type VillageType,
 } from '@eiclashtracker/core';
@@ -35,11 +38,14 @@ interface ActiveTimersProps {
   upgrades: ActiveUpgrade[];
   dataset: Dataset;
   now: number;
+  village?: Village;
   villageType?: VillageType;
   helpers?: VillageHelpersSummary;
   helperAssignments?: HelperAssignments;
+  applyHelperSpeedup?: boolean;
   readOnly?: boolean;
   onComplete?: (upgradeId: string) => void;
+  onCompleteAllFinished?: () => void;
   onCancel?: (upgradeId: string) => void;
   onDismiss?: (upgradeId: string) => void;
   onReimport?: () => void;
@@ -81,11 +87,14 @@ export function ActiveTimers({
   upgrades,
   dataset,
   now,
+  village,
   villageType,
   helpers,
   helperAssignments,
+  applyHelperSpeedup = true,
   readOnly = false,
   onComplete,
+  onCompleteAllFinished,
   onCancel,
   onDismiss,
   onReimport,
@@ -96,13 +105,22 @@ export function ActiveTimers({
     ? upgrades.filter((u) => u.village === villageType)
     : upgrades;
 
+  const getEffective = (u: ActiveUpgrade) =>
+    village
+      ? effectiveUpgradeEndsAt(u, village, dataset, applyHelperSpeedup)
+      : { endsAt: u.endsAt, savedMs: 0 };
+
   const running = scopedUpgrades
     .filter((u) => u.status === 'in_progress')
+    .map((u) => {
+      const eff = getEffective(u);
+      return { raw: u, effective: { ...u, endsAt: eff.endsAt }, savedMs: eff.savedMs };
+    })
     .sort((a, b) => {
-      const sa = upgradeStatus(a, now) === 'probably_finished' ? 0 : 1;
-      const sb = upgradeStatus(b, now) === 'probably_finished' ? 0 : 1;
+      const sa = upgradeStatus(a.effective, now) === 'probably_finished' ? 0 : 1;
+      const sb = upgradeStatus(b.effective, now) === 'probably_finished' ? 0 : 1;
       if (sa !== sb) return sa - sb;
-      return a.endsAt - b.endsAt;
+      return a.effective.endsAt - b.effective.endsAt;
     });
 
   const finishedOrStale = scopedUpgrades
@@ -110,7 +128,7 @@ export function ActiveTimers({
     .sort((a, b) => (b.statusAt ?? b.createdAt) - (a.statusAt ?? a.createdAt));
 
   const probablyCount = running.filter(
-    (u) => upgradeStatus(u, now) === 'probably_finished',
+    (entry) => upgradeStatus(entry.effective, now) === 'probably_finished',
   ).length;
 
   return (
@@ -130,10 +148,22 @@ export function ActiveTimers({
             </span>
           </h3>
           {probablyCount > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--status-warning)]/45 bg-[var(--status-warning)]/15 px-2.5 py-0.5 text-xs font-semibold text-[var(--status-warning-text)]">
-              <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-              {probablyCount} probably finished
-            </span>
+            <>
+              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--status-warning)]/45 bg-[var(--status-warning)]/15 px-2.5 py-0.5 text-xs font-semibold text-[var(--status-warning-text)]">
+                <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                {probablyCount} probably finished
+              </span>
+              {!readOnly && onCompleteAllFinished && (
+                <button
+                  type="button"
+                  onClick={onCompleteAllFinished}
+                  className="press-scale inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--status-success)] px-3 py-1 text-xs font-semibold text-[var(--text-on-success)] transition-colors hover:bg-[var(--status-success-hover)]"
+                >
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  Complete all {probablyCount} finished
+                </button>
+              )}
+            </>
           )}
         </div>
 
@@ -182,13 +212,13 @@ export function ActiveTimers({
         </div>
       ) : (
         <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-          {running.map((u) => {
+          {running.map(({ raw: u, effective, savedMs }) => {
             const item = getItem(dataset, u.itemId);
             const name = item?.name ?? `Item #${u.itemId}`;
-            const status = upgradeStatus(u, now);
+            const status = upgradeStatus(effective, now);
             const isProbablyDone = status === 'probably_finished';
-            const remMs = remainingMs(u, now);
-            const pct = upgradeProgress(u, now);
+            const remMs = remainingMs(effective, now);
+            const pct = upgradeProgress(effective, now);
             const spriteUrl = item
               ? getItemAssetUrl(item, {
                   level: Math.max(1, u.toLevel),
@@ -265,7 +295,7 @@ export function ActiveTimers({
                         />
                         <span>Probably finished</span>
                         <span className="text-xs font-normal text-[var(--text-secondary)]">
-                          (ended {formatRelativeTime(u.endsAt, now)})
+                          (ended {formatRelativeTime(effective.endsAt, now)})
                         </span>
                       </div>
                     ) : (
@@ -273,12 +303,20 @@ export function ActiveTimers({
                         <span className="font-display text-xl font-bold text-[var(--text-primary)] tabular-nums">
                           {formatCountdown(remMs)}
                         </span>
-                        <span className="text-xs text-[var(--text-muted)] tabular-nums">
+                        <span className="text-right text-xs text-[var(--text-muted)] tabular-nums">
                           Ends{' '}
-                          {new Date(u.endsAt).toLocaleTimeString([], {
+                          {new Date(effective.endsAt).toLocaleTimeString([], {
                             hour: '2-digit',
                             minute: '2-digit',
                           })}
+                          {savedMs >= 60_000 && (
+                            <span
+                              className="ml-1.5 inline-block rounded bg-[var(--accent-helper-bg)] px-1 py-0.5 text-[10px] font-semibold text-[var(--accent-helper-text)]"
+                              title="Shortened by your recurring Helper Hut assignment"
+                            >
+                              -{formatDuration(Math.round(savedMs / 1000))}
+                            </span>
+                          )}
                         </span>
                       </div>
                     )}

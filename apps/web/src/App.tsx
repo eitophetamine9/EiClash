@@ -21,10 +21,13 @@ import {
   Swords,
   Trash2,
   Trophy,
+  Undo2,
   Users,
   X,
+  Zap,
 } from 'lucide-react';
 import {
+  autoAdvanceFinishedUpgrades,
   calculateProgress,
   cancelUpgrade,
   completeUpgrade,
@@ -34,6 +37,9 @@ import {
   assignHelperToUpgrade,
   getItem,
   getItemMultipliers,
+  looksLikeVillageExport,
+  normalizeTag,
+  parseExport,
   reconcileReimport,
   setHelperLevel,
   startUpgrade,
@@ -73,6 +79,11 @@ import {
   discountConfig as bundledDiscountConfig,
   idMap as bundledIdMap,
 } from './data';
+import {
+  loadAutoSyncPrefs,
+  saveAutoSyncPrefs,
+  type AutoSyncPrefs,
+} from './autoSyncPrefs';
 import { useScrollProgress } from './hooks/useScrollReveal';
 import {
   dismissStaleNudgeFor24h,
@@ -120,6 +131,9 @@ const AccountStatsPanel = lazy(() =>
 );
 const ArmyComposer = lazy(() =>
   import('./components/ArmyComposer').then((m) => ({ default: m.ArmyComposer })),
+);
+const AutoSyncModal = lazy(() =>
+  import('./components/AutoSyncModal').then((m) => ({ default: m.AutoSyncModal })),
 );
 const BobChecklist = lazy(() =>
   import('./components/BobChecklist').then((m) => ({ default: m.BobChecklist })),
@@ -177,6 +191,9 @@ export default function App() {
   const [modalMode, setModalMode] = useState<'reimport' | 'add' | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [autoSyncModalOpen, setAutoSyncModalOpen] = useState(false);
+  const [autoSyncPrefs, setAutoSyncPrefs] = useState<AutoSyncPrefs>(() => loadAutoSyncPrefs());
+  const [undoAutoAdvance, setUndoAutoAdvance] = useState<Village | null>(null);
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [alertsActive, setAlertsActive] = useState(false);
   const [theme, setTheme] = useState<ThemeMode>(() => resolveInitialTheme());
@@ -226,6 +243,15 @@ export default function App() {
 
   const userRef = useRef<ApiUser | null>(null);
   userRef.current = user;
+  const lastAutoApiAttemptRef = useRef<Record<string, number>>({});
+  const lastCloudRefreshRef = useRef<number>(0);
+  const apiSyncingRef = useRef(false);
+  apiSyncingRef.current = apiSyncing;
+
+  const handleChangeAutoSyncPrefs = (next: AutoSyncPrefs) => {
+    setAutoSyncPrefs(next);
+    saveAutoSyncPrefs(next);
+  };
 
   // Apply active theme & matching official Clash of Clans scenery to <html>
   useEffect(() => {
@@ -339,12 +365,16 @@ export default function App() {
     saveStore(store);
   }, [store, user]);
 
-  // Auto-dismiss transient toast notices after 5s
+  // Auto-dismiss transient toast notices after 5s (longer when Undo is offered)
   useEffect(() => {
     if (!notice) return;
-    const id = window.setTimeout(() => setNotice(null), 5000);
+    const ms = undoAutoAdvance ? 9000 : 5000;
+    const id = window.setTimeout(() => {
+      setNotice(null);
+      setUndoAutoAdvance(null);
+    }, ms);
     return () => window.clearTimeout(id);
-  }, [notice]);
+  }, [notice, undoAutoAdvance]);
 
   // Sync a single village + discount selection to the server when signed in
   const syncVillageToServer = useCallback(
@@ -609,42 +639,259 @@ export default function App() {
     }
   };
 
-  const handleSyncFromApi = async () => {
-    if (!activeVillage || !user) return;
-    setApiSyncing(true);
-    setApiSyncError(null);
-    try {
-      const res = await syncVillageFromApi(activeVillage.id);
-      const updatedVillage: Village = {
-        ...res.record.village,
-        lastApiSyncAt: toEpochMs(res.syncedAt) ?? Date.now(),
-        lastApiError: undefined,
-      };
-      setStore((prev) => upsertVillage(prev, updatedVillage));
-      const expiresMs = toEpochMs(res.cacheExpiresAt);
-      if (expiresMs) {
-        setSyncCacheUntil((prev) => ({ ...prev, [activeVillage.id]: expiresMs }));
+  const handleSyncFromApi = useCallback(
+    async (opts?: { silent?: boolean }) => {
+      if (!activeVillage || !user) return;
+      if (apiSyncingRef.current) return;
+      const silent = Boolean(opts?.silent);
+      setApiSyncing(true);
+      if (!silent) setApiSyncError(null);
+      try {
+        const res = await syncVillageFromApi(activeVillage.id);
+        const updatedVillage: Village = {
+          ...res.record.village,
+          lastApiSyncAt: toEpochMs(res.syncedAt) ?? Date.now(),
+          lastApiError: undefined,
+        };
+        setStore((prev) => upsertVillage(prev, updatedVillage));
+        const expiresMs = toEpochMs(res.cacheExpiresAt);
+        if (expiresMs) {
+          setSyncCacheUntil((prev) => ({ ...prev, [activeVillage.id]: expiresMs }));
+        }
+        const totalChanges =
+          res.summary.updatedItems + res.summary.confirmedUpgrades + res.summary.staleUpgrades;
+        if (!silent || totalChanges > 0) {
+          const parts = [
+            silent
+              ? 'Auto-synced via API'
+              : res.cached
+                ? 'Synced via API (cached)'
+                : 'Synced via API',
+          ];
+          if (res.summary.updatedItems > 0) parts.push(`${res.summary.updatedItems} updated`);
+          if (res.summary.confirmedUpgrades > 0)
+            parts.push(`${res.summary.confirmedUpgrades} confirmed`);
+          if (res.summary.staleUpgrades > 0) parts.push(`${res.summary.staleUpgrades} stale`);
+          setNotice(parts.join(' · '));
+        }
+      } catch (err) {
+        const info = describeSyncError(err);
+        if (info.kind === 'offline') setServerOffline(true);
+        if (!silent) {
+          setApiSyncError(info.message);
+        }
+      } finally {
+        setApiSyncing(false);
       }
-      const parts = [res.cached ? 'Synced via API (cached)' : 'Synced via API'];
-      if (res.summary.updatedItems > 0) parts.push(`${res.summary.updatedItems} updated`);
-      if (res.summary.confirmedUpgrades > 0)
-        parts.push(`${res.summary.confirmedUpgrades} confirmed`);
-      if (res.summary.staleUpgrades > 0) parts.push(`${res.summary.staleUpgrades} stale`);
-      setNotice(parts.join(' · '));
-    } catch (err) {
-      const info = describeSyncError(err);
-      setApiSyncError(info.message);
-      if (info.kind === 'offline') setServerOffline(true);
-    } finally {
-      setApiSyncing(false);
+    },
+    [activeVillage, user],
+  );
+
+  // Automatic Official API sync on village open / switch (throttled to Supercell cache TTL or 2 min)
+  useEffect(() => {
+    if (!user || !activeVillage || !autoSyncPrefs.autoApiSync || serverOffline) return;
+    const validTag = normalizeTag(activeVillage.tag);
+    if (!validTag) return;
+    if (syncStatus && (!syncStatus.configured || !syncStatus.healthy)) return;
+
+    const currentMs = Date.now();
+    const cacheUntil = syncCacheUntil[activeVillage.id] ?? 0;
+    const lastAttempt = lastAutoApiAttemptRef.current[activeVillage.id] ?? 0;
+    if (currentMs < cacheUntil || currentMs - lastAttempt < 120_000) return;
+
+    lastAutoApiAttemptRef.current[activeVillage.id] = currentMs;
+    void handleSyncFromApi({ silent: true });
+  }, [
+    user,
+    activeVillage?.id,
+    activeVillage?.tag,
+    autoSyncPrefs.autoApiSync,
+    serverOffline,
+    syncStatus,
+    syncCacheUntil,
+    handleSyncFromApi,
+  ]);
+
+  // Background Cloud Refresh (picks up iPhone Shortcuts / Android MacroDroid webhook pushes) + quiet API sync on tab return
+  useEffect(() => {
+    if (!user) return;
+    const refreshOnReturn = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      const currentMs = Date.now();
+      if (currentMs - lastCloudRefreshRef.current < 30_000) return;
+      lastCloudRefreshRef.current = currentMs;
+
+      void fetchServerVillages()
+        .then((serverRecords) => {
+          if (serverRecords.length === 0) return;
+          setStore((prev) => {
+            let receivedNewerSync = false;
+            const nextVillages = { ...prev.villages };
+            const nextDiscounts = { ...prev.discounts };
+            for (const rec of serverRecords) {
+              const id = rec.village?.id ?? rec.id;
+              const local = prev.villages[id];
+              const remoteImported = rec.village?.importedAt ?? 0;
+              const localImported = local?.importedAt ?? 0;
+              const remoteApi = toEpochMs((rec.village as ApiSyncedVillage)?.lastApiSyncAt) ?? 0;
+              const localApi = toEpochMs((local as ApiSyncedVillage | undefined)?.lastApiSyncAt) ?? 0;
+              if (!local || remoteImported > localImported || remoteApi > localApi) {
+                nextVillages[id] = rec.village;
+                nextDiscounts[id] = rec.discounts ?? nextDiscounts[id] ?? {};
+                if (local && (remoteImported > localImported || remoteApi > localApi)) {
+                  receivedNewerSync = true;
+                }
+              }
+            }
+            if (receivedNewerSync) {
+              setNotice('Village updated automatically from cloud sync.');
+              return { ...prev, villages: nextVillages, discounts: nextDiscounts };
+            }
+            return prev;
+          });
+        })
+        .catch(() => {});
+
+      if (activeVillage && autoSyncPrefs.autoApiSync && !serverOffline) {
+        const validTag = normalizeTag(activeVillage.tag);
+        const cacheUntil = syncCacheUntil[activeVillage.id] ?? 0;
+        const lastAttempt = lastAutoApiAttemptRef.current[activeVillage.id] ?? 0;
+        if (validTag && currentMs >= cacheUntil && currentMs - lastAttempt >= 120_000) {
+          lastAutoApiAttemptRef.current[activeVillage.id] = currentMs;
+          void handleSyncFromApi({ silent: true });
+        }
+      }
+    };
+
+    document.addEventListener('visibilitychange', refreshOnReturn);
+    window.addEventListener('focus', refreshOnReturn);
+    return () => {
+      document.removeEventListener('visibilitychange', refreshOnReturn);
+      window.removeEventListener('focus', refreshOnReturn);
+    };
+  }, [user, activeVillage, autoSyncPrefs.autoApiSync, serverOffline, syncCacheUntil, handleSyncFromApi]);
+
+  const updateActiveVillage = useCallback(
+    (next: Village) => {
+      const discountsForVillage = store.discounts[next.id] ?? {};
+      setStore((prev) => upsertVillage(prev, next));
+      void syncVillageToServer(next, discountsForVillage);
+    },
+    [store.discounts, syncVillageToServer],
+  );
+
+  // Opt-in Auto-Advance of elapsed timers (with 1-click Undo)
+  const autoAdvanceBucket = Math.floor(now / 15_000);
+  useEffect(() => {
+    if (!activeVillage || !autoSyncPrefs.autoAdvanceFinished) return;
+    const res = autoAdvanceFinishedUpgrades(activeVillage, gameData.dataset, now, {
+      applyHelperSpeedup: autoSyncPrefs.helperSpeedupTimers,
+    });
+    if (res.completed.length === 0) return;
+
+    setUndoAutoAdvance(activeVillage);
+    updateActiveVillage(res.village);
+    setNotice(
+      `Auto-completed ${res.completed.length} finished ${
+        res.completed.length === 1 ? 'upgrade' : 'upgrades'
+      }.`,
+    );
+    // Intentionally evaluated on 15s buckets & village changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    activeVillage?.id,
+    activeVillage?.upgrades,
+    autoSyncPrefs.autoAdvanceFinished,
+    autoSyncPrefs.helperSpeedupTimers,
+    autoAdvanceBucket,
+  ]);
+
+  const handleCompleteAllFinished = () => {
+    if (!activeVillage) return;
+    const ts = Date.now();
+    setNow(ts);
+    const res = autoAdvanceFinishedUpgrades(activeVillage, gameData.dataset, ts, {
+      applyHelperSpeedup: autoSyncPrefs.helperSpeedupTimers,
+    });
+    if (res.completed.length === 0) return;
+    setUndoAutoAdvance(activeVillage);
+    updateActiveVillage(res.village);
+    setNotice(
+      `Completed ${res.completed.length} finished ${
+        res.completed.length === 1 ? 'upgrade' : 'upgrades'
+      }.`,
+    );
+  };
+
+  const handleUndoAutoAdvance = () => {
+    if (!undoAutoAdvance) return;
+    updateActiveVillage(undoAutoAdvance);
+    setUndoAutoAdvance(null);
+    setNotice('Restored previous timer state.');
+  };
+
+  // 1-Tap Clipboard Sync & Global Paste-Anywhere (Ctrl+V / Cmd+V)
+  const tryImportRawExportText = useCallback(
+    (rawText: string, sourceLabel: 'clipboard' | 'paste'): boolean => {
+      if (!looksLikeVillageExport(rawText)) return false;
+      const parsed = parseExport(rawText, {
+        dataset: gameData.dataset,
+        idMap: gameData.idMap,
+        now: Date.now(),
+        fallbackVillageId: activeVillage?.id,
+      });
+      if (!parsed.ok) {
+        setNotice(`Could not sync from ${sourceLabel}: ${parsed.errors[0]?.message ?? 'Invalid JSON'}`);
+        return true;
+      }
+      handleImport(parsed.village, activeVillage ? 'reimport' : 'onboarding');
+      return true;
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [gameData.idMap, gameData.dataset, activeVillage, store.discounts, store.villages],
+  );
+
+  const handleClipboardSync = async () => {
+    try {
+      if (!navigator.clipboard?.readText) {
+        setModalMode(activeVillage ? 'reimport' : 'add');
+        setNotice('Paste your Clash of Clans village JSON below (Ctrl+V).');
+        return;
+      }
+      const clipText = await navigator.clipboard.readText();
+      if (tryImportRawExportText(clipText, 'clipboard')) {
+        return;
+      }
+      setModalMode(activeVillage ? 'reimport' : 'add');
+      setNotice('Clipboard did not contain a Clash of Clans export — copy it in-game first or paste below.');
+    } catch {
+      setModalMode(activeVillage ? 'reimport' : 'add');
+      setNotice('Clipboard access blocked by browser — press Ctrl+V below to sync.');
     }
   };
 
-  const updateActiveVillage = (next: Village) => {
-    const discountsForVillage = store.discounts[next.id] ?? {};
-    setStore((prev) => upsertVillage(prev, next));
-    void syncVillageToServer(next, discountsForVillage);
-  };
+  useEffect(() => {
+    const onWindowPaste = (e: ClipboardEvent) => {
+      if (modalMode || authModalOpen || studioOpen) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const text = e.clipboardData?.getData('text/plain');
+      if (text && looksLikeVillageExport(text)) {
+        e.preventDefault();
+        tryImportRawExportText(text, 'paste');
+      }
+    };
+    window.addEventListener('paste', onWindowPaste);
+    return () => window.removeEventListener('paste', onWindowPaste);
+  }, [modalMode, authModalOpen, studioOpen, tryImportRawExportText]);
 
   const handleDiscountChange = (sel: DiscountSelection) => {
     if (!activeVillage) return;
@@ -1135,6 +1382,28 @@ export default function App() {
                       </button>
                     )}
 
+                    {activeVillage && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setAutoSyncModalOpen(true);
+                        }}
+                        className="flex min-h-[40px] w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-raised)]"
+                      >
+                        <span className="inline-flex items-center gap-2.5">
+                          <Zap className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
+                          <span>Auto-Sync &amp; Shortcuts</span>
+                        </span>
+                        {autoSyncPrefs.autoApiSync && (
+                          <span className="rounded-full bg-[var(--status-success)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--status-success-text)]">
+                            On
+                          </span>
+                        )}
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       role="menuitem"
@@ -1263,13 +1532,28 @@ export default function App() {
               <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{notice}</span>
             </div>
-            <button
-              type="button"
-              onClick={() => setNotice(null)}
-              className="cursor-pointer rounded-md px-2 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-raised)]"
-            >
-              Dismiss
-            </button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {undoAutoAdvance && (
+                <button
+                  type="button"
+                  onClick={handleUndoAutoAdvance}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[var(--border-gold)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-raised)]"
+                >
+                  <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Undo
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setNotice(null);
+                  setUndoAutoAdvance(null);
+                }}
+                className="cursor-pointer rounded-md px-2 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-raised)]"
+              >
+                Dismiss
+              </button>
+            </div>
           </div>
         )}
 
@@ -1635,9 +1919,12 @@ export default function App() {
                       savingTag={savingTag}
                       cacheExpiresAt={syncCacheUntil[activeVillage.id] ?? null}
                       syncError={apiSyncError}
+                      autoApiSyncEnabled={autoSyncPrefs.autoApiSync}
                       onSaveTag={handleSaveTag}
                       onSyncFromApi={() => void handleSyncFromApi()}
                       onReimport={() => setModalMode('reimport')}
+                      onClipboardSync={() => void handleClipboardSync()}
+                      onOpenAutoSync={() => setAutoSyncModalOpen(true)}
                       onOpenAuth={() => setAuthModalOpen(true)}
                     />
 
@@ -1663,10 +1950,13 @@ export default function App() {
                       upgrades={activeVillage.upgrades}
                       dataset={gameData.dataset}
                       now={now}
+                      village={activeVillage}
                       villageType={villageType}
                       helpers={progress.helpers}
                       helperAssignments={activeVillage.helperAssignments}
+                      applyHelperSpeedup={autoSyncPrefs.helperSpeedupTimers}
                       onComplete={handleCompleteUpgrade}
+                      onCompleteAllFinished={handleCompleteAllFinished}
                       onCancel={handleCancelUpgrade}
                       onDismiss={handleDismissUpgrade}
                       onReimport={() => setModalMode('reimport')}
@@ -1737,6 +2027,21 @@ export default function App() {
           onSuccess={(u, m) => void handleAuthSuccess(u, m)}
           onClose={() => setAuthModalOpen(false)}
         />
+      )}
+
+      {autoSyncModalOpen && activeVillage && (
+        <Suspense fallback={null}>
+          <AutoSyncModal
+            village={activeVillage}
+            isSignedIn={Boolean(user)}
+            now={now}
+            prefs={autoSyncPrefs}
+            onChangePrefs={handleChangeAutoSyncPrefs}
+            onClipboardSync={() => void handleClipboardSync()}
+            onOpenAuth={() => setAuthModalOpen(true)}
+            onClose={() => setAutoSyncModalOpen(false)}
+          />
+        </Suspense>
       )}
 
       {notificationsOpen && (

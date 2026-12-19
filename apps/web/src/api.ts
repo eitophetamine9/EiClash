@@ -1091,3 +1091,56 @@ export async function fetchClanCurrentWar(
     fetchImpl,
   });
 }
+
+// -------------------------------------------------- Auto-Sync Webhooks ---
+
+export interface SyncWebhookInfo {
+  villageId: string;
+  token: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+export function getSyncWebhookUrl(token: string, origin?: string): string {
+  const base =
+    origin ??
+    (typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'https://eiclash-web.onrender.com');
+  return `${base.replace(/\/$/, '')}/api/sync/webhook/${encodeURIComponent(token.trim())}`;
+}
+
+export async function fetchSyncWebhook(
+  villageId: string,
+  fetchImpl?: FetchLike,
+): Promise<SyncWebhookInfo | null> {
+  const encodedId = encodeVillagePathId(villageId);
+  const res = await apiRequest<{ webhook: SyncWebhookInfo | null }>(
+    `/api/villages/${encodedId}/sync-webhook`,
+    { fetchImpl },
+  );
+  return res.webhook ?? null;
+}
+
+export async function createSyncWebhook(
+  villageId: string,
+  fetchImpl?: FetchLike,
+): Promise<SyncWebhookInfo> {
+  const encodedId = encodeVillagePathId(villageId);
+  const res = await apiRequest<{ webhook: SyncWebhookInfo }>(
+    `/api/villages/${encodedId}/sync-webhook`,
+    { method: 'POST', fetchImpl },
+  );
+  return res.webhook;
+}
+
+export async function deleteSyncWebhook(
+  villageId: string,
+  fetchImpl?: FetchLike,
+): Promise<void> {
+  const encodedId = encodeVillagePathId(villageId);
+  await apiRequest<void>(`/api/villages/${encodedId}/sync-webhook`, {
+    method: 'DELETE',
+    fetchImpl,
+  });
+}
