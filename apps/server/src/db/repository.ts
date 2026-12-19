@@ -319,6 +319,14 @@ export interface RecordPlayerSnapshotInput {
   equippedGear: HeroEquippedGear[];
 }
 
+export interface SyncWebhookRecord {
+  token: string;
+  userId: string;
+  villageId: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
 export interface StoreRepository {
   readonly kind: 'postgres' | 'memory';
 
@@ -422,4 +430,19 @@ export interface StoreRepository {
 
   /** Lists historical rank/stats snapshots for a village (oldest to newest). */
   listPlayerSnapshots(userId: string, villageId: string, limit?: number): Promise<PlayerSnapshot[]>;
+
+  /** Gets the active personal Auto-Sync webhook for a user's village, if any. */
+  getSyncWebhook(userId: string, villageId: string): Promise<SyncWebhookRecord | null>;
+
+  /** Creates or rotates the personal Auto-Sync webhook token for a user's village. */
+  upsertSyncWebhook(userId: string, villageId: string, token: string): Promise<SyncWebhookRecord | null>;
+
+  /** Revokes any active Auto-Sync webhook for a user's village. */
+  deleteSyncWebhook(userId: string, villageId: string): Promise<boolean>;
+
+  /** Looks up an active Auto-Sync webhook by its bearer token. */
+  findSyncWebhookByToken(token: string): Promise<SyncWebhookRecord | null>;
+
+  /** Updates last_used_at timestamp when a webhook sync succeeds. */
+  touchSyncWebhook(token: string, now?: Date): Promise<void>;
 }

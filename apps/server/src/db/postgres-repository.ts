@@ -40,6 +40,7 @@ import {
   type SessionWithUser,
   type StoredUser,
   type StoreRepository,
+  type SyncWebhookRecord,
   type UpdateNotificationPreferencesInput,
   type UpsertBaseLayoutInput,
   type UpsertPushSubscriptionInput,
@@ -1672,5 +1673,117 @@ export class PostgresRepository implements StoreRepository {
       activeSuperTroops: Array.isArray(r.active_super_troops) ? r.active_super_troops : [],
       equippedGear: Array.isArray(r.equipped_gear) ? r.equipped_gear : [],
     }));
+  }
+
+  async getSyncWebhook(userId: string, villageId: string): Promise<SyncWebhookRecord | null> {
+    interface Row {
+      token: string;
+      user_id: string;
+      village_id: string;
+      created_at: Date | string;
+      last_used_at: Date | string | null;
+    }
+    const res = await this.pool.query<Row>(
+      `
+        SELECT token, user_id, village_id, created_at, last_used_at
+        FROM sync_webhooks
+        WHERE user_id = $1 AND village_id = $2
+        LIMIT 1
+      `,
+      [userId, villageId],
+    );
+    const r = res.rows[0];
+    if (!r) return null;
+    return {
+      token: r.token,
+      userId: r.user_id,
+      villageId: r.village_id,
+      createdAt: toIso(r.created_at),
+      lastUsedAt: r.last_used_at ? toIso(r.last_used_at) : null,
+    };
+  }
+
+  async upsertSyncWebhook(
+    userId: string,
+    villageId: string,
+    token: string,
+  ): Promise<SyncWebhookRecord | null> {
+    const exists = await this.pool.query(
+      'SELECT 1 FROM villages WHERE user_id = $1 AND village_id = $2 LIMIT 1',
+      [userId, villageId],
+    );
+    if ((exists.rowCount ?? 0) === 0) return null;
+
+    interface Row {
+      token: string;
+      user_id: string;
+      village_id: string;
+      created_at: Date | string;
+      last_used_at: Date | string | null;
+    }
+    const res = await this.pool.query<Row>(
+      `
+        INSERT INTO sync_webhooks (token, user_id, village_id, created_at, last_used_at)
+        VALUES ($1, $2, $3, NOW(), NULL)
+        ON CONFLICT (user_id, village_id) DO UPDATE SET
+          token = EXCLUDED.token,
+          created_at = NOW(),
+          last_used_at = NULL
+        RETURNING token, user_id, village_id, created_at, last_used_at
+      `,
+      [token, userId, villageId],
+    );
+    const r = res.rows[0];
+    if (!r) return null;
+    return {
+      token: r.token,
+      userId: r.user_id,
+      villageId: r.village_id,
+      createdAt: toIso(r.created_at),
+      lastUsedAt: r.last_used_at ? toIso(r.last_used_at) : null,
+    };
+  }
+
+  async deleteSyncWebhook(userId: string, villageId: string): Promise<boolean> {
+    const res = await this.pool.query(
+      'DELETE FROM sync_webhooks WHERE user_id = $1 AND village_id = $2',
+      [userId, villageId],
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
+
+  async findSyncWebhookByToken(token: string): Promise<SyncWebhookRecord | null> {
+    interface Row {
+      token: string;
+      user_id: string;
+      village_id: string;
+      created_at: Date | string;
+      last_used_at: Date | string | null;
+    }
+    const res = await this.pool.query<Row>(
+      `
+        SELECT token, user_id, village_id, created_at, last_used_at
+        FROM sync_webhooks
+        WHERE token = $1
+        LIMIT 1
+      `,
+      [token],
+    );
+    const r = res.rows[0];
+    if (!r) return null;
+    return {
+      token: r.token,
+      userId: r.user_id,
+      villageId: r.village_id,
+      createdAt: toIso(r.created_at),
+      lastUsedAt: r.last_used_at ? toIso(r.last_used_at) : null,
+    };
+  }
+
+  async touchSyncWebhook(token: string, now = new Date()): Promise<void> {
+    await this.pool.query('UPDATE sync_webhooks SET last_used_at = $2 WHERE token = $1', [
+      token,
+      now,
+    ]);
   }
 }

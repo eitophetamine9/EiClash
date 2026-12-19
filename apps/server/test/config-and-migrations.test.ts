@@ -94,6 +94,7 @@ describe('SQL migration runner', () => {
       '005_base_layouts.sql',
       '006_player_snapshots.sql',
       '007_public_layouts.sql',
+      '008_sync_webhooks.sql',
     ]);
     expect(executed).toContain('BEGIN');
     expect(executed).toContain('COMMIT');

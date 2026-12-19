@@ -78,6 +78,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     config,
     cocClient,
     dataset: assets.parsedDataset,
+    idMap: assets.parsedIdMap,
     nowFn: options.nowFn,
   });
   registerNotificationRoutes(app, {
