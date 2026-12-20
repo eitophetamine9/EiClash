@@ -18,7 +18,7 @@ export interface ApiPlayerItem {
 export interface ApiLeaguePayload {
   id?: number;
   name: string;
-  iconUrls?: { small?: string; tiny?: string; medium?: string };
+  iconUrls?: { small?: string; tiny?: string; medium?: string; large?: string };
 }
 
 export interface ApiClanPayload {
@@ -51,6 +51,9 @@ export interface ApiPlayerPayload {
   donations?: number;
   donationsReceived?: number;
   role?: string;
+  /** Current Ranked Battles league tier (GET /players/{tag} `leagueTier`). */
+  leagueTier?: ApiLeaguePayload;
+  /** Legacy trophy-based league (`league`). */
   league?: ApiLeaguePayload;
   builderBaseLeague?: ApiLeaguePayload;
   legendStatistics?: ApiLegendStatisticsPayload;
@@ -93,6 +96,7 @@ function parseLeague(raw: unknown): ApiLeaguePayload | undefined {
         small: typeof raw.iconUrls.small === 'string' ? raw.iconUrls.small : undefined,
         tiny: typeof raw.iconUrls.tiny === 'string' ? raw.iconUrls.tiny : undefined,
         medium: typeof raw.iconUrls.medium === 'string' ? raw.iconUrls.medium : undefined,
+        large: typeof raw.iconUrls.large === 'string' ? raw.iconUrls.large : undefined,
       }
     : undefined;
   return {
@@ -163,6 +167,7 @@ export function parseApiPlayer(raw: unknown): ApiPlayerPayload | null {
     donations: num(raw.donations),
     donationsReceived: num(raw.donationsReceived),
     role: typeof raw.role === 'string' ? raw.role : undefined,
+    leagueTier: parseLeague(raw.leagueTier),
     league: parseLeague(raw.league),
     builderBaseLeague: parseLeague(raw.builderBaseLeague),
     legendStatistics: parseLegend(raw.legendStatistics),

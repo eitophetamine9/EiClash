@@ -240,6 +240,9 @@ export interface PlayerProfileStats {
   defenseWins?: number;
   donations?: number;
   donationsReceived?: number;
+  /** Current Ranked Battles league tier (2025/2026 system: Skeleton -> Electro -> Legend). */
+  leagueTier?: PlayerLeagueInfo;
+  /** Legacy trophy-based league (Bronze -> Titan -> Legend). Preserved for history. */
   league?: PlayerLeagueInfo;
   builderBaseLeague?: PlayerLeagueInfo;
   legendTrophies?: number;

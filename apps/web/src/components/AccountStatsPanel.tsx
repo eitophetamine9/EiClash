@@ -11,7 +11,16 @@ import {
   Trophy,
   Users,
 } from 'lucide-react';
-import { formatRelativeTime, type PlayerSnapshot, type Village } from '@eiclashtracker/core';
+import {
+  LEGACY_LEAGUE_FAMILIES,
+  MAX_RANKED_TIER,
+  RANKED_LEAGUE_FAMILIES,
+  formatRelativeTime,
+  resolveLegacyLeague,
+  resolveRankedLeague,
+  type PlayerSnapshot,
+  type Village,
+} from '@eiclashtracker/core';
 import { fetchPlayerSnapshots } from '../api';
 import { getAssetUrlByName } from '../assets';
 import { GameAsset } from './GameAsset';
@@ -153,8 +162,11 @@ export function AccountStatsPanel({
   const [snapshots, setSnapshots] = useState<PlayerSnapshot[]>([]);
   const [loadingSnapshots, setLoadingSnapshots] = useState(false);
   const [metric, setMetric] = useState<ChartMetric>('trophies');
+  const [rankTab, setRankTab] = useState<'ranked' | 'legacy'>('ranked');
 
   const profile = village.playerProfile;
+  const rankedLeague = useMemo(() => (profile ? resolveRankedLeague(profile) : null), [profile]);
+  const legacyLeague = useMemo(() => (profile ? resolveLegacyLeague(profile) : null), [profile]);
 
   useEffect(() => {
     if (!isSignedIn) {
@@ -192,7 +204,7 @@ export function AccountStatsPanel({
         attackWins: profile.attackWins ?? 0,
         defenseWins: profile.defenseWins ?? 0,
         donations: profile.donations ?? 0,
-        leagueName: profile.league?.name ?? null,
+        leagueName: profile.leagueTier?.name ?? profile.league?.name ?? null,
         activeSuperTroops: profile.activeSuperTroops,
         equippedGear: profile.equippedGear,
       },
@@ -249,16 +261,24 @@ export function AccountStatsPanel({
       aria-label="Account rank progression and active loadout"
       className="animate-panel-enter space-y-5"
     >
-      {/* Top 4 KPI Cards: Home Rank, Builder Rank, War & Battles, Clan & Donations */}
+      {/* Top 4 KPI Cards: Ranked League + Legacy Rank, Builder Rank, War & Battles, Clan & Donations */}
       <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Home Rank */}
+        {/* Ranked Battles League (Current) + Legacy Rank */}
         <div className="rounded-2xl border border-[var(--border-gold)]/55 bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[var(--text-muted)]">Home League</span>
-            {profile.league?.iconUrl ? (
+            <span className="text-xs font-semibold text-[var(--text-muted)]">Ranked League</span>
+            {rankedLeague?.iconUrl ? (
               <img
-                src={profile.league.iconUrl}
-                alt={profile.league.name}
+                src={rankedLeague.iconUrl}
+                alt={rankedLeague.name}
+                width={34}
+                height={34}
+                className="h-8.5 w-8.5 object-contain"
+              />
+            ) : legacyLeague?.iconUrl ? (
+              <img
+                src={legacyLeague.iconUrl}
+                alt={legacyLeague.currentName}
                 width={32}
                 height={32}
                 className="h-8 w-8 object-contain"
@@ -267,19 +287,34 @@ export function AccountStatsPanel({
               <Trophy className="h-5 w-5 text-[var(--accent-gold)]" aria-hidden="true" />
             )}
           </div>
-          <div className="mt-1 font-display text-2xl font-bold text-[var(--text-primary)] tabular-nums">
-            {(profile.trophies ?? 0).toLocaleString()}
+          <div className="mt-1 truncate font-display text-lg font-bold text-[var(--text-primary)]">
+            {rankedLeague?.placed ? rankedLeague.name : 'Unranked'}
           </div>
-          <div className="mt-0.5 text-xs text-[var(--text-secondary)]">
-            {profile.league?.name ?? 'Unranked'} · Best{' '}
-            <strong className="text-[var(--text-primary)] tabular-nums">
-              {(profile.bestTrophies ?? 0).toLocaleString()}
-            </strong>
+          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-secondary)] tabular-nums">
+            {rankedLeague?.tierNumber ? (
+              <span className="rounded-md bg-[var(--accent-gold-soft)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--accent-gold-text)]">
+                Tier {rankedLeague.tierNumber}/{MAX_RANKED_TIER}
+              </span>
+            ) : null}
+            <span>{(profile.trophies ?? 0).toLocaleString()} trophies</span>
           </div>
+          {legacyLeague && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+              <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-sunken)] px-1.5 py-0.5 font-semibold text-[var(--text-secondary)]">
+                Legacy: {legacyLeague.currentName}
+              </span>
+              <span className="tabular-nums">
+                Best{' '}
+                <strong className="text-[var(--text-primary)]">
+                  {legacyLeague.bestTrophies.toLocaleString()}
+                </strong>
+              </span>
+            </div>
+          )}
           {profile.legendTrophies !== undefined && profile.legendTrophies > 0 && (
             <div className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[var(--accent-gold-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent-gold-text)] tabular-nums">
               <Award className="h-3 w-3" aria-hidden="true" />
-              Legend Trophies: {profile.legendTrophies.toLocaleString()}
+              Legend: {profile.legendTrophies.toLocaleString()}
               {profile.legendCurrentSeasonRank ? ` (#${profile.legendCurrentSeasonRank.toLocaleString()})` : ''}
             </div>
           )}
@@ -354,6 +389,217 @@ export function AccountStatsPanel({
           </div>
         </div>
       </div>
+
+      {/* Ranked Battles Ladder (Current) + Legacy Ranks (Preserved) */}
+      {rankedLeague && legacyLeague && (
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)] sm:p-5">
+          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Award className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
+              <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">
+                Ranked Battles Ladder &amp; Legacy Ranks
+              </h3>
+            </div>
+            <div
+              role="tablist"
+              aria-label="Switch between Ranked Battles Ladder and Legacy Ranks"
+              className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-sunken)] p-0.5 text-[11px] font-semibold"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={rankTab === 'ranked'}
+                onClick={() => setRankTab('ranked')}
+                className={`cursor-pointer rounded-lg px-3 py-1 transition-colors ${
+                  rankTab === 'ranked'
+                    ? 'bg-[var(--accent-gold)] text-[var(--text-on-accent)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                Ranked Battles (Current)
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={rankTab === 'legacy'}
+                onClick={() => setRankTab('legacy')}
+                className={`cursor-pointer rounded-lg px-3 py-1 transition-colors ${
+                  rankTab === 'legacy'
+                    ? 'bg-[var(--accent-gold)] text-[var(--text-on-accent)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                Legacy Ranks (Classic)
+              </button>
+            </div>
+          </div>
+
+          {rankTab === 'ranked' ? (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2">
+                  {rankedLeague.iconUrl && (
+                    <img
+                      src={rankedLeague.iconUrl}
+                      alt={rankedLeague.name}
+                      width={26}
+                      height={26}
+                      className="h-6.5 w-6.5 object-contain"
+                    />
+                  )}
+                  <span className="font-bold text-[var(--text-primary)]">
+                    {rankedLeague.placed ? rankedLeague.name : 'Not placed in Ranked Battles yet'}
+                  </span>
+                  {rankedLeague.tierNumber && (
+                    <span className="text-[var(--text-muted)] tabular-nums">
+                      · {rankedLeague.progressPercent}% of 34-tier ladder
+                    </span>
+                  )}
+                </div>
+                {rankedLeague.nextTierName ? (
+                  <span className="text-[11px] text-[var(--text-secondary)]">
+                    Next promotion:{' '}
+                    <strong className="text-[var(--accent-gold-text)]">
+                      {rankedLeague.nextTierName}
+                    </strong>
+                  </span>
+                ) : rankedLeague.placed ? (
+                  <span className="rounded-full bg-[var(--accent-gold-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent-gold-text)]">
+                    Max Ladder Tier!
+                  </span>
+                ) : null}
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:grid-cols-6">
+                {RANKED_LEAGUE_FAMILIES.map((fam, idx) => {
+                  const isCurrent = rankedLeague.familyIndex === idx;
+                  const isPassed = rankedLeague.familyIndex > idx;
+                  return (
+                    <div
+                      key={fam.id}
+                      className={`rounded-xl border px-2.5 py-2 text-center transition-colors ${
+                        isCurrent
+                          ? 'border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] shadow-sm'
+                          : isPassed
+                            ? 'border-[var(--status-success)]/35 bg-[var(--status-success)]/8'
+                            : 'border-[var(--border-subtle)] bg-[var(--bg-surface-sunken)] opacity-75'
+                      }`}
+                    >
+                      <div className="flex items-center justify-center gap-1">
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: fam.accent }}
+                          aria-hidden="true"
+                        />
+                        <span
+                          className={`truncate text-[11px] font-bold ${
+                            isCurrent ? 'text-[var(--accent-gold-text)]' : 'text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {fam.shortName}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 text-[10px] text-[var(--text-muted)] tabular-nums">
+                        {fam.id === 'legend'
+                          ? 'Legend III–I'
+                          : `Tiers ${fam.minTier}–${fam.maxTier}`}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Live Ranked Battles tier is synced from Supercell&apos;s official{' '}
+                <code>leagueTier</code> field. Click <strong>Sync from API</strong> if your account
+                recently promoted in weekly tournaments.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="grid gap-2.5 sm:grid-cols-3">
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-sunken)] p-3">
+                  <div className="text-[11px] text-[var(--text-muted)]">Current Legacy Bracket</div>
+                  <div className="mt-0.5 flex items-center gap-2 font-display text-sm font-bold text-[var(--text-primary)]">
+                    {legacyLeague.iconUrl && (
+                      <img
+                        src={legacyLeague.iconUrl}
+                        alt={legacyLeague.currentName}
+                        width={22}
+                        height={22}
+                        className="h-5.5 w-5.5 object-contain"
+                      />
+                    )}
+                    <span>{legacyLeague.currentName}</span>
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-[var(--text-secondary)] tabular-nums">
+                    {(profile.trophies ?? 0).toLocaleString()} current trophies
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-[var(--border-gold)]/45 bg-[var(--bg-surface-sunken)] p-3">
+                  <div className="text-[11px] text-[var(--text-muted)]">All-Time Best Legacy Rank</div>
+                  <div className="mt-0.5 font-display text-sm font-bold text-[var(--accent-gold-text)]">
+                    {legacyLeague.bestName}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-[var(--text-secondary)] tabular-nums">
+                    Peak {legacyLeague.bestTrophies.toLocaleString()} trophies
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-sunken)] p-3">
+                  <div className="text-[11px] text-[var(--text-muted)]">Legend Archive</div>
+                  <div className="mt-0.5 font-display text-sm font-bold text-[var(--text-primary)] tabular-nums">
+                    {(profile.legendTrophies ?? 0).toLocaleString()} Legend Trophies
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-[var(--text-secondary)] tabular-nums">
+                    {profile.legendBestSeasonTrophies
+                      ? `Best season: ${profile.legendBestSeasonTrophies.toLocaleString()}`
+                      : 'Reach 5,000+ to earn Legend Trophies'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-8">
+                {LEGACY_LEAGUE_FAMILIES.map((fam) => {
+                  const isBest = legacyLeague.bestFamily === fam.family;
+                  const isCurrent = legacyLeague.currentFamily === fam.family;
+                  const reached = legacyLeague.bestTrophies >= fam.minTrophies;
+                  return (
+                    <div
+                      key={fam.family}
+                      className={`rounded-xl border px-2 py-1.5 text-center ${
+                        isCurrent || isBest
+                          ? 'border-[var(--accent-gold)] bg-[var(--accent-gold-soft)]'
+                          : reached
+                            ? 'border-[var(--status-success)]/30 bg-[var(--status-success)]/8'
+                            : 'border-[var(--border-subtle)] bg-[var(--bg-surface-sunken)] opacity-70'
+                      }`}
+                    >
+                      <div className="flex items-center justify-center gap-1">
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: fam.accent }}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate text-[10.5px] font-bold text-[var(--text-primary)]">
+                          {fam.family}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 text-[9.5px] text-[var(--text-muted)] tabular-nums">
+                        {fam.minTrophies.toLocaleString()}+
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Preserves the classic Bronze → Legend trophy system alongside your all-time peak
+                trophy bracket and Legend League archive.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Rank & Trophy Progression History Chart */}
       <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)] sm:p-5">
