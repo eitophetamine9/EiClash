@@ -5,6 +5,7 @@ import {
   Bell,
   BookOpen,
   Check,
+  ClipboardList,
   Clock,
   Cloud,
   CloudOff,
@@ -35,6 +36,7 @@ import {
   formatPercent,
   formatRelativeTime,
   assignHelperToUpgrade,
+  countBuilders,
   getItem,
   getItemMultipliers,
   looksLikeVillageExport,
@@ -141,6 +143,9 @@ const BobChecklist = lazy(() =>
 const ClanHub = lazy(() =>
   import('./components/ClanHub').then((m) => ({ default: m.ClanHub })),
 );
+const CustomPlannerPanel = lazy(() =>
+  import('./components/CustomPlannerPanel').then((m) => ({ default: m.CustomPlannerPanel })),
+);
 const InteractiveTutorial = lazy(() =>
   import('./components/InteractiveTutorial').then((m) => ({ default: m.InteractiveTutorial })),
 );
@@ -179,7 +184,7 @@ function LazyPanelFallback({ label = 'Loading…' }: { label?: string }) {
 }
 
 type SyncState = 'idle' | 'saving' | 'saved' | 'error';
-type DashboardTab = 'tracker' | 'advisor' | 'account' | 'army' | 'clan';
+type DashboardTab = 'tracker' | 'planner' | 'advisor' | 'account' | 'army' | 'clan';
 
 export default function App() {
   const [shareRoute, setShareRoute] = useState<ShareRoute | null>(() =>
@@ -1725,7 +1730,7 @@ export default function App() {
               <div
                 role="tablist"
                 aria-label="Dashboard workspace view"
-                className="inline-flex rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 shadow-[var(--shadow-card)]"
+                className="inline-flex flex-wrap gap-0.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 shadow-[var(--shadow-card)]"
               >
                 <button
                   type="button"
@@ -1740,6 +1745,20 @@ export default function App() {
                 >
                   <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Tracker</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={dashboardTab === 'planner'}
+                  onClick={() => setDashboardTab('planner')}
+                  className={`inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors sm:min-h-[38px] ${
+                    dashboardTab === 'planner'
+                      ? 'bg-[var(--accent-primary)] text-[var(--text-on-primary)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Custom Planner</span>
                 </button>
                 <button
                   type="button"
@@ -1854,7 +1873,19 @@ export default function App() {
                   </Suspense>
                 )}
 
-                {dashboardTab === 'clan' ? (
+                {dashboardTab === 'planner' ? (
+                  <Suspense fallback={<LazyPanelFallback label="Loading Custom Planner…" />}>
+                    <CustomPlannerPanel
+                      village={activeVillage}
+                      dataset={gameData.dataset}
+                      discounts={gameData.discountConfig}
+                      discountSelection={activeDiscounts}
+                      villageType={villageType}
+                      now={now}
+                      onNotice={setNotice}
+                    />
+                  </Suspense>
+                ) : dashboardTab === 'clan' ? (
                   <Suspense fallback={<LazyPanelFallback label="Loading Clan & War Hub…" />}>
                     <ClanHub village={activeVillage} />
                   </Suspense>
@@ -2084,6 +2115,16 @@ export default function App() {
                   builderHall: activeVillage.builderHall?.value,
                   percent: homeProgress?.percent,
                   activeTimers: homeActiveTimers + builderActiveTimers,
+                  leagueTierName: activeVillage.playerProfile?.leagueTier?.name,
+                  legacyLeagueName: activeVillage.playerProfile?.league?.name,
+                  trophies: activeVillage.playerProfile?.trophies,
+                  warStars: activeVillage.playerProfile?.warStars,
+                  builderCount: countBuilders(activeVillage, 'home'),
+                  heroesSummary: activeVillage.groups
+                    .filter((g) => g.village === 'home' && getItem(gameData.dataset, g.itemId)?.category === 'hero')
+                    .map((g) => `${getItem(gameData.dataset, g.itemId)?.name ?? 'Hero'} ${g.level.value}`)
+                    .slice(0, 5)
+                    .join(', '),
                 }
               : undefined
           }
