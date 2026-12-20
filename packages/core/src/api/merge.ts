@@ -244,6 +244,19 @@ export function mergeApiPlayer(village: Village, apiPlayer: ApiPlayerPayload, da
     ...(apiPlayer.defenseWins !== undefined ? { defenseWins: apiPlayer.defenseWins } : {}),
     ...(apiPlayer.donations !== undefined ? { donations: apiPlayer.donations } : {}),
     ...(apiPlayer.donationsReceived !== undefined ? { donationsReceived: apiPlayer.donationsReceived } : {}),
+    ...(apiPlayer.leagueTier
+      ? {
+          leagueTier: {
+            id: apiPlayer.leagueTier.id,
+            name: apiPlayer.leagueTier.name,
+            iconUrl:
+              apiPlayer.leagueTier.iconUrls?.large ??
+              apiPlayer.leagueTier.iconUrls?.medium ??
+              apiPlayer.leagueTier.iconUrls?.small ??
+              apiPlayer.leagueTier.iconUrls?.tiny,
+          },
+        }
+      : {}),
     ...(apiPlayer.league
       ? {
           league: {

@@ -67,16 +67,6 @@ export function registerAiRoutes(app: FastifyInstance, deps: AiRoutesDeps): void
       });
     }
 
-    const guard = checkUserInput(body.message);
-    if (!guard.allowed) {
-      return reply.code(200).send({
-        reply: guard.refusal,
-        guarded: true,
-        reason: guard.reason,
-        provider: 'guard',
-      });
-    }
-
     const history: ChatHistoryTurn[] = [];
     if (Array.isArray(body.history)) {
       for (const rawTurn of body.history.slice(-MAX_CHAT_HISTORY_TURNS)) {
@@ -95,6 +85,16 @@ export function registerAiRoutes(app: FastifyInstance, deps: AiRoutesDeps): void
       }
     }
 
+    const guard = checkUserInput(body.message, history.length);
+    if (!guard.allowed) {
+      return reply.code(200).send({
+        reply: guard.refusal,
+        guarded: true,
+        reason: guard.reason,
+        provider: 'guard',
+      });
+    }
+
     let villageContext: VillageChatContext | undefined;
     if (body.villageContext && typeof body.villageContext === 'object') {
       const vc = body.villageContext as Record<string, unknown>;
@@ -103,13 +103,25 @@ export function registerAiRoutes(app: FastifyInstance, deps: AiRoutesDeps): void
         builderHall: typeof vc.builderHall === 'number' ? vc.builderHall : undefined,
         percent: typeof vc.percent === 'number' ? vc.percent : undefined,
         activeTimers: typeof vc.activeTimers === 'number' ? vc.activeTimers : undefined,
+        leagueTierName:
+          typeof vc.leagueTierName === 'string' ? vc.leagueTierName.slice(0, 60) : undefined,
+        legacyLeagueName:
+          typeof vc.legacyLeagueName === 'string' ? vc.legacyLeagueName.slice(0, 60) : undefined,
+        trophies: typeof vc.trophies === 'number' ? vc.trophies : undefined,
+        warStars: typeof vc.warStars === 'number' ? vc.warStars : undefined,
+        builderCount: typeof vc.builderCount === 'number' ? vc.builderCount : undefined,
+        heroesSummary:
+          typeof vc.heroesSummary === 'string' ? vc.heroesSummary.slice(0, 140) : undefined,
       };
     }
+
+    const concise = body.concise === true;
 
     const result = await answerWithVillagEirAI({
       message: guard.sanitized,
       history,
       villageContext,
+      concise,
       config: deps.config,
       dataset: deps.dataset,
     });

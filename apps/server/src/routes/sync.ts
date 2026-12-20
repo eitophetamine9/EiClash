@@ -288,7 +288,7 @@ export function registerSyncRoutes(app: FastifyInstance, deps: SyncRouteDeps): v
               attackWins: p.attackWins ?? 0,
               defenseWins: p.defenseWins ?? 0,
               donations: p.donations ?? 0,
-              leagueName: p.league?.name ?? null,
+              leagueName: p.leagueTier?.name ?? p.league?.name ?? null,
               activeSuperTroops: p.activeSuperTroops,
               equippedGear: p.equippedGear,
             });

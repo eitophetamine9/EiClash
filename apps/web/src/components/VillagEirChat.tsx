@@ -24,9 +24,9 @@ interface VillagEirChatProps {
 
 const STARTER_PROMPTS = [
   'Best attack army for my Town Hall?',
-  'How do I unlock the 6th Builder (B.O.B)?',
+  'Best Hero Pet pairings?',
+  'How do Ranked Battles leagues work?',
   'Where should I spend Magic Items?',
-  'Helper Hut upgrade & assignment tips',
 ];
 
 const WELCOME_MESSAGE: ChatMessage = {
@@ -63,6 +63,7 @@ function FormattedText({ text }: { text: string }) {
 
 export function VillagEirChat({ villageContext, hasMobileNav = false }: VillagEirChatProps) {
   const [open, setOpen] = useState(false);
+  const [conciseMode, setConciseMode] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
@@ -99,6 +100,7 @@ export function VillagEirChat({ villageContext, hasMobileNav = false }: VillagEi
         message: text,
         history,
         villageContext,
+        concise: conciseMode,
       });
       setMessages((prev) => [
         ...prev,
@@ -159,6 +161,23 @@ export function VillagEirChat({ villageContext, hasMobileNav = false }: VillagEi
             </div>
 
             <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setConciseMode((c) => !c)}
+                aria-pressed={conciseMode}
+                title={
+                  conciseMode
+                    ? 'Brief replies enabled — click for detailed replies'
+                    : 'Switch to brief 1-2 sentence replies'
+                }
+                className={`inline-flex h-7 cursor-pointer items-center rounded-lg border px-2 text-[10px] font-bold transition-colors ${
+                  conciseMode
+                    ? 'border-[var(--border-gold)] bg-[var(--accent-gold-soft)] text-[var(--accent-gold-text)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface-sunken)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {conciseMode ? 'Short: ON' : 'Short'}
+              </button>
               {messages.length > 1 && (
                 <button
                   type="button"
@@ -184,36 +203,56 @@ export function VillagEirChat({ villageContext, hasMobileNav = false }: VillagEi
 
           {/* Messages */}
           <div className="flex-1 space-y-3 overflow-y-auto px-3.5 py-3 text-xs">
-            {messages.map((m) => (
-              <div
-                key={m.id}
-                className={`flex items-end gap-2 ${
-                  m.role === 'user' ? 'justify-end' : 'justify-start'
-                }`}
-              >
-                {m.role === 'assistant' && (
-                  <img
-                    src={VILLAGER_ICON_URL}
-                    alt=""
-                    width={24}
-                    height={24}
-                    aria-hidden="true"
-                    className="h-6 w-6 shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--accent-gold-soft)] object-cover"
-                  />
-                )}
-                <div
-                  className={`max-w-[84%] rounded-2xl px-3 py-2 text-[12.5px] ${
-                    m.role === 'user'
-                      ? 'rounded-br-sm bg-[var(--accent-gold)] font-medium text-[var(--text-on-accent)]'
-                      : m.guarded
-                        ? 'rounded-bl-sm border border-[var(--status-warning)]/45 bg-[var(--bg-warning-card)] text-[var(--text-secondary)]'
-                        : 'rounded-bl-sm border border-[var(--border-subtle)] bg-[var(--bg-surface-sunken)] text-[var(--text-secondary)]'
-                  }`}
-                >
-                  {m.role === 'assistant' ? <FormattedText text={m.content} /> : m.content}
+            {messages.map((m, idx) => {
+              const isLastAssistant =
+                m.role === 'assistant' &&
+                m.id !== 'welcome' &&
+                !m.guarded &&
+                idx === messages.length - 1 &&
+                m.content.length > 170;
+              return (
+                <div key={m.id} className="space-y-1">
+                  <div
+                    className={`flex items-end gap-2 ${
+                      m.role === 'user' ? 'justify-end' : 'justify-start'
+                    }`}
+                  >
+                    {m.role === 'assistant' && (
+                      <img
+                        src={VILLAGER_ICON_URL}
+                        alt=""
+                        width={24}
+                        height={24}
+                        aria-hidden="true"
+                        className="h-6 w-6 shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--accent-gold-soft)] object-cover"
+                      />
+                    )}
+                    <div
+                      className={`max-w-[84%] rounded-2xl px-3 py-2 text-[12.5px] ${
+                        m.role === 'user'
+                          ? 'rounded-br-sm bg-[var(--accent-gold)] font-medium text-[var(--text-on-accent)]'
+                          : m.guarded
+                            ? 'rounded-bl-sm border border-[var(--status-warning)]/45 bg-[var(--bg-warning-card)] text-[var(--text-secondary)]'
+                            : 'rounded-bl-sm border border-[var(--border-subtle)] bg-[var(--bg-surface-sunken)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {m.role === 'assistant' ? <FormattedText text={m.content} /> : m.content}
+                    </div>
+                  </div>
+                  {isLastAssistant && !sending && (
+                    <div className="pl-8">
+                      <button
+                        type="button"
+                        onClick={() => void sendMessage('Make that shorter please')}
+                        className="cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-raised)] px-2.5 py-0.5 text-[10.5px] font-semibold text-[var(--text-muted)] transition-colors hover:border-[var(--border-gold)] hover:text-[var(--accent-gold-text)]"
+                      >
+                        Make shorter
+                      </button>
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
 
             {messages.length === 1 && !sending && (
               <div className="flex flex-wrap gap-1.5 pt-1">
