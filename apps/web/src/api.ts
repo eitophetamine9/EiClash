@@ -963,6 +963,12 @@ export interface VillagEirVillageContext {
   builderHall?: number;
   percent?: number;
   activeTimers?: number;
+  leagueTierName?: string;
+  legacyLeagueName?: string;
+  trophies?: number;
+  warStars?: number;
+  builderCount?: number;
+  heroesSummary?: string;
 }
 
 export interface VillagEirChatResponse {
@@ -989,6 +995,7 @@ export async function sendVillagEirChat(
     message: string;
     history?: VillagEirChatTurn[];
     villageContext?: VillagEirVillageContext;
+    concise?: boolean;
   },
   fetchImpl?: FetchLike,
 ): Promise<VillagEirChatResponse> {
