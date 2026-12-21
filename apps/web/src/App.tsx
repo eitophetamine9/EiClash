@@ -252,6 +252,13 @@ export default function App() {
   const lastCloudRefreshRef = useRef<number>(0);
   const apiSyncingRef = useRef(false);
   apiSyncingRef.current = apiSyncing;
+  const villageWriteEpochRef = useRef<Record<string, number>>({});
+  const pendingSaveCountRef = useRef(0);
+  const saveChainRef = useRef<Record<string, Promise<void>>>({});
+
+  const bumpVillageWriteEpoch = useCallback((villageId: string) => {
+    villageWriteEpochRef.current[villageId] = (villageWriteEpochRef.current[villageId] ?? 0) + 1;
+  }, []);
 
   const handleChangeAutoSyncPrefs = (next: AutoSyncPrefs) => {
     setAutoSyncPrefs(next);
@@ -381,19 +388,34 @@ export default function App() {
     return () => window.clearTimeout(id);
   }, [notice, undoAutoAdvance]);
 
-  // Sync a single village + discount selection to the server when signed in
+  // Sync a single village + discount selection to the server sequentially per village when signed in
   const syncVillageToServer = useCallback(
-    async (village: Village, discounts: DiscountSelection) => {
-      if (!userRef.current) return;
+    (village: Village, discounts: DiscountSelection) => {
+      if (!userRef.current) return Promise.resolve();
+      const villageId = village.id;
+      pendingSaveCountRef.current += 1;
       setSyncState('saving');
-      try {
-        await saveServerVillage(village.id, village, discounts);
-        setSyncState('saved');
-      } catch (err) {
-        setSyncState('error');
-        const msg = err instanceof ApiError ? err.message : 'Failed to sync village to server.';
-        setNotice(`Sync warning: ${msg}`);
-      }
+
+      const prevChain = saveChainRef.current[villageId] ?? Promise.resolve();
+      const nextChain = prevChain
+        .catch(() => {})
+        .then(async () => {
+          if (!userRef.current) return;
+          try {
+            await saveServerVillage(villageId, village, discounts);
+            lastCloudRefreshRef.current = Date.now();
+            setSyncState('saved');
+          } catch (err) {
+            setSyncState('error');
+            const msg = err instanceof ApiError ? err.message : 'Failed to sync village to server.';
+            setNotice(`Sync warning: ${msg}`);
+          } finally {
+            pendingSaveCountRef.current = Math.max(0, pendingSaveCountRef.current - 1);
+          }
+        });
+
+      saveChainRef.current[villageId] = nextChain;
+      return nextChain;
     },
     [],
   );
@@ -576,6 +598,8 @@ export default function App() {
       const confirmed = changes.filter((c) => c.result === 'confirmed_finished').length;
       const stale = changes.filter((c) => c.result === 'stale').length;
       const discountsForVillage = store.discounts[reconciled.id] ?? {};
+      bumpVillageWriteEpoch(reconciled.id);
+      lastCloudRefreshRef.current = currentNow;
       setStore((prev) => upsertVillage(prev, reconciled));
       setTargetHallOverride(null);
       setModalMode(null);
@@ -589,6 +613,8 @@ export default function App() {
     }
 
     const discountsForVillage = store.discounts[incoming.id] ?? {};
+    bumpVillageWriteEpoch(incoming.id);
+    lastCloudRefreshRef.current = currentNow;
     setStore((prev) => upsertVillage(prev, incoming));
     setTargetHallOverride(null);
     setModalMode(null);
@@ -649,23 +675,45 @@ export default function App() {
       if (!activeVillage || !user) return;
       if (apiSyncingRef.current) return;
       const silent = Boolean(opts?.silent);
+      if (silent && pendingSaveCountRef.current > 0) return;
+
+      const villageId = activeVillage.id;
+      // Wait for any queued save on this village so the server merges against the latest export
+      const inFlightSave = saveChainRef.current[villageId];
+      if (inFlightSave) {
+        await inFlightSave.catch(() => {});
+      }
+
+      const epochAtStart = villageWriteEpochRef.current[villageId] ?? 0;
       setApiSyncing(true);
       if (!silent) setApiSyncError(null);
       try {
-        const res = await syncVillageFromApi(activeVillage.id);
+        const res = await syncVillageFromApi(villageId);
         const updatedVillage: Village = {
           ...res.record.village,
           lastApiSyncAt: toEpochMs(res.syncedAt) ?? Date.now(),
           lastApiError: undefined,
         };
-        setStore((prev) => upsertVillage(prev, updatedVillage));
+        let applied = false;
+        setStore((prev) => {
+          // Never overwrite if a newer local mutation or re-import happened while API sync was in flight
+          if ((villageWriteEpochRef.current[villageId] ?? 0) !== epochAtStart) {
+            return prev;
+          }
+          const cur = prev.villages[villageId];
+          if (cur && (updatedVillage.importedAt ?? 0) < (cur.importedAt ?? 0)) {
+            return prev;
+          }
+          applied = true;
+          return upsertVillage(prev, updatedVillage);
+        });
         const expiresMs = toEpochMs(res.cacheExpiresAt);
         if (expiresMs) {
-          setSyncCacheUntil((prev) => ({ ...prev, [activeVillage.id]: expiresMs }));
+          setSyncCacheUntil((prev) => ({ ...prev, [villageId]: expiresMs }));
         }
         const totalChanges =
           res.summary.updatedItems + res.summary.confirmedUpgrades + res.summary.staleUpgrades;
-        if (!silent || totalChanges > 0) {
+        if (applied && (!silent || totalChanges > 0)) {
           const parts = [
             silent
               ? 'Auto-synced via API'
@@ -722,28 +770,36 @@ export default function App() {
     if (!user) return;
     const refreshOnReturn = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (pendingSaveCountRef.current > 0) return;
       const currentMs = Date.now();
       if (currentMs - lastCloudRefreshRef.current < 30_000) return;
       lastCloudRefreshRef.current = currentMs;
+      const epochsAtFetch = { ...villageWriteEpochRef.current };
 
       void fetchServerVillages()
         .then((serverRecords) => {
-          if (serverRecords.length === 0) return;
+          if (serverRecords.length === 0 || pendingSaveCountRef.current > 0) return;
           setStore((prev) => {
             let receivedNewerSync = false;
             const nextVillages = { ...prev.villages };
             const nextDiscounts = { ...prev.discounts };
             for (const rec of serverRecords) {
               const id = rec.village?.id ?? rec.id;
+              if ((villageWriteEpochRef.current[id] ?? 0) !== (epochsAtFetch[id] ?? 0)) {
+                continue;
+              }
               const local = prev.villages[id];
               const remoteImported = rec.village?.importedAt ?? 0;
               const localImported = local?.importedAt ?? 0;
               const remoteApi = toEpochMs((rec.village as ApiSyncedVillage)?.lastApiSyncAt) ?? 0;
               const localApi = toEpochMs((local as ApiSyncedVillage | undefined)?.lastApiSyncAt) ?? 0;
-              if (!local || remoteImported > localImported || remoteApi > localApi) {
+              const isNewerExport = remoteImported > localImported;
+              const isSameExportNewerApi =
+                remoteImported === localImported && remoteApi > localApi;
+              if (!local || isNewerExport || isSameExportNewerApi) {
                 nextVillages[id] = rec.village;
                 nextDiscounts[id] = rec.discounts ?? nextDiscounts[id] ?? {};
-                if (local && (remoteImported > localImported || remoteApi > localApi)) {
+                if (local && (isNewerExport || isSameExportNewerApi)) {
                   receivedNewerSync = true;
                 }
               }
@@ -779,10 +835,11 @@ export default function App() {
   const updateActiveVillage = useCallback(
     (next: Village) => {
       const discountsForVillage = store.discounts[next.id] ?? {};
+      bumpVillageWriteEpoch(next.id);
       setStore((prev) => upsertVillage(prev, next));
       void syncVillageToServer(next, discountsForVillage);
     },
-    [store.discounts, syncVillageToServer],
+    [store.discounts, bumpVillageWriteEpoch, syncVillageToServer],
   );
 
   // Opt-in Auto-Advance of elapsed timers (with 1-click Undo)
