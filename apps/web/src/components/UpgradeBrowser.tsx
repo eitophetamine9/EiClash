@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Cloud, Play, Plus, Search, Zap } from 'lucide-react';
 import {
   formatDuration,
@@ -52,7 +52,9 @@ function getDisplaySpriteLevel(entry: ItemProgress): number {
   return Math.max(1, highest);
 }
 
-export function UpgradeBrowser({
+const PAGE_SIZE = 36;
+
+export const UpgradeBrowser = memo(function UpgradeBrowser({
   items,
   selectedCategory,
   onSelectCategory,
@@ -63,6 +65,11 @@ export function UpgradeBrowser({
 }: UpgradeBrowserProps) {
   const [search, setSearch] = useState('');
   const [hideMaxed, setHideMaxed] = useState(false);
+  const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
+
+  useEffect(() => {
+    setVisibleLimit(PAGE_SIZE);
+  }, [selectedCategory, search, hideMaxed]);
 
   const superchargeByUid = useMemo(() => {
     const map = new Map<string, number>();
@@ -179,21 +186,22 @@ export function UpgradeBrowser({
             : 'No items match the current filters.'}
         </div>
       ) : (
-        <div className="grid gap-3.5 md:grid-cols-2">
-          {filtered.map((entry) => {
-            const maxed = entry.remainingUpgrades === 0;
-            const resources = sortResourceEntries(entry.remainingCost);
-            const isHero = entry.item.category === 'hero';
-            const spriteLevel = getDisplaySpriteLevel(entry);
-            const spriteUrl = getItemAssetUrl(entry.item, {
-              level: spriteLevel,
-              variant: isHero ? 'portrait' : 'icon',
-            });
+        <>
+          <div className="grid gap-3.5 md:grid-cols-2">
+            {filtered.slice(0, visibleLimit).map((entry) => {
+              const maxed = entry.remainingUpgrades === 0;
+              const resources = sortResourceEntries(entry.remainingCost);
+              const isHero = entry.item.category === 'hero';
+              const spriteLevel = getDisplaySpriteLevel(entry);
+              const spriteUrl = getItemAssetUrl(entry.item, {
+                level: spriteLevel,
+                variant: isHero ? 'portrait' : 'icon',
+              });
 
-            return (
-              <article
-                key={entry.item.id}
-                className={`hover-lift flex flex-col justify-between rounded-2xl border p-4 shadow-[var(--shadow-card)] ${
+              return (
+                <article
+                  key={entry.item.id}
+                  className={`cv-card hover-lift flex flex-col justify-between rounded-2xl border p-4 shadow-[var(--shadow-card)] ${
                   isHero
                     ? 'border-[var(--border-gold)]/70'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]'
@@ -288,11 +296,30 @@ export function UpgradeBrowser({
               </article>
             );
           })}
-        </div>
+          </div>
+          {filtered.length > visibleLimit && (
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setVisibleLimit((n) => n + PAGE_SIZE)}
+                className="press-scale inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-gold)] bg-[var(--accent-gold-soft)] px-4 py-2 text-xs font-semibold text-[var(--accent-gold-text)] transition-colors hover:bg-[var(--accent-gold)] hover:text-[var(--text-on-accent)] sm:min-h-[38px]"
+              >
+                Show more ({filtered.length - visibleLimit} remaining)
+              </button>
+              <button
+                type="button"
+                onClick={() => setVisibleLimit(filtered.length)}
+                className="inline-flex min-h-[42px] cursor-pointer items-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] sm:min-h-[38px]"
+              >
+                Show all ({filtered.length})
+              </button>
+            </div>
+          )}
+        </>
       )}
     </section>
   );
-}
+});
 
 function GroupRow({
   entry,
