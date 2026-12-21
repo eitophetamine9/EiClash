@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -93,7 +93,7 @@ function barClasses(bar: TimelineBar): string {
   return 'border-dashed border-[var(--border-gold)] bg-[var(--bg-surface)] text-[var(--text-primary)]';
 }
 
-export function TimelinePlanner({
+export const TimelinePlanner = memo(function TimelinePlanner({
   village,
   progress,
   dataset,
@@ -538,4 +538,4 @@ export function TimelinePlanner({
       </div>
     </section>
   );
-}
+});

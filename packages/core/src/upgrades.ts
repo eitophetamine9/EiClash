@@ -423,6 +423,16 @@ export function reconcileReimport(prev: Village, next: Village, now: number): { 
       id: prev.id,
       tag: next.tag ?? prev.tag,
       name: next.name ?? prev.name,
+      importedAt: Math.max(now, next.importedAt, prev.importedAt + 1),
+      ...(next.playerProfile ?? prev.playerProfile
+        ? { playerProfile: next.playerProfile ?? prev.playerProfile }
+        : {}),
+      ...(next.lastApiSyncAt ?? prev.lastApiSyncAt
+        ? { lastApiSyncAt: next.lastApiSyncAt ?? prev.lastApiSyncAt }
+        : {}),
+      ...(next.lastApiError ?? prev.lastApiError
+        ? { lastApiError: next.lastApiError ?? prev.lastApiError }
+        : {}),
       upgrades: mergedUpgrades,
       helperAssignments: hasResolved ? resolvedAssignments : undefined,
       history: history.slice(-HISTORY_LIMIT),

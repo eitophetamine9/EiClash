@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import {
   Castle,
   Crosshair,
@@ -68,7 +68,7 @@ function FallbackIcon({ category, size }: { category?: Category; size: number })
   }
 }
 
-export function GameAsset({
+export const GameAsset = memo(function GameAsset({
   src,
   alt,
   width,
@@ -108,6 +108,7 @@ export function GameAsset({
           height={height}
           loading={priority ? 'eager' : 'lazy'}
           decoding="async"
+          fetchPriority={priority ? 'high' : 'low'}
           draggable={false}
           onError={() => setFailedSrc(src)}
           className={`h-full w-full object-contain sprite-shadow select-none ${imgClassName}`}
@@ -123,4 +124,4 @@ export function GameAsset({
       )}
     </div>
   );
-}
+});

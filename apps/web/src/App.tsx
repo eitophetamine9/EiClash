@@ -109,6 +109,13 @@ import {
   type StoredSceneryMap,
 } from './sceneries';
 import { applyTheme, nextTheme, resolveInitialTheme, saveTheme, type ThemeMode } from './theme';
+import {
+  applyPerfMode,
+  loadPerfModePreference,
+  resolvePerfMode,
+  savePerfModePreference,
+  type PerfModePreference,
+} from './perfMode';
 import { ActiveTimers } from './components/ActiveTimers';
 import { ApiSyncBar } from './components/ApiSyncBar';
 import { AuthModal } from './components/AuthModal';
@@ -203,6 +210,8 @@ export default function App() {
   const [alertsActive, setAlertsActive] = useState(false);
   const [theme, setTheme] = useState<ThemeMode>(() => resolveInitialTheme());
   const [sceneries, setSceneries] = useState<StoredSceneryMap>(() => loadStoredSceneries());
+  const [perfPref, setPerfPref] = useState<PerfModePreference>(() => loadPerfModePreference());
+  const resolvedPerf = useMemo(() => resolvePerfMode(perfPref), [perfPref]);
   const [villageType, setVillageType] = useState<VillageType>('home');
   const [dashboardTab, setDashboardTab] = useState<DashboardTab>('tracker');
   const [selectedCategory, setSelectedCategory] = useState<Category | 'all'>('all');
@@ -252,6 +261,13 @@ export default function App() {
   const lastCloudRefreshRef = useRef<number>(0);
   const apiSyncingRef = useRef(false);
   apiSyncingRef.current = apiSyncing;
+  const villageWriteEpochRef = useRef<Record<string, number>>({});
+  const pendingSaveCountRef = useRef(0);
+  const saveChainRef = useRef<Record<string, Promise<void>>>({});
+
+  const bumpVillageWriteEpoch = useCallback((villageId: string) => {
+    villageWriteEpochRef.current[villageId] = (villageWriteEpochRef.current[villageId] ?? 0) + 1;
+  }, []);
 
   const handleChangeAutoSyncPrefs = (next: AutoSyncPrefs) => {
     setAutoSyncPrefs(next);
@@ -263,6 +279,16 @@ export default function App() {
     applyTheme(theme);
     applyScenery(sceneries[theme], theme);
   }, [theme, sceneries]);
+
+  // Apply Performance / Lite Mode attribute to <html>
+  useEffect(() => {
+    applyPerfMode(resolvedPerf);
+  }, [resolvedPerf]);
+
+  const handleChangePerfPref = (next: PerfModePreference) => {
+    setPerfPref(next);
+    savePerfModePreference(next);
+  };
 
   const handleSelectScenery = (sceneryId: SceneryId) => {
     setSceneries((prev) => {
@@ -280,11 +306,43 @@ export default function App() {
     });
   };
 
-  // Live 1-second clock for countdown timers and "last synced X ago"
+  // Coarse 30-second clock for progress summaries & "last synced X ago" (pauses when hidden or in Base Studio).
+  // Per-second live countdowns run isolated inside ActiveTimers so the whole app never recalculates every second.
   useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
+    if (studioOpen) return;
+    let id: number | undefined;
+    const start = () => {
+      if (id !== undefined) return;
+      id = window.setInterval(() => {
+        if (document.visibilityState === 'visible') {
+          setNow(Date.now());
+        }
+      }, 30_000);
+    };
+    const stop = () => {
+      if (id !== undefined) {
+        window.clearInterval(id);
+        id = undefined;
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        setNow(Date.now());
+        start();
+      } else {
+        stop();
+      }
+    };
+
+    if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+      start();
+    }
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [studioOpen]);
 
   // Load versioned dataset from backend /api/* with seamless bundled fallback
   useEffect(() => {
@@ -381,19 +439,34 @@ export default function App() {
     return () => window.clearTimeout(id);
   }, [notice, undoAutoAdvance]);
 
-  // Sync a single village + discount selection to the server when signed in
+  // Sync a single village + discount selection to the server sequentially per village when signed in
   const syncVillageToServer = useCallback(
-    async (village: Village, discounts: DiscountSelection) => {
-      if (!userRef.current) return;
+    (village: Village, discounts: DiscountSelection) => {
+      if (!userRef.current) return Promise.resolve();
+      const villageId = village.id;
+      pendingSaveCountRef.current += 1;
       setSyncState('saving');
-      try {
-        await saveServerVillage(village.id, village, discounts);
-        setSyncState('saved');
-      } catch (err) {
-        setSyncState('error');
-        const msg = err instanceof ApiError ? err.message : 'Failed to sync village to server.';
-        setNotice(`Sync warning: ${msg}`);
-      }
+
+      const prevChain = saveChainRef.current[villageId] ?? Promise.resolve();
+      const nextChain = prevChain
+        .catch(() => {})
+        .then(async () => {
+          if (!userRef.current) return;
+          try {
+            await saveServerVillage(villageId, village, discounts);
+            lastCloudRefreshRef.current = Date.now();
+            setSyncState('saved');
+          } catch (err) {
+            setSyncState('error');
+            const msg = err instanceof ApiError ? err.message : 'Failed to sync village to server.';
+            setNotice(`Sync warning: ${msg}`);
+          } finally {
+            pendingSaveCountRef.current = Math.max(0, pendingSaveCountRef.current - 1);
+          }
+        });
+
+      saveChainRef.current[villageId] = nextChain;
+      return nextChain;
     },
     [],
   );
@@ -576,6 +649,8 @@ export default function App() {
       const confirmed = changes.filter((c) => c.result === 'confirmed_finished').length;
       const stale = changes.filter((c) => c.result === 'stale').length;
       const discountsForVillage = store.discounts[reconciled.id] ?? {};
+      bumpVillageWriteEpoch(reconciled.id);
+      lastCloudRefreshRef.current = currentNow;
       setStore((prev) => upsertVillage(prev, reconciled));
       setTargetHallOverride(null);
       setModalMode(null);
@@ -589,6 +664,8 @@ export default function App() {
     }
 
     const discountsForVillage = store.discounts[incoming.id] ?? {};
+    bumpVillageWriteEpoch(incoming.id);
+    lastCloudRefreshRef.current = currentNow;
     setStore((prev) => upsertVillage(prev, incoming));
     setTargetHallOverride(null);
     setModalMode(null);
@@ -649,23 +726,45 @@ export default function App() {
       if (!activeVillage || !user) return;
       if (apiSyncingRef.current) return;
       const silent = Boolean(opts?.silent);
+      if (silent && pendingSaveCountRef.current > 0) return;
+
+      const villageId = activeVillage.id;
+      // Wait for any queued save on this village so the server merges against the latest export
+      const inFlightSave = saveChainRef.current[villageId];
+      if (inFlightSave) {
+        await inFlightSave.catch(() => {});
+      }
+
+      const epochAtStart = villageWriteEpochRef.current[villageId] ?? 0;
       setApiSyncing(true);
       if (!silent) setApiSyncError(null);
       try {
-        const res = await syncVillageFromApi(activeVillage.id);
+        const res = await syncVillageFromApi(villageId);
         const updatedVillage: Village = {
           ...res.record.village,
           lastApiSyncAt: toEpochMs(res.syncedAt) ?? Date.now(),
           lastApiError: undefined,
         };
-        setStore((prev) => upsertVillage(prev, updatedVillage));
+        let applied = false;
+        setStore((prev) => {
+          // Never overwrite if a newer local mutation or re-import happened while API sync was in flight
+          if ((villageWriteEpochRef.current[villageId] ?? 0) !== epochAtStart) {
+            return prev;
+          }
+          const cur = prev.villages[villageId];
+          if (cur && (updatedVillage.importedAt ?? 0) < (cur.importedAt ?? 0)) {
+            return prev;
+          }
+          applied = true;
+          return upsertVillage(prev, updatedVillage);
+        });
         const expiresMs = toEpochMs(res.cacheExpiresAt);
         if (expiresMs) {
-          setSyncCacheUntil((prev) => ({ ...prev, [activeVillage.id]: expiresMs }));
+          setSyncCacheUntil((prev) => ({ ...prev, [villageId]: expiresMs }));
         }
         const totalChanges =
           res.summary.updatedItems + res.summary.confirmedUpgrades + res.summary.staleUpgrades;
-        if (!silent || totalChanges > 0) {
+        if (applied && (!silent || totalChanges > 0)) {
           const parts = [
             silent
               ? 'Auto-synced via API'
@@ -722,28 +821,36 @@ export default function App() {
     if (!user) return;
     const refreshOnReturn = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (pendingSaveCountRef.current > 0) return;
       const currentMs = Date.now();
       if (currentMs - lastCloudRefreshRef.current < 30_000) return;
       lastCloudRefreshRef.current = currentMs;
+      const epochsAtFetch = { ...villageWriteEpochRef.current };
 
       void fetchServerVillages()
         .then((serverRecords) => {
-          if (serverRecords.length === 0) return;
+          if (serverRecords.length === 0 || pendingSaveCountRef.current > 0) return;
           setStore((prev) => {
             let receivedNewerSync = false;
             const nextVillages = { ...prev.villages };
             const nextDiscounts = { ...prev.discounts };
             for (const rec of serverRecords) {
               const id = rec.village?.id ?? rec.id;
+              if ((villageWriteEpochRef.current[id] ?? 0) !== (epochsAtFetch[id] ?? 0)) {
+                continue;
+              }
               const local = prev.villages[id];
               const remoteImported = rec.village?.importedAt ?? 0;
               const localImported = local?.importedAt ?? 0;
               const remoteApi = toEpochMs((rec.village as ApiSyncedVillage)?.lastApiSyncAt) ?? 0;
               const localApi = toEpochMs((local as ApiSyncedVillage | undefined)?.lastApiSyncAt) ?? 0;
-              if (!local || remoteImported > localImported || remoteApi > localApi) {
+              const isNewerExport = remoteImported > localImported;
+              const isSameExportNewerApi =
+                remoteImported === localImported && remoteApi > localApi;
+              if (!local || isNewerExport || isSameExportNewerApi) {
                 nextVillages[id] = rec.village;
                 nextDiscounts[id] = rec.discounts ?? nextDiscounts[id] ?? {};
-                if (local && (remoteImported > localImported || remoteApi > localApi)) {
+                if (local && (isNewerExport || isSameExportNewerApi)) {
                   receivedNewerSync = true;
                 }
               }
@@ -779,10 +886,11 @@ export default function App() {
   const updateActiveVillage = useCallback(
     (next: Village) => {
       const discountsForVillage = store.discounts[next.id] ?? {};
+      bumpVillageWriteEpoch(next.id);
       setStore((prev) => upsertVillage(prev, next));
       void syncVillageToServer(next, discountsForVillage);
     },
-    [store.discounts, syncVillageToServer],
+    [store.discounts, bumpVillageWriteEpoch, syncVillageToServer],
   );
 
   // Opt-in Auto-Advance of elapsed timers (with 1-click Undo)
@@ -1454,6 +1562,38 @@ export default function App() {
                       activeScenery={sceneries[theme]}
                       onSelect={handleSelectScenery}
                     />
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <div>
+                        <span className="text-xs font-medium text-[var(--text-secondary)]">
+                          Performance
+                        </span>
+                        <div className="text-[10px] text-[var(--text-muted)]">
+                          {resolvedPerf === 'lite' ? 'Lite (low-spec)' : 'Full visuals'}
+                        </div>
+                      </div>
+                      <div
+                        role="radiogroup"
+                        aria-label="Performance mode"
+                        className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-well)] p-0.5 text-[11px] font-semibold"
+                      >
+                        {(['auto', 'lite', 'full'] as PerfModePreference[]).map((mode) => (
+                          <button
+                            key={mode}
+                            type="button"
+                            role="radio"
+                            aria-checked={perfPref === mode}
+                            onClick={() => handleChangePerfPref(mode)}
+                            className={`cursor-pointer rounded-md px-2 py-0.5 capitalize transition-colors ${
+                              perfPref === mode
+                                ? 'bg-[var(--accent-gold)] text-[var(--text-on-accent)]'
+                                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            {mode}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   </div>
 
                   {/* Account section */}

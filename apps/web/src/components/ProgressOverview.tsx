@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Clock, FlaskConical, Hammer, PawPrint } from 'lucide-react';
 import {
   formatDuration,
@@ -47,7 +48,7 @@ interface ProgressOverviewProps {
   onSelectCategory: (cat: Category) => void;
 }
 
-export function ProgressOverview({
+export const ProgressOverview = memo(function ProgressOverview({
   progress,
   maxHall,
   selectedHall,
@@ -326,4 +327,4 @@ export function ProgressOverview({
       </div>
     </section>
   );
-}
+});

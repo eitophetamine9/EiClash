@@ -182,4 +182,48 @@ describe('upgrades lifecycle & re-import reconciliation', () => {
     if (!cancelled.ok) return;
     expect(cancelled.village.helperAssignments?.labAssistantUpgradeId).toBeNull();
   });
+
+  it('preserves API sync metadata & playerProfile across re-imports with strictly increasing importedAt', () => {
+    const first = parseExport(
+      JSON.stringify({
+        tag: '#2PP',
+        buildings: [
+          { data: 1000001, lvl: 16 },
+          { data: 1000008, lvl: 20 },
+        ],
+      }),
+      { dataset, idMap, now: NOW },
+    );
+    if (!first.ok) throw new Error('first failed');
+
+    const prevWithApi = {
+      ...first.village,
+      lastApiSyncAt: NOW + 10_000,
+      playerProfile: {
+        syncedAt: NOW + 10_000,
+        trophies: 5200,
+        leagueTier: { id: 105000030, name: 'Dragon League 30' },
+        equippedGear: [],
+        activeSuperTroops: ['Sneaky Goblin'],
+      },
+    };
+
+    const second = parseExport(
+      JSON.stringify({
+        tag: '#2PP',
+        buildings: [
+          { data: 1000001, lvl: 16 },
+          { data: 1000008, lvl: 21 },
+        ],
+      }),
+      { dataset, idMap, now: NOW },
+    );
+    if (!second.ok) throw new Error('second failed');
+
+    const { village } = reconcileReimport(prevWithApi, second.village, NOW);
+    expect(village.importedAt).toBeGreaterThan(prevWithApi.importedAt);
+    expect(village.lastApiSyncAt).toBe(NOW + 10_000);
+    expect(village.playerProfile?.leagueTier?.name).toBe('Dragon League 30');
+    expect(village.groups.find((g) => g.itemId === 1000008)?.level.value).toBe(21);
+  });
 });
