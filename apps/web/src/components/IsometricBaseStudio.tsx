@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Check,
@@ -92,6 +92,82 @@ import {
   getTownHallAssetUrl,
 } from '../assets';
 import { SCENERY_PRESETS, getSceneryPreset, type SceneryId } from '../sceneries';
+import { isLitePerfActive } from '../perfMode';
+
+interface StaticGridLine {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  major: boolean;
+}
+
+/** Memoized static 44×44 diamond board + gridlines + clipped in-grid scenery so drag/replay never re-reconciles it. */
+const StaticIsometricGridLayer = memo(function StaticIsometricGridLayer({
+  thumbnailUrl,
+  halfBoardW,
+  islandMargin,
+  gridN,
+  islandPoints,
+  outerDiamondPoints,
+  gridLines,
+  boardTheme,
+}: {
+  thumbnailUrl: string | null | undefined;
+  halfBoardW: number;
+  islandMargin: number;
+  gridN: number;
+  islandPoints: string;
+  outerDiamondPoints: string;
+  gridLines: StaticGridLine[];
+  boardTheme: {
+    textureOpacity: number;
+    boardTint: string;
+    boardFallback: string;
+    borderStroke: string;
+    gridMajor: string;
+    gridMinor: string;
+  };
+}) {
+  return (
+    <>
+      {thumbnailUrl && (
+        <g clipPath="url(#studio-island-clip)" pointerEvents="none">
+          <image
+            href={thumbnailUrl}
+            x={-halfBoardW - islandMargin * ISO_TILE_W}
+            y={-islandMargin * ISO_TILE_H}
+            width={(gridN + islandMargin * 2) * ISO_TILE_W}
+            height={(gridN + islandMargin * 2) * ISO_TILE_H}
+            preserveAspectRatio="xMidYMid slice"
+            opacity={boardTheme.textureOpacity}
+          />
+          <polygon points={islandPoints} fill="rgba(5, 8, 16, 0.28)" />
+        </g>
+      )}
+
+      <polygon
+        points={outerDiamondPoints}
+        fill={thumbnailUrl ? boardTheme.boardTint : boardTheme.boardFallback}
+        stroke={boardTheme.borderStroke}
+        strokeWidth={1.8}
+      />
+
+      {gridLines.map((ln, idx) => (
+        <line
+          key={idx}
+          x1={ln.x1}
+          y1={ln.y1}
+          x2={ln.x2}
+          y2={ln.y2}
+          stroke={ln.major ? boardTheme.gridMajor : boardTheme.gridMinor}
+          strokeWidth={ln.major ? 0.95 : 0.6}
+          pointerEvents="none"
+        />
+      ))}
+    </>
+  );
+});
 import { isSfxMuted, playBuildingSfx, playSfx, setSfxMuted } from '../sfx';
 import { GameAsset } from './GameAsset';
 import { useIsometricAttackSim } from './IsometricAttackOverlay';
@@ -296,6 +372,16 @@ export function IsometricBaseStudio({
   const maxHall = dataset.maxHall[villageType];
   const sceneryPreset = useMemo(() => getSceneryPreset(studioScenery), [studioScenery]);
   const boardTheme = sceneryPreset.boardTheme;
+  const litePerf = isLitePerfActive();
+  const pointerRafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (pointerRafRef.current !== null) {
+        window.cancelAnimationFrame(pointerRafRef.current);
+      }
+    };
+  }, []);
 
   // Load saved layouts from cloud (if signed in + village loaded) or browser localStorage
   useEffect(() => {
@@ -1186,8 +1272,8 @@ export function IsometricBaseStudio({
       aria-label="EiClash 3D Isometric Base Builder Studio"
       className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-[#090d16] text-slate-100 select-none"
     >
-      {/* Official Clash of Clans scenery backdrop behind the 3D tactical studio */}
-      {sceneryPreset.thumbnailUrl && (
+      {/* Official Clash of Clans scenery backdrop behind the 3D tactical studio (skipped in Lite Mode) */}
+      {sceneryPreset.thumbnailUrl && !litePerf && (
         <>
           <div
             aria-hidden="true"
@@ -1489,67 +1575,77 @@ export function IsometricBaseStudio({
             }
           }}
           onPointerMove={(e) => {
-            if (dragStateRef.current.active) {
-              const dx = e.clientX - dragStateRef.current.startClientX;
-              const dy = e.clientY - dragStateRef.current.startClientY;
-              if (Math.hypot(dx, dy) > 4) dragStateRef.current.moved = true;
-              setPan({
-                x: dragStateRef.current.startPanX + dx * 1.4,
-                y: dragStateRef.current.startPanY + dy * 1.4,
-              });
-              return;
+            const clientX = e.clientX;
+            const clientY = e.clientY;
+            if (pointerRafRef.current !== null) {
+              window.cancelAnimationFrame(pointerRafRef.current);
             }
-
-            const tile = clientToTile(e.clientX, e.clientY);
-
-            // Promote pending building pointerdown into live 3D drag after 5px movement
-            if (pendingDragRef.current && !buildingDrag) {
-              const dx = e.clientX - pendingDragRef.current.startClientX;
-              const dy = e.clientY - pendingDragRef.current.startClientY;
-              if (Math.hypot(dx, dy) > 5) {
-                const b = pendingDragRef.current.building;
-                const tx = tile
-                  ? Math.max(0, Math.min(gridN - b.width, tile.x - pendingDragRef.current.offsetTileX))
-                  : b.x;
-                const ty = tile
-                  ? Math.max(0, Math.min(gridN - b.width, tile.y - pendingDragRef.current.offsetTileY))
-                  : b.y;
-                const valid =
-                  isWithinBounds(tx, ty, b.width, gridN) &&
-                  !hasCollision(layout.buildings, tx, ty, b.width, b.uid);
-                setSelectedUid(b.uid);
-                suppressClickRef.current = true;
-                triggerBuildingSound(b.itemId, 'pickup');
-                setBuildingDrag({
-                  uid: b.uid,
-                  itemId: b.itemId,
-                  level: b.level,
-                  width: b.width,
-                  origX: b.x,
-                  origY: b.y,
-                  targetX: tx,
-                  targetY: ty,
-                  valid,
+            pointerRafRef.current = window.requestAnimationFrame(() => {
+              pointerRafRef.current = null;
+              if (dragStateRef.current.active) {
+                const dx = clientX - dragStateRef.current.startClientX;
+                const dy = clientY - dragStateRef.current.startClientY;
+                if (Math.hypot(dx, dy) > 4) dragStateRef.current.moved = true;
+                setPan({
+                  x: dragStateRef.current.startPanX + dx * 1.4,
+                  y: dragStateRef.current.startPanY + dy * 1.4,
                 });
                 return;
               }
-            }
 
-            if (buildingDrag && tile) {
-              const offX = pendingDragRef.current?.offsetTileX ?? Math.floor(buildingDrag.width / 2);
-              const offY = pendingDragRef.current?.offsetTileY ?? Math.floor(buildingDrag.width / 2);
-              const tx = Math.max(0, Math.min(gridN - buildingDrag.width, tile.x - offX));
-              const ty = Math.max(0, Math.min(gridN - buildingDrag.width, tile.y - offY));
-              if (tx !== buildingDrag.targetX || ty !== buildingDrag.targetY) {
-                const valid =
-                  isWithinBounds(tx, ty, buildingDrag.width, gridN) &&
-                  !hasCollision(layout.buildings, tx, ty, buildingDrag.width, buildingDrag.uid);
-                setBuildingDrag((prev) => (prev ? { ...prev, targetX: tx, targetY: ty, valid } : null));
+              const tile = clientToTile(clientX, clientY);
+
+              // Promote pending building pointerdown into live 3D drag after 5px movement
+              if (pendingDragRef.current && !buildingDrag) {
+                const dx = clientX - pendingDragRef.current.startClientX;
+                const dy = clientY - pendingDragRef.current.startClientY;
+                if (Math.hypot(dx, dy) > 5) {
+                  const b = pendingDragRef.current.building;
+                  const tx = tile
+                    ? Math.max(0, Math.min(gridN - b.width, tile.x - pendingDragRef.current.offsetTileX))
+                    : b.x;
+                  const ty = tile
+                    ? Math.max(0, Math.min(gridN - b.width, tile.y - pendingDragRef.current.offsetTileY))
+                    : b.y;
+                  const valid =
+                    isWithinBounds(tx, ty, b.width, gridN) &&
+                    !hasCollision(layout.buildings, tx, ty, b.width, b.uid);
+                  setSelectedUid(b.uid);
+                  suppressClickRef.current = true;
+                  triggerBuildingSound(b.itemId, 'pickup');
+                  setBuildingDrag({
+                    uid: b.uid,
+                    itemId: b.itemId,
+                    level: b.level,
+                    width: b.width,
+                    origX: b.x,
+                    origY: b.y,
+                    targetX: tx,
+                    targetY: ty,
+                    valid,
+                  });
+                  return;
+                }
               }
-              return;
-            }
 
-            setHoverTile(tile);
+              if (buildingDrag && tile) {
+                const offX = pendingDragRef.current?.offsetTileX ?? Math.floor(buildingDrag.width / 2);
+                const offY = pendingDragRef.current?.offsetTileY ?? Math.floor(buildingDrag.width / 2);
+                const tx = Math.max(0, Math.min(gridN - buildingDrag.width, tile.x - offX));
+                const ty = Math.max(0, Math.min(gridN - buildingDrag.width, tile.y - offY));
+                if (tx !== buildingDrag.targetX || ty !== buildingDrag.targetY) {
+                  const valid =
+                    isWithinBounds(tx, ty, buildingDrag.width, gridN) &&
+                    !hasCollision(layout.buildings, tx, ty, buildingDrag.width, buildingDrag.uid);
+                  setBuildingDrag((prev) => (prev ? { ...prev, targetX: tx, targetY: ty, valid } : null));
+                }
+                return;
+              }
+
+              setHoverTile((prev) =>
+                prev?.x === tile?.x && prev?.y === tile?.y ? prev : tile,
+              );
+            });
           }}
           onPointerUp={() => {
             dragStateRef.current.active = false;
@@ -1677,43 +1773,16 @@ export function IsometricBaseStudio({
               />
 
               {/* Official Clash of Clans Scenery artwork mapped directly onto the island & main grid */}
-              {sceneryPreset.thumbnailUrl && (
-                <g clipPath="url(#studio-island-clip)" pointerEvents="none">
-                  <image
-                    href={sceneryPreset.thumbnailUrl}
-                    x={-halfBoardW - islandMargin * ISO_TILE_W}
-                    y={-islandMargin * ISO_TILE_H}
-                    width={(gridN + islandMargin * 2) * ISO_TILE_W}
-                    height={(gridN + islandMargin * 2) * ISO_TILE_H}
-                    preserveAspectRatio="xMidYMid slice"
-                    opacity={boardTheme.textureOpacity}
-                  />
-                  {/* Subtle dark edge shade on the outer unbuildable rim so the 44×44 playfield pops */}
-                  <polygon points={islandPoints} fill="rgba(5, 8, 16, 0.28)" />
-                </g>
-              )}
-
-              {/* 44×44 Buildable Diamond Ground Plane with scenery tint */}
-              <polygon
-                points={outerDiamondPoints}
-                fill={sceneryPreset.thumbnailUrl ? boardTheme.boardTint : boardTheme.boardFallback}
-                stroke={boardTheme.borderStroke}
-                strokeWidth={1.8}
+              <StaticIsometricGridLayer
+                thumbnailUrl={sceneryPreset.thumbnailUrl}
+                halfBoardW={halfBoardW}
+                islandMargin={islandMargin}
+                gridN={gridN}
+                islandPoints={islandPoints}
+                outerDiamondPoints={outerDiamondPoints}
+                gridLines={gridLines}
+                boardTheme={boardTheme}
               />
-
-              {/* 44×44 Isometric gridlines styled for high contrast on the active scenery */}
-              {gridLines.map((ln, idx) => (
-                <line
-                  key={idx}
-                  x1={ln.x1}
-                  y1={ln.y1}
-                  x2={ln.x2}
-                  y2={ln.y2}
-                  stroke={ln.major ? boardTheme.gridMajor : boardTheme.gridMinor}
-                  strokeWidth={ln.major ? 0.95 : 0.6}
-                  pointerEvents="none"
-                />
-              ))}
 
               {/* DPS Heatmap projected onto isometric diamond tiles */}
               {heatmap &&

@@ -13,6 +13,7 @@ import {
   type SimulationResult,
 } from '@eiclashtracker/core';
 import { playSfx } from '../sfx';
+import { isLitePerfActive } from '../perfMode';
 
 const SPELL_COLORS: Record<string, { fill: string; stroke: string }> = {
   rage: { fill: 'rgba(168, 85, 247, 0.24)', stroke: '#c084fc' },
@@ -404,8 +405,10 @@ export function useIsometricAttackSim(
 
   useEffect(() => {
     if (!simOpen || !playing || !simResult || simResult.frames.length === 0) return;
-    const ms = Math.round(280 / speed);
+    const baseMs = Math.round(280 / speed);
+    const ms = isLitePerfActive() ? Math.max(110, baseMs) : baseMs;
     const id = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       setFrameIndex((prev) => {
         if (prev + 1 >= simResult.frames.length) {
           setPlaying(false);
