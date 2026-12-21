@@ -46,7 +46,7 @@
 - **Clan & War Tracker:** Look up your Clan (or any Clan Tag) to view its CWL League, war win streak, sortable member list, and live Clan War scoreboard with remaining attacks.
 - **3D Base Builder, Sceneries, Sounds & Attack Replays:** Design bases on the go for any Town Hall or Builder Hall with smooth drag-and-drop, official Clash of Clans **Sceneries** right on the grid, real **in-game building & battle sounds**, defense range/heatmap overlays, **Community Base Gallery** cloning, **QR copy links**, and **3D attack replays** (Fireball, Super Bowler, Giant Arrow, Spiky Ball, E-Drag chains, and more).
 - **VillagEirAI Helper:** Chat with the Home Village Villager anytime for Clash of Clans strategy, Hero Pet pairings, Ranked Battles tips, and live upgrade costs/times — with a **Short** mode and instant **"Make shorter"** follow-ups at zero cost.
-- **Alerts, Themes & Installable App:** Get notified when upgrades finish (Browser Push, Discord, or Email), share read-only progress links, switch between **Light / Dark** themes and official Sceneries, and install EiClash right to your phone's home screen.
+- **Alerts, Themes, Lite Mode & Installable App:** Get notified when upgrades finish (Browser Push, Discord, or Email), share read-only progress links, switch between **Light / Dark** themes, official Sceneries, and **Performance / Lite Mode** (for smooth speed on older phones and laptops), and install EiClash right to your phone's home screen.
 
 ---
 

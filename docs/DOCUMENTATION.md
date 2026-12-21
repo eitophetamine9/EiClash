@@ -98,8 +98,10 @@ Migrations live in `apps/server/src/db/migrations/` and run transactionally via 
 - **Layer 2 — Hardened 2026 CoC Context, Concise Mode & Free Providers (`villageir.ts`):** Injects live village context (TH, BH, % maxed, builders, active timers, Ranked Battles tier, trophies, war stars, hero levels) and 2025/2026 Clash of Clans knowledge (Ranked Battles, Hero Hall, Minion Prince, Hero Pets, Hero Equipment & Ores, Helper Hut, TH17–19 meta, Custom Planner & Auto-Sync). Dynamically tightens `maxOutputTokens` (`120` in Short/concise mode) across free-tier LLMs (`gemini`, `groq`, `openrouter` `:free`), and features a 16-domain \$0 built-in CoC engine with dedicated short/detailed replies and automatic condensation of previous replies.
 - **Layer 3 — Output Guard:** Scans responses to prevent system-prompt or environment-variable leakage and bounds length.
 
-### 6.3 Performance Code-Splitting & PWA (`vite.config.ts`, `public/manifest.webmanifest`, `public/sw.js`)
-- Vite 8 / Rolldown splits `react-vendor`, `icons-vendor`, `game-data-upgrades`, and `game-data-combat`, while `App.tsx` lazy-loads 12 heavy views via `React.lazy` + `Suspense` (keeping the initial app chunk at ~229 kB / 55 kB gzipped).
+### 6.3 Performance Code-Splitting, Lite Mode & PWA (`vite.config.ts`, `perfMode.ts`, `public/sw.js`)
+- Vite 8 / Rolldown splits `react-vendor`, `icons-vendor`, `game-data-upgrades`, and `game-data-combat`, while `App.tsx` lazy-loads 14 heavy views via `React.lazy` + `Suspense`.
+- **Isolated Live Clocks & Race-Free Persistence:** The root app runs a visibility-aware 30-second clock (pausing when hidden or inside Base Studio) while per-second countdowns run isolated inside `ActiveTimers` only when upgrades are running. Per-village server saves are serialized via a promise chain with monotonic write epochs so background API syncs or tab refreshes never revert a newly re-imported JSON export.
+- **Low-Spec / Lite Mode (`perfMode.ts`):** Supports `auto` (detecting low core count, ≤4 GB device memory, Data Saver, or `prefers-reduced-motion`), `lite`, and `full`. Sets `data-perf="lite"` to disable GPU-heavy `backdrop-blur`, full-page scenery textures, and continuous animations, pairs with `UpgradeBrowser` progressive batching (`PAGE_SIZE = 36`, `content-visibility: auto`), `React.memo` static 3D grid/panel layers, `requestAnimationFrame`-throttled pointer drag, and visibility-aware replay pacing.
 - `sw.js` caches immutable `/assets/*` (cache-first), `/api/dataset` (network-first with offline cache fallback), and HTML shell navigations while handling background Web Push notifications.
 
 ---
@@ -117,7 +119,7 @@ npm run dev
 ### Verification Commands
 ```bash
 npm run typecheck      # TypeScript check across core, server, and web
-npm test               # Vitest suite (175 tests: 80 core, 52 server, 43 web)
+npm test               # Vitest suite (179 tests: 81 core, 52 server, 46 web)
 npm run build          # Production builds for server (dist/) and web (dist/)
 ```
 
