@@ -710,3 +710,49 @@ textarea {
       0 0 0 8px var(--accent-primary-soft);
   }
 }
+
+/* ==========================================================================
+   Performance / Lite Mode (data-perf="lite")
+   Disables GPU-heavy backdrop-blur, full-page scenery textures, multi-layer
+   shadows, and decorative infinite animations for low-spec phones & laptops.
+   ========================================================================== */
+[data-perf='lite'] .backdrop-blur-md,
+[data-perf='lite'] .backdrop-blur-sm,
+[data-perf='lite'] .backdrop-blur {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+[data-perf='lite'] header {
+  background-color: var(--bg-surface) !important;
+}
+
+[data-perf='lite'] .hearth-backdrop,
+[data-perf='lite'] body {
+  background-image: none !important;
+}
+
+[data-perf='lite'] .hearth-backdrop::before,
+[data-perf='lite'] .hearth-backdrop::after {
+  display: none !important;
+}
+
+[data-perf='lite'] .shimmer::after,
+[data-perf='lite'] .live-dot,
+[data-perf='lite'] .animate-float {
+  animation: none !important;
+}
+
+[data-perf='lite'] .sprite-shadow {
+  filter: none !important;
+}
+
+[data-perf='lite'] .hover-lift:hover {
+  transform: none !important;
+}
+
+/* Off-screen DOM skip for long upgrade lists */
+.cv-card {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 168px;
+}

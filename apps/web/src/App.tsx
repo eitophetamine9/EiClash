@@ -109,6 +109,13 @@ import {
   type StoredSceneryMap,
 } from './sceneries';
 import { applyTheme, nextTheme, resolveInitialTheme, saveTheme, type ThemeMode } from './theme';
+import {
+  applyPerfMode,
+  loadPerfModePreference,
+  resolvePerfMode,
+  savePerfModePreference,
+  type PerfModePreference,
+} from './perfMode';
 import { ActiveTimers } from './components/ActiveTimers';
 import { ApiSyncBar } from './components/ApiSyncBar';
 import { AuthModal } from './components/AuthModal';
@@ -203,6 +210,8 @@ export default function App() {
   const [alertsActive, setAlertsActive] = useState(false);
   const [theme, setTheme] = useState<ThemeMode>(() => resolveInitialTheme());
   const [sceneries, setSceneries] = useState<StoredSceneryMap>(() => loadStoredSceneries());
+  const [perfPref, setPerfPref] = useState<PerfModePreference>(() => loadPerfModePreference());
+  const resolvedPerf = useMemo(() => resolvePerfMode(perfPref), [perfPref]);
   const [villageType, setVillageType] = useState<VillageType>('home');
   const [dashboardTab, setDashboardTab] = useState<DashboardTab>('tracker');
   const [selectedCategory, setSelectedCategory] = useState<Category | 'all'>('all');
@@ -270,6 +279,16 @@ export default function App() {
     applyTheme(theme);
     applyScenery(sceneries[theme], theme);
   }, [theme, sceneries]);
+
+  // Apply Performance / Lite Mode attribute to <html>
+  useEffect(() => {
+    applyPerfMode(resolvedPerf);
+  }, [resolvedPerf]);
+
+  const handleChangePerfPref = (next: PerfModePreference) => {
+    setPerfPref(next);
+    savePerfModePreference(next);
+  };
 
   const handleSelectScenery = (sceneryId: SceneryId) => {
     setSceneries((prev) => {
@@ -1543,6 +1562,38 @@ export default function App() {
                       activeScenery={sceneries[theme]}
                       onSelect={handleSelectScenery}
                     />
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <div>
+                        <span className="text-xs font-medium text-[var(--text-secondary)]">
+                          Performance
+                        </span>
+                        <div className="text-[10px] text-[var(--text-muted)]">
+                          {resolvedPerf === 'lite' ? 'Lite (low-spec)' : 'Full visuals'}
+                        </div>
+                      </div>
+                      <div
+                        role="radiogroup"
+                        aria-label="Performance mode"
+                        className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-well)] p-0.5 text-[11px] font-semibold"
+                      >
+                        {(['auto', 'lite', 'full'] as PerfModePreference[]).map((mode) => (
+                          <button
+                            key={mode}
+                            type="button"
+                            role="radio"
+                            aria-checked={perfPref === mode}
+                            onClick={() => handleChangePerfPref(mode)}
+                            className={`cursor-pointer rounded-md px-2 py-0.5 capitalize transition-colors ${
+                              perfPref === mode
+                                ? 'bg-[var(--accent-gold)] text-[var(--text-on-accent)]'
+                                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            {mode}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   </div>
 
                   {/* Account section */}
