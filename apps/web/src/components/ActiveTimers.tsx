@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -105,6 +105,49 @@ export function ActiveTimers({
     ? upgrades.filter((u) => u.village === villageType)
     : upgrades;
 
+  const hasRunning = scopedUpgrades.some((u) => u.status === 'in_progress');
+  const [liveNow, setLiveNow] = useState(() => Math.max(now, Date.now()));
+
+  useEffect(() => {
+    setLiveNow((prev) => Math.max(prev, now));
+  }, [now]);
+
+  // Isolate the 1-second live countdown tick to ActiveTimers only when upgrades are running & tab is visible
+  useEffect(() => {
+    if (!hasRunning) return;
+    let id: number | undefined;
+    const start = () => {
+      if (id !== undefined) return;
+      setLiveNow(Date.now());
+      id = window.setInterval(() => {
+        if (document.visibilityState === 'visible') {
+          setLiveNow(Date.now());
+        }
+      }, 1000);
+    };
+    const stop = () => {
+      if (id !== undefined) {
+        window.clearInterval(id);
+        id = undefined;
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') start();
+      else stop();
+    };
+
+    if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+      start();
+    }
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [hasRunning]);
+
+  const effectiveNow = hasRunning ? liveNow : now;
+
   const getEffective = (u: ActiveUpgrade) =>
     village
       ? effectiveUpgradeEndsAt(u, village, dataset, applyHelperSpeedup)
@@ -117,8 +160,8 @@ export function ActiveTimers({
       return { raw: u, effective: { ...u, endsAt: eff.endsAt }, savedMs: eff.savedMs };
     })
     .sort((a, b) => {
-      const sa = upgradeStatus(a.effective, now) === 'probably_finished' ? 0 : 1;
-      const sb = upgradeStatus(b.effective, now) === 'probably_finished' ? 0 : 1;
+      const sa = upgradeStatus(a.effective, effectiveNow) === 'probably_finished' ? 0 : 1;
+      const sb = upgradeStatus(b.effective, effectiveNow) === 'probably_finished' ? 0 : 1;
       if (sa !== sb) return sa - sb;
       return a.effective.endsAt - b.effective.endsAt;
     });
@@ -128,7 +171,7 @@ export function ActiveTimers({
     .sort((a, b) => (b.statusAt ?? b.createdAt) - (a.statusAt ?? a.createdAt));
 
   const probablyCount = running.filter(
-    (entry) => upgradeStatus(entry.effective, now) === 'probably_finished',
+    (entry) => upgradeStatus(entry.effective, effectiveNow) === 'probably_finished',
   ).length;
 
   return (
@@ -215,10 +258,10 @@ export function ActiveTimers({
           {running.map(({ raw: u, effective, savedMs }) => {
             const item = getItem(dataset, u.itemId);
             const name = item?.name ?? `Item #${u.itemId}`;
-            const status = upgradeStatus(effective, now);
+            const status = upgradeStatus(effective, effectiveNow);
             const isProbablyDone = status === 'probably_finished';
-            const remMs = remainingMs(effective, now);
-            const pct = upgradeProgress(effective, now);
+            const remMs = remainingMs(effective, effectiveNow);
+            const pct = upgradeProgress(effective, effectiveNow);
             const spriteUrl = item
               ? getItemAssetUrl(item, {
                   level: Math.max(1, u.toLevel),
@@ -295,7 +338,7 @@ export function ActiveTimers({
                         />
                         <span>Probably finished</span>
                         <span className="text-xs font-normal text-[var(--text-secondary)]">
-                          (ended {formatRelativeTime(effective.endsAt, now)})
+                          (ended {formatRelativeTime(effective.endsAt, effectiveNow)})
                         </span>
                       </div>
                     ) : (

@@ -287,11 +287,43 @@ export default function App() {
     });
   };
 
-  // Live 1-second clock for countdown timers and "last synced X ago"
+  // Coarse 30-second clock for progress summaries & "last synced X ago" (pauses when hidden or in Base Studio).
+  // Per-second live countdowns run isolated inside ActiveTimers so the whole app never recalculates every second.
   useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
+    if (studioOpen) return;
+    let id: number | undefined;
+    const start = () => {
+      if (id !== undefined) return;
+      id = window.setInterval(() => {
+        if (document.visibilityState === 'visible') {
+          setNow(Date.now());
+        }
+      }, 30_000);
+    };
+    const stop = () => {
+      if (id !== undefined) {
+        window.clearInterval(id);
+        id = undefined;
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        setNow(Date.now());
+        start();
+      } else {
+        stop();
+      }
+    };
+
+    if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+      start();
+    }
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [studioOpen]);
 
   // Load versioned dataset from backend /api/* with seamless bundled fallback
   useEffect(() => {
